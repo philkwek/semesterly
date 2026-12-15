@@ -128,6 +128,11 @@ export function materializeRule(
 
   const toUpsert: Task[] = [];
   const generatedKeys = new Set<string>();
+  // Never backfill: occurrences already due before the day the rule was created
+  // are skipped, so setting up mid-semester doesn't flood "Overdue".
+  const createdDay = new Date(rule.createdAt);
+  createdDay.setHours(0, 0, 0, 0);
+  const backfillCutoff = Number.isNaN(createdDay.getTime()) ? -Infinity : createdDay.getTime();
 
   occurrences.forEach((occ, index) => {
     const ref = ruleSourceRef(rule.id, occ.key);
@@ -143,6 +148,7 @@ export function materializeRule(
     const prev = existingByRef.get(ref);
 
     if (!prev) {
+      if (new Date(due).getTime() < backfillCutoff) return;
       toUpsert.push({
         id: idFromSourceRef(ref),
         semesterId: sem.id,

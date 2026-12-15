@@ -98,7 +98,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
       : null;
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
       {/* ---------- Month grid ---------- */}
       <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
         <div className="grid grid-cols-[1.4rem_repeat(7,minmax(0,1fr))] gap-px bg-border sm:grid-cols-[1.75rem_repeat(7,minmax(0,1fr))]">
@@ -196,7 +196,9 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                             aria-hidden="true"
                           />
                           <span className="hidden min-w-0 flex-1 truncate sm:inline">
-                            {item.title}
+                            {mod && item.title.startsWith(`${mod.code} `)
+                              ? item.title.slice(mod.code.length + 1)
+                              : item.title}
                           </span>
                         </span>
                       );
@@ -216,7 +218,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
       </div>
 
       {/* ---------- Selected day panel ---------- */}
-      <aside className="min-w-0 lg:sticky lg:top-6">
+      <aside className="min-w-0 xl:sticky xl:top-6">
         <Card bare className="overflow-hidden">
           <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
             <div className="min-w-0">

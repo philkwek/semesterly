@@ -685,3 +685,21 @@ describe("RULE_TEMPLATES", () => {
     expect(toUpsert[2].due).toBe(combineDateTime("2027-02-03", "23:59"));
   });
 });
+
+describe("materializeRule backfill", () => {
+  it("does not create occurrences already due before the rule was created", async () => {
+    const { materializeRule } = await import("./recurrence");
+    const sem = {
+      id: "s", name: "S", school: "NUS" as const, startDate: "2027-01-11", teachingWeeks: 13,
+      recessAfterWeek: 6, hasReadingWeek: true, examWeeks: 2, createdAt: "2026-12-01T00:00:00+08:00",
+    };
+    const rule = {
+      id: "r", semesterId: "s", moduleId: null, enabled: true, titleTemplate: "W{week}", kind: "todo" as const,
+      priority: 3 as const, notes: "", weeks: [1, 2, 3, 4, 5], days: [1 as const], dueTime: "23:59",
+      excludedKeys: [], createdAt: "2027-01-27T10:00:00+08:00", updatedAt: "2027-01-27T10:00:00+08:00",
+    };
+    // Week 3 Monday is 25 Jan 2027, before creation (27 Jan) -> skipped. Weeks 4,5 created.
+    const { toUpsert } = materializeRule(rule, sem, null, [], new Date("2027-01-27T10:00:00+08:00"));
+    expect(toUpsert.map((t) => t.title)).toEqual(["W4", "W5"]);
+  });
+});
