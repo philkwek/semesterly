@@ -1,15 +1,119 @@
-import { Settings } from "lucide-react";
-import { EmptyState, PageHeader } from "@/components/ui";
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useData } from "@/data/provider";
+import { Card, PageHeader, Skeleton } from "@/components/ui";
+import { SettingsNav } from "@/components/settings/SettingsNav";
+import { AccountSection } from "@/components/settings/AccountSection";
+import { SemesterSection } from "@/components/settings/SemesterSection";
+import { NusmodsSection } from "@/components/settings/NusmodsSection";
+import { CanvasSection } from "@/components/settings/CanvasSection";
+import { AppearanceSection } from "@/components/settings/AppearanceSection";
+import { DataSection } from "@/components/settings/DataSection";
+import { SetupWizard } from "@/components/settings/SetupWizard";
+
+function SettingsSkeleton() {
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        subtitle="Semester, sync, appearance and backup."
+      />
+      <div className="lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
+        <div
+          className="hidden lg:flex lg:flex-col lg:gap-2"
+          aria-hidden="true"
+        >
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Skeleton key={index} className="h-9 w-full" />
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Card key={index}>
+              <div className="flex flex-col gap-3">
+                <Skeleton className="h-5 w-36" />
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
+  const data = useData();
+  const [showWizard, setShowWizard] = useState<boolean>(
+    () => setupRequested || data.semesters.length === 0,
+  );
+
+  const canDismiss = setupRequested && data.semesters.length > 0;
+
+  // Content mounts after storage loads, so the browser's initial fragment scroll
+  // can miss the anchored sections; scroll to the hash once they exist.
+  useEffect(() => {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash) return;
+    const target = document.getElementById(hash);
+    if (!target) return;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ block: "start" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        subtitle="Semester, sync, appearance and backup."
+      />
+
+      {showWizard && (
+        <div className="mb-5 sm:mb-6">
+          <SetupWizard
+            onDismiss={canDismiss ? () => setShowWizard(false) : undefined}
+          />
+        </div>
+      )}
+
+      <div className="lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
+        <aside className="hidden lg:block">
+          <div className="sticky top-8">
+            <SettingsNav />
+          </div>
+        </aside>
+        <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+          <AccountSection />
+          <SemesterSection />
+          <NusmodsSection />
+          <CanvasSection />
+          <AppearanceSection />
+          <DataSection />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function SettingsContent() {
+  const data = useData();
+  const searchParams = useSearchParams();
+  const setupRequested = searchParams.get("setup") === "1";
+
+  if (!data.ready) return <SettingsSkeleton />;
+
+  return <SettingsBody setupRequested={setupRequested} />;
+}
 
 export default function SettingsPage() {
   return (
-    <>
-      <PageHeader title="Settings" subtitle="Semester, appearance and sync." />
-      <EmptyState
-        icon={Settings}
-        title="Settings are on their way"
-        description="Your semester, theme, Canvas sync and timetable import options will live here."
-      />
-    </>
+    <Suspense fallback={<SettingsSkeleton />}>
+      <SettingsContent />
+    </Suspense>
   );
 }

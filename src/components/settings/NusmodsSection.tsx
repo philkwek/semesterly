@@ -1,0 +1,562 @@
+"use client";
+
+import { useState } from "react";
+import { CalendarRange, CloudDownload } from "lucide-react";
+import { useData } from "@/data/provider";
+import { useSemester } from "@/hooks/useSemester";
+import { MODULE_COLORS } from "@/lib/colors";
+import { parseNusmodsShareUrl } from "@/lib/nusmods";
+import { materializeRule, templateById } from "@/lib/recurrence";
+import type { NewSlot } from "@/data/contract";
+import type {
+  AutomationRule,
+  ClassSlot,
+  Module,
+  ModuleColor,
+  NusmodsImportResponse,
+  NusmodsLessonDTO,
+  Task,
+} from "@/lib/types";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  useToast,
+} from "@/components/ui";
+import { Notice, SettingsSection } from "./SettingsSection";
+
+const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+function weekdayName(day: number): string {
+  return WEEKDAY_NAMES[day - 1] ?? "?";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNusmodsImportResponse(value: unknown): value is NusmodsImportResponse {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.acadYear === "string" &&
+    typeof value.semester === "number" &&
+    Array.isArray(value.modules) &&
+    Array.isArray(value.errors)
+  );
+}
+
+function errorMessageFrom(raw: unknown, fallback: string): string {
+  if (isRecord(raw) && typeof raw.message === "string" && raw.message.trim()) {
+    return raw.message;
+  }
+  return fallback;
+}
+
+/** Compresses weeks into runs, e.g. [1,2,3,5] -> "Weeks 1–3, 5". */
+export function formatWeeks(weeks: number[]): string {
+  if (weeks.length === 0) return "No weeks";
+  const sorted = Array.from(new Set(weeks)).sort((a, b) => a - b);
+  const runs: string[] = [];
+  let start = sorted[0] ?? 0;
+  let prev = start;
+  for (let i = 1; i < sorted.length; i += 1) {
+    const week = sorted[i] ?? 0;
+    if (week === prev + 1) {
+      prev = week;
+      continue;
+    }
+    runs.push(start === prev ? String(start) : `${start}–${prev}`);
+    start = week;
+    prev = week;
+  }
+  runs.push(start === prev ? String(start) : `${start}–${prev}`);
+  return `Weeks ${runs.join(", ")}`;
+}
+
+export function NusmodsImportPanel() {
+  const data = useData();
+  const { semester, allModules, tasks } = useSemester();
+  const { toast } = useToast();
+
+  const [url, setUrl] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [response, setResponse] = useState<NusmodsImportResponse | null>(null);
+  const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [selectedLessons, setSelectedLessons] = useState<
+    Record<string, boolean[]>
+  >({});
+  const [createAutomations, setCreateAutomations] = useState(true);
+
+  async function handleFetch() {
+    const trimmed = url.trim();
+    if (!trimmed) {
+      setError("Paste your NUSMods timetable share link first.");
+      return;
+    }
+    if (!parseNusmodsShareUrl(trimmed)) {
+      setError(
+        "That doesn't look like a NUSMods timetable share link. Open NUSMods → Timetable → Share/Sync and copy the link.",
+      );
+      return;
+    }
+    const sem = semester;
+    if (!sem) return;
+
+    setFetching(true);
+    setError(null);
+    try {
+      const query = sem.acadYear
+        ? `acadYear=${encodeURIComponent(sem.acadYear)}&url=${encodeURIComponent(trimmed)}`
+        : `url=${encodeURIComponent(trimmed)}`;
+      const res = await fetch(`/api/nusmods?${query}`);
+      const raw: unknown = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(errorMessageFrom(raw, `Import failed (${res.status}).`));
+      }
+      if (!isNusmodsImportResponse(raw)) {
+        throw new Error("NUSMods import returned an unexpected response.");
+      }
+
+      setResponse(raw);
+      const modSel: Record<string, boolean> = {};
+      const lesSel: Record<string, boolean[]> = {};
+      for (const mod of raw.modules) {
+        modSel[mod.code] = true;
+        lesSel[mod.code] = mod.lessons.map(() => true);
+      }
+      setSelectedModules(modSel);
+      setSelectedLessons(lesSel);
+      if (raw.modules.length === 0 && raw.errors.length === 0) {
+        setError("No modules were found in that share link.");
+      }
+    } catch (err) {
+      setResponse(null);
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not import from NUSMods. Please try again.",
+      );
+    } finally {
+      setFetching(false);
+    }
+  }
+
+  function toggleModule(code: string, checked: boolean) {
+    setSelectedModules((prev) => ({ ...prev, [code]: checked }));
+    setSelectedLessons((prev) => ({
+      ...prev,
+      [code]: (prev[code] ?? []).map(() => checked),
+    }));
+  }
+
+  function toggleLesson(code: string, index: number, checked: boolean) {
+    setSelectedLessons((prev) => ({
+      ...prev,
+      [code]: (prev[code] ?? []).map((value, i) =>
+        i === index ? checked : value,
+      ),
+    }));
+    if (checked) {
+      setSelectedModules((prev) => ({ ...prev, [code]: true }));
+    }
+  }
+
+  async function handleConfirm() {
+    const sem = semester;
+    const resp = response;
+    if (!sem || !resp) return;
+
+    const chosen = resp.modules.filter((m) => selectedModules[m.code]);
+    if (chosen.length === 0) return;
+
+    setConfirming(true);
+    try {
+      const now = new Date();
+      const moduleById = new Map<string, Module>(allModules.map((m) => [m.id, m]));
+      const existingByCode = new Map<string, Module>();
+      for (const mod of allModules) {
+        existingByCode.set(mod.code.trim().toUpperCase(), mod);
+      }
+
+      const usedColors = new Set<ModuleColor>(allModules.map((m) => m.color));
+      let colorCursor = 0;
+      const nextColor = (): ModuleColor => {
+        for (let i = 0; i < MODULE_COLORS.length; i += 1) {
+          const index = (colorCursor + i) % MODULE_COLORS.length;
+          const candidate = MODULE_COLORS[index];
+          if (candidate && !usedColors.has(candidate)) {
+            usedColors.add(candidate);
+            colorCursor = (index + 1) % MODULE_COLORS.length;
+            return candidate;
+          }
+        }
+        const fallback =
+          MODULE_COLORS[colorCursor % MODULE_COLORS.length] ?? "slate";
+        colorCursor = (colorCursor + 1) % MODULE_COLORS.length;
+        return fallback;
+      };
+
+      let modulesCreated = 0;
+      let slotsCreated = 0;
+      const pendingRules: Array<{
+        module: Module;
+        slot: ClassSlot;
+        templateId: string;
+      }> = [];
+
+      for (const dto of chosen) {
+        const code = dto.code.trim().toUpperCase();
+        if (!code) continue;
+
+        let localModule = existingByCode.get(code);
+        if (!localModule) {
+          localModule = await data.addModule({
+            semesterId: sem.id,
+            code,
+            name: dto.title || code,
+            color: nextColor(),
+            credits: dto.credits ?? undefined,
+            archived: false,
+          });
+          modulesCreated += 1;
+          existingByCode.set(code, localModule);
+          moduleById.set(localModule.id, localModule);
+        }
+
+        const lessonFlags = selectedLessons[dto.code] ?? [];
+        const lessons: NusmodsLessonDTO[] = dto.lessons.filter(
+          (_, index) => lessonFlags[index] !== false,
+        );
+        if (lessons.length === 0) continue;
+
+        const previousSlots = data.slots.filter(
+          (slot) =>
+            slot.semesterId === sem.id &&
+            slot.moduleId === localModule.id &&
+            slot.source === "nusmods",
+        );
+
+        if (previousSlots.length > 0) {
+          const previousIds = new Set(previousSlots.map((slot) => slot.id));
+          const staleRules = data.rules.filter(
+            (rule) =>
+              rule.semesterId === sem.id &&
+              rule.classSlotId != null &&
+              previousIds.has(rule.classSlotId),
+          );
+          for (const rule of staleRules) {
+            await data.deleteRule(rule.id, { deleteFutureTasks: true });
+          }
+          await Promise.all(
+            previousSlots.map((slot) => data.deleteSlot(slot.id)),
+          );
+        }
+
+        const slotInputs: NewSlot[] = lessons.map((lesson) => ({
+          semesterId: sem.id,
+          moduleId: localModule.id,
+          lessonType: lesson.lessonType,
+          classNo: lesson.classNo,
+          day: lesson.day,
+          start: lesson.start,
+          end: lesson.end,
+          venue: lesson.venue,
+          weeks: lesson.weeks,
+          source: "nusmods",
+        }));
+        const createdSlots = await data.bulkAddSlots(slotInputs);
+        slotsCreated += createdSlots.length;
+
+        if (createAutomations) {
+          for (const slot of createdSlots) {
+            if (slot.lessonType === "Lecture") {
+              pendingRules.push({
+                module: localModule,
+                slot,
+                templateId: "lecture-recording",
+              });
+            } else if (slot.lessonType === "Tutorial") {
+              pendingRules.push({
+                module: localModule,
+                slot,
+                templateId: "tutorial-prep",
+              });
+            }
+          }
+        }
+      }
+
+      const createdRules: AutomationRule[] = [];
+      for (const pending of pendingRules) {
+        const template = templateById(pending.templateId);
+        if (!template) continue;
+        const built = template.build(pending.module, pending.slot);
+        const rule = await data.addRule({
+          semesterId: sem.id,
+          moduleId: built.moduleId ?? pending.module.id,
+          enabled: built.enabled ?? true,
+          titleTemplate: built.titleTemplate ?? "",
+          kind: built.kind ?? "todo",
+          priority: built.priority ?? 3,
+          notes: built.notes ?? "",
+          weeks: built.weeks ?? pending.slot.weeks,
+          days: built.days ?? [pending.slot.day],
+          dueTime: built.dueTime ?? "23:59",
+          classSlotId: built.classSlotId ?? pending.slot.id,
+          excludedKeys: built.excludedKeys ?? [],
+        });
+        createdRules.push(rule);
+      }
+
+      const upserts: Task[] = [];
+      for (const rule of createdRules) {
+        const mod = rule.moduleId ? moduleById.get(rule.moduleId) ?? null : null;
+        const result = materializeRule(rule, sem, mod, [...tasks, ...upserts], now);
+        upserts.push(...result.toUpsert);
+        if (result.toDelete.length > 0) {
+          await data.bulkDeleteTasks(result.toDelete);
+        }
+      }
+      if (upserts.length > 0) {
+        await data.bulkUpsertTasks(upserts);
+      }
+
+      const parts = [
+        `${modulesCreated} new module${modulesCreated === 1 ? "" : "s"}`,
+        `${slotsCreated} class slot${slotsCreated === 1 ? "" : "s"}`,
+      ];
+      if (createdRules.length > 0) {
+        parts.push(
+          `${createdRules.length} automation${createdRules.length === 1 ? "" : "s"}`,
+        );
+      }
+      if (upserts.length > 0) {
+        parts.push(`${upserts.length} task${upserts.length === 1 ? "" : "s"}`);
+      }
+      toast({
+        title: "NUSMods import complete",
+        description: parts.join(" · "),
+      });
+
+      setResponse(null);
+      setUrl("");
+      setSelectedModules({});
+      setSelectedLessons({});
+    } catch (err) {
+      toast({
+        title: "NUSMods import failed",
+        description:
+          err instanceof Error && err.message
+            ? err.message
+            : "Something went wrong while importing.",
+      });
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  if (!semester) {
+    return (
+      <Notice tone="info">
+        Create a semester first, then paste your NUSMods share link here.
+      </Notice>
+    );
+  }
+
+  const chosenCount = response
+    ? response.modules.filter((m) => selectedModules[m.code]).length
+    : 0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Field
+        label="NUSMods share link"
+        htmlFor="nusmods-url"
+        hint="In NUSMods open your timetable, click Share/Sync and copy the share link."
+        error={error ?? undefined}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input
+            id="nusmods-url"
+            type="url"
+            inputMode="url"
+            value={url}
+            placeholder="https://nusmods.com/timetable/sem-2/share?..."
+            onChange={(e) => setUrl(e.target.value)}
+            invalid={Boolean(error)}
+            className="min-w-0 flex-1"
+          />
+          <Button
+            variant="primary"
+            loading={fetching}
+            leftIcon={<CloudDownload className="h-4 w-4" aria-hidden="true" />}
+            onClick={handleFetch}
+          >
+            Import
+          </Button>
+        </div>
+      </Field>
+
+      {response && (
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-bg-subtle/60 p-3.5">
+          {response.errors.length > 0 && (
+            <Notice tone="warning">
+              <p className="font-medium">Some modules could not be imported:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {response.errors.map((message, index) => (
+                  <li key={`${index}-${message}`}>{message}</li>
+                ))}
+              </ul>
+            </Notice>
+          )}
+
+          {response.modules.length === 0 ? (
+            <p className="text-[13px] text-text-muted">
+              No modules were found in that share link.
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-text-faint">
+                  Preview · {response.modules.length} module
+                  {response.modules.length === 1 ? "" : "s"}
+                </p>
+                <Badge tone="accent">{chosenCount} selected</Badge>
+              </div>
+
+              <ul className="flex flex-col gap-2.5">
+                {response.modules.map((dto) => {
+                  const moduleSelected = selectedModules[dto.code] !== false;
+                  const lessonFlags = selectedLessons[dto.code] ?? [];
+                  return (
+                    <li
+                      key={dto.code}
+                      className="rounded-xl border border-border bg-surface p-3.5"
+                    >
+                      <div className="flex items-start gap-3">
+                        <Checkbox
+                          checked={moduleSelected}
+                          onChange={(checked) =>
+                            toggleModule(dto.code, checked)
+                          }
+                          color="indigo"
+                          ariaLabel={`Include ${dto.code}`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-semibold tracking-tight text-text">
+                              {dto.code}
+                            </span>
+                            <span className="min-w-0 text-[13px] text-text-muted">
+                              {dto.title}
+                            </span>
+                            {typeof dto.credits === "number" && (
+                              <Badge>{dto.credits} MC</Badge>
+                            )}
+                          </div>
+
+                          {dto.lessons.length === 0 ? (
+                            <p className="mt-1.5 text-xs text-text-faint">
+                              No matching classes found for the selected class
+                              numbers.
+                            </p>
+                          ) : (
+                            <ul className="mt-2 flex flex-col gap-1.5">
+                              {dto.lessons.map((lesson, index) => (
+                                <li
+                                  key={`${lesson.lessonType}-${lesson.classNo}-${lesson.day}-${lesson.start}-${index}`}
+                                  className="flex items-start gap-2.5"
+                                >
+                                  <Checkbox
+                                    size="sm"
+                                    checked={lessonFlags[index] !== false}
+                                    onChange={(checked) =>
+                                      toggleLesson(dto.code, index, checked)
+                                    }
+                                    color="indigo"
+                                    ariaLabel={`${lesson.lessonType} ${lesson.classNo}`}
+                                  />
+                                  <span className="min-w-0 text-[13px] leading-5 text-text-muted">
+                                    <span className="font-medium text-text">
+                                      {lesson.lessonType} {lesson.classNo}
+                                    </span>
+                                    {" · "}
+                                    {weekdayName(lesson.day)} {lesson.start}–
+                                    {lesson.end}
+                                    {lesson.venue ? ` · ${lesson.venue}` : ""}
+                                    {" · "}
+                                    <span className="text-text-faint">
+                                      {formatWeeks(lesson.weeks)}
+                                    </span>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-surface px-3.5 py-3">
+                <Checkbox
+                  checked={createAutomations}
+                  onChange={setCreateAutomations}
+                  color="indigo"
+                  ariaLabel="Create weekly automations"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-text">
+                    Create weekly automations
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
+                    Lecture → “watch recording” reminder · Tutorial → “prepare
+                    tutorial” reminder.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs leading-relaxed text-text-muted">
+                  Existing modules are matched by code; their NUSMods classes
+                  are replaced.
+                </p>
+                <Button
+                  variant="primary"
+                  loading={confirming}
+                  disabled={chosenCount === 0}
+                  onClick={handleConfirm}
+                >
+                  Import {chosenCount} module{chosenCount === 1 ? "" : "s"}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function NusmodsSection() {
+  return (
+    <SettingsSection
+      id="nusmods"
+      title="NUSMods timetable"
+      description="Import your classes and weekly reminders from a NUSMods share link."
+      icon={CalendarRange}
+    >
+      <NusmodsImportPanel />
+    </SettingsSection>
+  );
+}
+
+export default NusmodsSection;

@@ -7,6 +7,7 @@ import { materializeAll } from "@/lib/recurrence";
 import { formatDue } from "@/lib/dates";
 import { ShellInfoProvider } from "./ShellInfoContext";
 import { QuickAddSheet } from "@/components/tasks/QuickAddSheet";
+import { useAutoCanvasSync } from "@/hooks/useCanvasSync";
 
 /**
  * App-wide background behaviour that has no UI of its own:
@@ -20,10 +21,16 @@ export function AppRuntime({ children }: { children: ReactNode }) {
     <ShellInfoProvider semesterName={semester?.name} weekLabel={weekLabel || undefined}>
       <AutomationRunner />
       <DeadlineNotifier />
+      <CanvasAutoSync />
       {children}
       <QuickAddSheet />
     </ShellInfoProvider>
   );
+}
+
+function CanvasAutoSync() {
+  useAutoCanvasSync();
+  return null;
 }
 
 function AutomationRunner() {
