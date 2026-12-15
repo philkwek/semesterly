@@ -1,0 +1,81 @@
+"use client";
+
+import clsx from "clsx";
+import type { LucideIcon } from "lucide-react";
+
+export interface TabOption<T extends string = string> {
+  value: T;
+  label: React.ReactNode;
+  icon?: LucideIcon;
+  /** Optional badge/count shown after the label. */
+  count?: number;
+}
+
+export interface TabsProps<T extends string = string> {
+  options: TabOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel?: string;
+  size?: "sm" | "md";
+  className?: string;
+}
+
+/**
+ * Segmented control.
+ */
+export function Tabs<T extends string = string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  size = "md",
+  className,
+}: TabsProps<T>) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={clsx(
+        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-surface-2 p-1",
+        className,
+      )}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+        const Icon = option.icon;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(option.value)}
+            className={clsx(
+              "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors duration-150",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-3 text-[13px] sm:h-9",
+              active
+                ? "bg-surface text-text shadow-sm ring-1 ring-border"
+                : "text-text-muted hover:text-text",
+            )}
+          >
+            {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            <span>{option.label}</span>
+            {typeof option.count === "number" && (
+              <span
+                className={clsx(
+                  "ml-0.5 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums",
+                  active ? "bg-accent-soft text-accent" : "bg-surface text-text-muted",
+                )}
+              >
+                {option.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default Tabs;

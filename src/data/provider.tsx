@@ -1,0 +1,670 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from "firebase/auth";
+import type {
+  AutomationRule,
+  ClassSlot,
+  ID,
+  Module,
+  Semester,
+  Task,
+  UserSettings,
+} from "@/lib/types";
+import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
+import type {
+  AuthContextValue,
+  AuthUser,
+  DataActions,
+  DataContextValue,
+  DataSnapshot,
+} from "./contract";
+import { emptyData, mergeSettings, type Backend, type BackendData } from "./backend";
+import { LocalBackend } from "./localStore";
+import { FirestoreBackend } from "./firestoreStore";
+import {
+  cascadeModule,
+  cascadeSemester,
+  excludeAutomationOccurrence,
+  type CascadeIds,
+} from "./cascade";
+
+// ---------- helpers (module scope, pure) ----------
+
+function newId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function emptySnapshot(ready: boolean): DataSnapshot {
+  return { ready, ...emptyData() };
+}
+
+function definedProps<T extends object>(source: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const key of Object.keys(source) as Array<keyof T>) {
+    if (source[key] !== undefined) out[key] = source[key];
+  }
+  return out;
+}
+
+function upsertList<T extends { id: string }>(list: T[], items: T[]): T[] {
+  const next = [...list];
+  for (const item of items) {
+    const index = next.findIndex((x) => x.id === item.id);
+    if (index >= 0) next[index] = item;
+    else next.push(item);
+  }
+  return next;
+}
+
+function withoutIds<T extends { id: string }>(list: T[], ids: ID[]): T[] {
+  if (ids.length === 0) return list;
+  const idSet = new Set(ids);
+  return list.filter((item) => !idSet.has(item.id));
+}
+
+function removeCascade(snapshot: DataSnapshot, ids: CascadeIds): DataSnapshot {
+  return {
+    ...snapshot,
+    semesters: withoutIds(snapshot.semesters, ids.semesters),
+    modules: withoutIds(snapshot.modules, ids.modules),
+    tasks: withoutIds(snapshot.tasks, ids.tasks),
+    rules: withoutIds(snapshot.rules, ids.rules),
+    slots: withoutIds(snapshot.slots, ids.slots),
+  };
+}
+
+function validateCollection<T extends { id: string }>(name: string, value: unknown): T[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid backup: "${name}" must be an array.`);
+  }
+  for (const item of value) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      typeof (item as { id?: unknown }).id !== "string"
+    ) {
+      throw new Error(`Invalid backup: every entry in "${name}" must be an object with a string id.`);
+    }
+  }
+  return value as T[];
+}
+
+function isMobileSafari(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent ?? "";
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
+  const isSafari =
+    /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|OPiOS|Android/.test(ua);
+  return isIOS && isSafari;
+}
+
+// ---------- contexts ----------
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+const DataContext = createContext<DataContextValue | null>(null);
+
+// ---------- provider ----------
+
+export function AppProviders({ children }: { children: ReactNode }) {
+  const configured = isFirebaseConfigured();
+  const mode: AuthContextValue["mode"] = configured ? "firebase" : "local";
+
+  // ----- auth -----
+  const [authLoading, setAuthLoading] = useState<boolean>(configured);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+
+  useEffect(() => {
+    if (!configured) {
+      setAuthLoading(false);
+      return;
+    }
+    const { auth } = getFirebase();
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (nextUser) => {
+        setFirebaseUser(nextUser);
+        setAuthLoading(false);
+      },
+      (error) => {
+        console.error("[auth] onAuthStateChanged failed", error);
+        setFirebaseUser(null);
+        setAuthLoading(false);
+      },
+    );
+    return unsubscribe;
+  }, [configured]);
+
+  const user = useMemo<AuthUser | null>(() => {
+    if (!firebaseUser) return null;
+    return {
+      uid: firebaseUser.uid,
+      displayName: firebaseUser.displayName,
+      email: firebaseUser.email,
+      photoURL: firebaseUser.photoURL,
+    };
+  }, [firebaseUser]);
+
+  const signInWithGoogle = useCallback(async () => {
+    if (!configured) return;
+    const { auth } = getFirebase();
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code === "auth/popup-blocked" || isMobileSafari()) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      throw error;
+    }
+  }, [configured]);
+
+  const signOut = useCallback(async () => {
+    if (!configured) return;
+    const { auth } = getFirebase();
+    await firebaseSignOut(auth);
+  }, [configured]);
+
+  const authValue = useMemo<AuthContextValue>(
+    () => ({
+      mode,
+      loading: configured ? authLoading : false,
+      user,
+      signInWithGoogle,
+      signOut,
+    }),
+    [mode, configured, authLoading, user, signInWithGoogle, signOut],
+  );
+
+  // ----- data -----
+  const [snapshot, setSnapshot] = useState<DataSnapshot>(() => emptySnapshot(false));
+  const snapshotRef = useRef<DataSnapshot>(snapshot);
+  const backendRef = useRef<Backend | null>(null);
+  const localBackendRef = useRef<LocalBackend | null>(null);
+
+  const apply = useCallback((updater: (prev: DataSnapshot) => DataSnapshot) => {
+    const next = updater(snapshotRef.current);
+    snapshotRef.current = next;
+    setSnapshot(next);
+  }, []);
+
+  const uid = firebaseUser?.uid ?? null;
+
+  useEffect(() => {
+    let backend: Backend | null = null;
+
+    if (!configured) {
+      if (!localBackendRef.current) localBackendRef.current = new LocalBackend();
+      backend = localBackendRef.current;
+    } else if (authLoading) {
+      backendRef.current = null;
+      apply(() => emptySnapshot(false));
+      return;
+    } else if (uid) {
+      backend = new FirestoreBackend(uid);
+    } else {
+      // Signed out in Firebase mode: the UI shows a sign-in screen.
+      backendRef.current = null;
+      apply(() => emptySnapshot(true));
+      return;
+    }
+
+    const activeBackend = backend;
+    backendRef.current = activeBackend;
+    apply(() => emptySnapshot(false));
+
+    const unsubscribe = activeBackend.subscribe((data: BackendData) => {
+      if (backendRef.current !== activeBackend) return;
+      apply(() => ({ ready: true, ...data }));
+    });
+
+    return () => {
+      unsubscribe();
+      if (backendRef.current === activeBackend) backendRef.current = null;
+    };
+  }, [configured, authLoading, uid, apply]);
+
+  const actions = useMemo<DataActions>(() => {
+    const backend = (): Backend | null => backendRef.current;
+
+    // ----- semesters -----
+    const addSemester: DataActions["addSemester"] = async (input) => {
+      const semester: Semester = { ...input, id: newId(), createdAt: new Date().toISOString() };
+      apply((prev) => ({ ...prev, semesters: [...prev.semesters, semester] }));
+      const b = backend();
+      if (b) await b.put("semesters", { ...semester });
+      return semester;
+    };
+
+    const updateSemester: DataActions["updateSemester"] = async (id, patch) => {
+      const prev = snapshotRef.current.semesters.find((s) => s.id === id);
+      if (!prev) return;
+      const updated: Semester = {
+        ...prev,
+        ...definedProps(patch),
+        id: prev.id,
+        createdAt: prev.createdAt,
+      };
+      apply((cur) => ({
+        ...cur,
+        semesters: cur.semesters.map((s) => (s.id === id ? updated : s)),
+      }));
+      const b = backend();
+      if (b) await b.put("semesters", { ...updated });
+    };
+
+    const deleteSemester: DataActions["deleteSemester"] = async (id) => {
+      const ids = cascadeSemester(snapshotRef.current, id);
+      apply((cur) => removeCascade(cur, ids));
+      const b = backend();
+      if (b) {
+        await Promise.all([
+          b.removeMany("semesters", ids.semesters),
+          b.removeMany("modules", ids.modules),
+          b.removeMany("tasks", ids.tasks),
+          b.removeMany("rules", ids.rules),
+          b.removeMany("slots", ids.slots),
+        ]);
+      }
+    };
+
+    // ----- modules -----
+    const addModule: DataActions["addModule"] = async (input) => {
+      const mod: Module = { ...input, id: newId(), createdAt: new Date().toISOString() };
+      apply((prev) => ({ ...prev, modules: [...prev.modules, mod] }));
+      const b = backend();
+      if (b) await b.put("modules", { ...mod });
+      return mod;
+    };
+
+    const updateModule: DataActions["updateModule"] = async (id, patch) => {
+      const prev = snapshotRef.current.modules.find((m) => m.id === id);
+      if (!prev) return;
+      const updated: Module = {
+        ...prev,
+        ...definedProps(patch),
+        id: prev.id,
+        createdAt: prev.createdAt,
+      };
+      apply((cur) => ({
+        ...cur,
+        modules: cur.modules.map((m) => (m.id === id ? updated : m)),
+      }));
+      const b = backend();
+      if (b) await b.put("modules", { ...updated });
+    };
+
+    const deleteModule: DataActions["deleteModule"] = async (id) => {
+      const ids = cascadeModule(snapshotRef.current, id);
+      apply((cur) => removeCascade(cur, ids));
+      const b = backend();
+      if (b) {
+        await Promise.all([
+          b.removeMany("semesters", ids.semesters),
+          b.removeMany("modules", ids.modules),
+          b.removeMany("tasks", ids.tasks),
+          b.removeMany("rules", ids.rules),
+          b.removeMany("slots", ids.slots),
+        ]);
+      }
+    };
+
+    // ----- tasks -----
+    const addTask: DataActions["addTask"] = async (input) => {
+      const now = new Date().toISOString();
+      const task: Task = { ...input, id: newId(), createdAt: now, updatedAt: now };
+      apply((prev) => ({ ...prev, tasks: [...prev.tasks, task] }));
+      const b = backend();
+      if (b) await b.put("tasks", { ...task });
+      return task;
+    };
+
+    const updateTask: DataActions["updateTask"] = async (id, patch) => {
+      const prev = snapshotRef.current.tasks.find((t) => t.id === id);
+      if (!prev) return;
+      const now = new Date().toISOString();
+      const defined = definedProps(patch);
+
+      let completedAt =
+        defined.completedAt !== undefined ? defined.completedAt : prev.completedAt;
+      if (defined.status !== undefined && defined.status !== prev.status) {
+        if (defined.status === "done") {
+          completedAt = defined.completedAt !== undefined ? defined.completedAt : now;
+        } else if (prev.status === "done") {
+          completedAt = defined.completedAt !== undefined ? defined.completedAt : null;
+        }
+      }
+
+      const updated: Task = {
+        ...prev,
+        ...defined,
+        id: prev.id,
+        createdAt: prev.createdAt,
+        updatedAt: now,
+        completedAt,
+      };
+      apply((cur) => ({
+        ...cur,
+        tasks: cur.tasks.map((t) => (t.id === id ? updated : t)),
+      }));
+      const b = backend();
+      if (b) await b.put("tasks", { ...updated });
+    };
+
+    const deleteTask: DataActions["deleteTask"] = async (id) => {
+      const task = snapshotRef.current.tasks.find((t) => t.id === id);
+      if (!task) return;
+
+      let updatedRule: AutomationRule | null = null;
+      if (task.source === "automation" && task.sourceRef) {
+        const ruled = excludeAutomationOccurrence(task, snapshotRef.current.rules);
+        if (ruled) updatedRule = { ...ruled, updatedAt: new Date().toISOString() };
+      }
+
+      apply((cur) => ({
+        ...cur,
+        tasks: cur.tasks.filter((t) => t.id !== id),
+        rules: updatedRule
+          ? cur.rules.map((r) => (r.id === updatedRule.id ? updatedRule : r))
+          : cur.rules,
+      }));
+
+      const b = backend();
+      if (!b) return;
+      await b.remove("tasks", id);
+      if (updatedRule) await b.put("rules", { ...updatedRule });
+    };
+
+    const bulkUpsertTasks: DataActions["bulkUpsertTasks"] = async (tasks) => {
+      if (tasks.length === 0) return;
+      apply((prev) => ({ ...prev, tasks: upsertList(prev.tasks, tasks) }));
+      const b = backend();
+      if (b) await b.putMany("tasks", tasks.map((t) => ({ ...t })));
+    };
+
+    const bulkDeleteTasks: DataActions["bulkDeleteTasks"] = async (ids) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      apply((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => !idSet.has(t.id)) }));
+      const b = backend();
+      if (b) await b.removeMany("tasks", ids);
+    };
+
+    // ----- automation rules -----
+    const addRule: DataActions["addRule"] = async (input) => {
+      const now = new Date().toISOString();
+      const rule: AutomationRule = { ...input, id: newId(), createdAt: now, updatedAt: now };
+      apply((prev) => ({ ...prev, rules: [...prev.rules, rule] }));
+      const b = backend();
+      if (b) await b.put("rules", { ...rule });
+      return rule;
+    };
+
+    const updateRule: DataActions["updateRule"] = async (id, patch) => {
+      const prev = snapshotRef.current.rules.find((r) => r.id === id);
+      if (!prev) return;
+      const updated: AutomationRule = {
+        ...prev,
+        ...definedProps(patch),
+        id: prev.id,
+        createdAt: prev.createdAt,
+        updatedAt: new Date().toISOString(),
+      };
+      apply((cur) => ({
+        ...cur,
+        rules: cur.rules.map((r) => (r.id === id ? updated : r)),
+      }));
+      const b = backend();
+      if (b) await b.put("rules", { ...updated });
+    };
+
+    const deleteRule: DataActions["deleteRule"] = async (id, opts) => {
+      const nowMs = Date.now();
+      const prefix = `rule:${id}:`;
+      const futureTaskIds: ID[] = [];
+
+      if (opts?.deleteFutureTasks) {
+        for (const t of snapshotRef.current.tasks) {
+          if (!t.sourceRef || !t.sourceRef.startsWith(prefix)) continue;
+          if (t.status === "done") continue;
+          if (!t.due) continue;
+          const dueMs = Date.parse(t.due);
+          if (Number.isFinite(dueMs) && dueMs >= nowMs) futureTaskIds.push(t.id);
+        }
+      }
+
+      const deleteSet = new Set(futureTaskIds);
+      apply((cur) => ({
+        ...cur,
+        rules: cur.rules.filter((r) => r.id !== id),
+        tasks:
+          futureTaskIds.length > 0
+            ? cur.tasks.filter((t) => !deleteSet.has(t.id))
+            : cur.tasks,
+      }));
+
+      const b = backend();
+      if (!b) return;
+      await Promise.all([
+        b.remove("rules", id),
+        futureTaskIds.length > 0 ? b.removeMany("tasks", futureTaskIds) : Promise.resolve(),
+      ]);
+    };
+
+    // ----- class slots -----
+    const addSlot: DataActions["addSlot"] = async (input) => {
+      const slot: ClassSlot = { ...input, id: newId(), createdAt: new Date().toISOString() };
+      apply((prev) => ({ ...prev, slots: [...prev.slots, slot] }));
+      const b = backend();
+      if (b) await b.put("slots", { ...slot });
+      return slot;
+    };
+
+    const updateSlot: DataActions["updateSlot"] = async (id, patch) => {
+      const prev = snapshotRef.current.slots.find((s) => s.id === id);
+      if (!prev) return;
+      const updated: ClassSlot = {
+        ...prev,
+        ...definedProps(patch),
+        id: prev.id,
+        createdAt: prev.createdAt,
+      };
+      apply((cur) => ({
+        ...cur,
+        slots: cur.slots.map((s) => (s.id === id ? updated : s)),
+      }));
+      const b = backend();
+      if (b) await b.put("slots", { ...updated });
+    };
+
+    const deleteSlot: DataActions["deleteSlot"] = async (id) => {
+      apply((cur) => ({ ...cur, slots: cur.slots.filter((s) => s.id !== id) }));
+      const b = backend();
+      if (b) await b.remove("slots", id);
+    };
+
+    const bulkAddSlots: DataActions["bulkAddSlots"] = async (inputs) => {
+      if (inputs.length === 0) return [];
+      const now = new Date().toISOString();
+      const slots: ClassSlot[] = inputs.map((input) => ({
+        ...input,
+        id: newId(),
+        createdAt: now,
+      }));
+      apply((prev) => ({ ...prev, slots: [...prev.slots, ...slots] }));
+      const b = backend();
+      if (b) await b.putMany("slots", slots.map((s) => ({ ...s })));
+      return slots;
+    };
+
+    // ----- settings -----
+    const updateSettings: DataActions["updateSettings"] = async (patch) => {
+      const prev = snapshotRef.current.settings;
+      const defined = definedProps(patch);
+      const canvasPatch =
+        patch.canvas !== undefined ? definedProps(patch.canvas) : undefined;
+      const next: UserSettings = {
+        ...prev,
+        ...defined,
+        canvas: canvasPatch ? { ...prev.canvas, ...canvasPatch } : { ...prev.canvas },
+      };
+      apply((cur) => ({ ...cur, settings: next }));
+      const b = backend();
+      if (b) await b.putSettings(next);
+    };
+
+    // ----- backup -----
+    const exportAll: DataActions["exportAll"] = async () => {
+      const s = snapshotRef.current;
+      return JSON.stringify(
+        {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: {
+            semesters: s.semesters,
+            modules: s.modules,
+            tasks: s.tasks,
+            rules: s.rules,
+            slots: s.slots,
+            settings: s.settings,
+          },
+        },
+        null,
+        2,
+      );
+    };
+
+    const importAll: DataActions["importAll"] = async (json) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(json);
+      } catch {
+        throw new Error("Invalid backup: not valid JSON.");
+      }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        throw new Error("Invalid backup: expected an object.");
+      }
+      const root = parsed as { version?: unknown; data?: unknown };
+      if (root.version !== undefined && root.version !== 1) {
+        throw new Error("Invalid backup: unsupported version.");
+      }
+      if (typeof root.data !== "object" || root.data === null || Array.isArray(root.data)) {
+        throw new Error("Invalid backup: missing data object.");
+      }
+      const raw = root.data as Record<string, unknown>;
+      const nextData: BackendData = {
+        semesters: validateCollection<Semester>("semesters", raw.semesters),
+        modules: validateCollection<Module>("modules", raw.modules),
+        tasks: validateCollection<Task>("tasks", raw.tasks),
+        rules: validateCollection<AutomationRule>("rules", raw.rules),
+        slots: validateCollection<ClassSlot>("slots", raw.slots),
+        settings: mergeSettings(raw.settings),
+      };
+
+      apply((cur) => ({ ...cur, ...nextData }));
+      const b = backend();
+      if (b) await b.replaceAll(nextData);
+    };
+
+    return {
+      addSemester,
+      updateSemester,
+      deleteSemester,
+      addModule,
+      updateModule,
+      deleteModule,
+      addTask,
+      updateTask,
+      deleteTask,
+      bulkUpsertTasks,
+      bulkDeleteTasks,
+      addRule,
+      updateRule,
+      deleteRule,
+      addSlot,
+      updateSlot,
+      deleteSlot,
+      bulkAddSlots,
+      updateSettings,
+      exportAll,
+      importAll,
+    };
+  }, [apply]);
+
+  const dataValue = useMemo<DataContextValue>(
+    () => ({ ...snapshot, ...actions }),
+    [snapshot, actions],
+  );
+
+  // ----- theme -----
+  const theme = snapshot.settings.theme;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const root = document.documentElement;
+    const media =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+
+    const applyTheme = () => {
+      const effective = theme === "system" ? (media?.matches ? "dark" : "light") : theme;
+      root.dataset.theme = effective;
+    };
+
+    applyTheme();
+
+    if (theme !== "system" || !media) return;
+    if (typeof media.addEventListener === "function") {
+      media.addEventListener("change", applyTheme);
+      return () => media.removeEventListener("change", applyTheme);
+    }
+    if (typeof media.addListener === "function") {
+      media.addListener(applyTheme);
+      return () => media.removeListener(applyTheme);
+    }
+  }, [theme]);
+
+  return (
+    <AuthContext.Provider value={authValue}>
+      <DataContext.Provider value={dataValue}>{children}</DataContext.Provider>
+    </AuthContext.Provider>
+  );
+}
+
+// ---------- hooks ----------
+
+export function useData(): DataContextValue {
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error("useData must be used within <AppProviders>.");
+  return ctx;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within <AppProviders>.");
+  return ctx;
+}

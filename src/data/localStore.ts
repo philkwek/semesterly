@@ -1,0 +1,260 @@
+// Backend implementation backed by localStorage ("semesterly:v1").
+// SSR-safe: no browser globals are touched at module load time, only when a
+// LocalBackend instance is actually used.
+
+import type { AutomationRule, ClassSlot, Module, Semester, Task, UserSettings } from "@/lib/types";
+import type { CollectionName } from "./contract";
+import {
+  cloneSettings,
+  emptyData,
+  mergeSettings,
+  type Backend,
+  type BackendData,
+  type BackendDoc,
+} from "./backend";
+
+export const STORAGE_KEY = "semesterly:v1";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validArray<T>(value: unknown): T[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is T =>
+      isRecord(item) && typeof (item as { id?: unknown }).id === "string",
+  );
+}
+
+function parseStoredBlob(raw: string): BackendData {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return emptyData();
+  }
+  const source = isRecord(parsed) ? parsed : {};
+  return {
+    semesters: validArray<Semester>(source.semesters),
+    modules: validArray<Module>(source.modules),
+    tasks: validArray<Task>(source.tasks),
+    rules: validArray<AutomationRule>(source.rules),
+    slots: validArray<ClassSlot>(source.slots),
+    settings: mergeSettings(source.settings),
+  };
+}
+
+function getStorage(): Storage | null {
+  try {
+    const storage = (globalThis as { localStorage?: Storage }).localStorage;
+    return storage ?? null;
+  } catch {
+    // Access can throw (e.g. Safari private mode / disabled cookies).
+    return null;
+  }
+}
+
+function upsertDocs<T extends { id: string }>(list: T[], docs: BackendDoc[]): T[] {
+  if (docs.length === 0) return list;
+  const next = [...list];
+  for (const doc of docs) {
+    const copy = { ...doc } as unknown as T;
+    const index = next.findIndex((item) => item.id === doc.id);
+    if (index >= 0) next[index] = copy;
+    else next.push(copy);
+  }
+  return next;
+}
+
+export class LocalBackend implements Backend {
+  private data: BackendData = emptyData();
+  private loaded = false;
+  private readonly subscribers = new Set<(data: BackendData) => void>();
+  private storageListenerAttached = false;
+  private notifyScheduled = false;
+
+  private readonly onStorage = (event: StorageEvent): void => {
+    if (event.key !== null && event.key !== STORAGE_KEY) return;
+    this.loadFromStorage();
+    this.emit();
+  };
+
+  subscribe(onChange: (data: BackendData) => void): () => void {
+    // Reload from storage so another tab's writes are picked up on (re)subscribe.
+    this.loadFromStorage();
+    this.subscribers.add(onChange);
+    this.attachStorageListener();
+    onChange(this.snapshot());
+    return () => {
+      this.subscribers.delete(onChange);
+      if (this.subscribers.size === 0) this.detachStorageListener();
+    };
+  }
+
+  async put(collection: CollectionName, doc: BackendDoc): Promise<void> {
+    this.ensureLoaded();
+    this.writeCollection(collection, upsertDocs(this.readCollection(collection), [doc]));
+    this.persist();
+    this.scheduleNotify();
+  }
+
+  async putMany(collection: CollectionName, docs: BackendDoc[]): Promise<void> {
+    this.ensureLoaded();
+    if (docs.length > 0) {
+      this.writeCollection(collection, upsertDocs(this.readCollection(collection), docs));
+      this.persist();
+      this.scheduleNotify();
+    }
+  }
+
+  async remove(collection: CollectionName, id: string): Promise<void> {
+    this.ensureLoaded();
+    const current = this.readCollection(collection);
+    const next = current.filter((item) => item.id !== id);
+    if (next.length !== current.length) {
+      this.writeCollection(collection, next);
+      this.persist();
+      this.scheduleNotify();
+    }
+  }
+
+  async removeMany(collection: CollectionName, ids: string[]): Promise<void> {
+    this.ensureLoaded();
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    const current = this.readCollection(collection);
+    const next = current.filter((item) => !idSet.has(item.id));
+    if (next.length !== current.length) {
+      this.writeCollection(collection, next);
+      this.persist();
+      this.scheduleNotify();
+    }
+  }
+
+  async putSettings(settings: UserSettings): Promise<void> {
+    this.ensureLoaded();
+    this.data = { ...this.data, settings: mergeSettings(settings) };
+    this.persist();
+    this.scheduleNotify();
+  }
+
+  async replaceAll(data: BackendData): Promise<void> {
+    this.ensureLoaded();
+    this.data = {
+      semesters: [...data.semesters],
+      modules: [...data.modules],
+      tasks: [...data.tasks],
+      rules: [...data.rules],
+      slots: [...data.slots],
+      settings: mergeSettings(data.settings),
+    };
+    this.persist();
+    this.scheduleNotify();
+  }
+
+  // ---------- internals ----------
+
+  private ensureLoaded(): void {
+    if (this.loaded) return;
+    this.loadFromStorage();
+  }
+
+  private loadFromStorage(): void {
+    this.loaded = true;
+    const storage = getStorage();
+    if (!storage) {
+      this.data = emptyData();
+      return;
+    }
+    try {
+      const raw = storage.getItem(STORAGE_KEY);
+      this.data = raw ? parseStoredBlob(raw) : emptyData();
+    } catch {
+      this.data = emptyData();
+    }
+  }
+
+  private persist(): void {
+    const storage = getStorage();
+    if (!storage) return;
+    try {
+      const blob: BackendData = {
+        semesters: this.data.semesters,
+        modules: this.data.modules,
+        tasks: this.data.tasks,
+        rules: this.data.rules,
+        slots: this.data.slots,
+        settings: this.data.settings,
+      };
+      storage.setItem(STORAGE_KEY, JSON.stringify(blob));
+    } catch {
+      // Quota exceeded or storage unavailable: keep in-memory state.
+    }
+  }
+
+  private snapshot(): BackendData {
+    return {
+      semesters: [...this.data.semesters],
+      modules: [...this.data.modules],
+      tasks: [...this.data.tasks],
+      rules: [...this.data.rules],
+      slots: [...this.data.slots],
+      settings: cloneSettings(this.data.settings),
+    };
+  }
+
+  private readCollection(collection: CollectionName): Array<{ id: string }> {
+    return this.data[collection];
+  }
+
+  private writeCollection(collection: CollectionName, items: Array<{ id: string }>): void {
+    switch (collection) {
+      case "semesters":
+        this.data = { ...this.data, semesters: items as unknown as Semester[] };
+        break;
+      case "modules":
+        this.data = { ...this.data, modules: items as unknown as Module[] };
+        break;
+      case "tasks":
+        this.data = { ...this.data, tasks: items as unknown as Task[] };
+        break;
+      case "rules":
+        this.data = { ...this.data, rules: items as unknown as AutomationRule[] };
+        break;
+      case "slots":
+        this.data = { ...this.data, slots: items as unknown as ClassSlot[] };
+        break;
+    }
+  }
+
+  private scheduleNotify(): void {
+    if (this.notifyScheduled) return;
+    this.notifyScheduled = true;
+    queueMicrotask(() => {
+      this.notifyScheduled = false;
+      this.emit();
+    });
+  }
+
+  private emit(): void {
+    if (this.subscribers.size === 0) return;
+    for (const subscriber of Array.from(this.subscribers)) {
+      subscriber(this.snapshot());
+    }
+  }
+
+  private attachStorageListener(): void {
+    if (this.storageListenerAttached) return;
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    window.addEventListener("storage", this.onStorage);
+    this.storageListenerAttached = true;
+  }
+
+  private detachStorageListener(): void {
+    if (!this.storageListenerAttached) return;
+    if (typeof window === "undefined" || typeof window.removeEventListener !== "function") return;
+    window.removeEventListener("storage", this.onStorage);
+    this.storageListenerAttached = false;
+  }
+}
