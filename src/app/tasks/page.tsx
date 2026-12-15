@@ -1,14 +1,216 @@
-import { SquareCheck } from "lucide-react";
-import { EmptyState, PageHeader } from "@/components/ui";
+"use client";
+
+import { Suspense, useCallback, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { CalendarDays, Plus } from "lucide-react";
+import { Button, EmptyState, PageHeader, Skeleton } from "@/components/ui";
+import { TaskFilters, TaskList } from "@/components/tasks";
+import type { TaskFiltersValue, TaskGroupBy, TaskStatusFilter } from "@/components/tasks";
+import { useQuickAdd } from "@/components/shell/QuickAddContext";
+import { useSemester } from "@/hooks/useSemester";
+import { KIND_META } from "@/lib/colors";
+import { calendarDayDiff, startOfISOWeek } from "@/lib/dates";
+import type { TaskKind } from "@/lib/types";
+
+const VALID_KINDS = Object.keys(KIND_META) as TaskKind[];
+
+interface SearchParamsLike {
+  get(name: string): string | null;
+  getAll(name: string): string[];
+}
+
+function parseFilters(params: SearchParamsLike): TaskFiltersValue {
+  const moduleIds = params.getAll("module").filter(Boolean);
+
+  const kindRaw = params.get("kind");
+  const kind: TaskKind | "all" =
+    kindRaw && (VALID_KINDS as string[]).includes(kindRaw) ? (kindRaw as TaskKind) : "all";
+
+  const statusRaw = params.get("status");
+  const status: TaskStatusFilter =
+    statusRaw === "done" || statusRaw === "all" ? statusRaw : "open";
+
+  const groupRaw = params.get("group");
+  const groupBy: TaskGroupBy =
+    groupRaw === "module" || groupRaw === "week" || groupRaw === "none" ? groupRaw : "due";
+
+  return {
+    search: params.get("q") ?? "",
+    moduleIds,
+    kind,
+    status,
+    groupBy,
+  };
+}
+
+function filtersToQuery(filters: TaskFiltersValue): string {
+  const params = new URLSearchParams();
+  if (filters.search.trim() !== "") params.set("q", filters.search);
+  for (const moduleId of filters.moduleIds) params.append("module", moduleId);
+  if (filters.kind !== "all") params.set("kind", filters.kind);
+  if (filters.status !== "open") params.set("status", filters.status);
+  if (filters.groupBy !== "due") params.set("group", filters.groupBy);
+  return params.toString();
+}
 
 export default function TasksPage() {
   return (
+    <Suspense fallback={<TasksSkeleton subtitle="Loading your tasks…" />}>
+      <TasksView />
+    </Suspense>
+  );
+}
+
+function TasksSkeleton({ subtitle }: { subtitle?: string }) {
+  return (
     <>
-      <PageHeader title="Tasks" subtitle="Everything you need to get done." />
-      <EmptyState
-        icon={SquareCheck}
-        title="No tasks yet"
-        description="Add your first task — press N on desktop or tap the + button."
+      <PageHeader title="Tasks" subtitle={subtitle} />
+      <div className="mb-5 flex flex-col gap-2.5">
+        <Skeleton className="h-11 w-full" />
+        <div className="flex gap-2 overflow-hidden">
+          <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
+          <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
+          <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <Skeleton key={index} className="h-[60px] w-full rounded-2xl" />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function TasksView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { ready, semester, modules, tasks, now, moduleById } = useSemester();
+  const { openQuickAdd } = useQuickAdd();
+
+  const [filters, setFilters] = useState<TaskFiltersValue>(() => parseFilters(searchParams));
+
+  const updateFilters = useCallback(
+    (patch: Partial<TaskFiltersValue>) => {
+      const next: TaskFiltersValue = { ...filters, ...patch };
+      setFilters(next);
+      const query = filtersToQuery(next);
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [filters, pathname, router],
+  );
+
+  const openTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
+  const doneCount = tasks.length - openTasks.length;
+
+  const dueThisWeek = useMemo(() => {
+    if (!ready || !semester) return 0;
+    const weekStart = startOfISOWeek(now);
+    return openTasks.filter((task) => {
+      if (!task.due) return false;
+      const dueDate = new Date(task.due);
+      if (Number.isNaN(dueDate.getTime())) return false;
+      const offset = calendarDayDiff(weekStart, dueDate);
+      return offset >= 0 && offset <= 6;
+    }).length;
+  }, [openTasks, now, ready, semester]);
+
+  const filtered = useMemo(() => {
+    let list = tasks;
+    if (filters.status === "open") {
+      list = list.filter((task) => task.status !== "done");
+    } else if (filters.status === "done") {
+      list = list.filter((task) => task.status === "done");
+    }
+    if (filters.kind !== "all") {
+      list = list.filter((task) => task.kind === filters.kind);
+    }
+    if (filters.moduleIds.length > 0) {
+      const allowed = new Set(filters.moduleIds);
+      list = list.filter((task) => task.moduleId !== null && allowed.has(task.moduleId));
+    }
+    const query = filters.search.trim().toLowerCase();
+    if (query !== "") {
+      list = list.filter((task) => {
+        if (task.title.toLowerCase().includes(query)) return true;
+        if (task.notes.toLowerCase().includes(query)) return true;
+        const mod = moduleById(task.moduleId);
+        if (mod) {
+          if (mod.code.toLowerCase().includes(query)) return true;
+          if (mod.name.toLowerCase().includes(query)) return true;
+        }
+        return false;
+      });
+    }
+    return list;
+  }, [filters, moduleById, tasks]);
+
+  if (!ready) {
+    return <TasksSkeleton subtitle="Loading your tasks…" />;
+  }
+
+  if (!semester) {
+    return (
+      <>
+        <PageHeader title="Tasks" subtitle="No active semester yet" />
+        <EmptyState
+          icon={CalendarDays}
+          title="Set up a semester first"
+          description="Tasks belong to a semester. Add or pick one in Settings to get started."
+          action={
+            <Button
+              onClick={() => {
+                router.push("/settings");
+              }}
+            >
+              Go to Settings
+            </Button>
+          }
+        />
+      </>
+    );
+  }
+
+  const hasActiveFilters =
+    filters.search.trim() !== "" ||
+    filters.moduleIds.length > 0 ||
+    filters.kind !== "all" ||
+    filters.status !== "open";
+
+  const emptyTitle = hasActiveFilters ? "No tasks match" : "No tasks yet";
+  const emptyDescription = hasActiveFilters
+    ? "Try a different search, or clear the filters to see everything."
+    : "Add your first task — press N on desktop or tap the + button.";
+
+  return (
+    <>
+      <PageHeader
+        title="Tasks"
+        subtitle={`${openTasks.length} open · ${dueThisWeek} due this week`}
+        actions={
+          <span className="hidden sm:inline-flex">
+            <Button
+              size="sm"
+              onClick={() => openQuickAdd()}
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            >
+              New task
+            </Button>
+          </span>
+        }
+      />
+      <TaskFilters
+        value={filters}
+        onChange={updateFilters}
+        modules={modules}
+        counts={{ open: openTasks.length, done: doneCount, all: tasks.length }}
+      />
+      <TaskList
+        tasks={filtered}
+        groupBy={filters.groupBy}
+        emptyTitle={emptyTitle}
+        emptyDescription={emptyDescription}
       />
     </>
   );

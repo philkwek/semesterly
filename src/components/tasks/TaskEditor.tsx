@@ -1,0 +1,641 @@
+"use client";
+
+import { useId, useState } from "react";
+import clsx from "clsx";
+import {
+  CalendarOff,
+  ExternalLink,
+  Flag,
+  Plus,
+  Repeat,
+  Sun,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Label,
+  Select,
+  Sheet,
+  Tabs,
+  Textarea,
+} from "@/components/ui";
+import type { TabOption } from "@/components/ui";
+import { useData } from "@/data/provider";
+import { useSemester } from "@/hooks/useSemester";
+import { KIND_META, PRIORITY_META } from "@/lib/colors";
+import { combineDateTime, toISODate } from "@/lib/dates";
+import { newId } from "@/lib/id";
+import { parseRuleSourceRef } from "@/lib/recurrence";
+import type {
+  AutomationRule,
+  ID,
+  ISODate,
+  ISODateTime,
+  Priority,
+  Subtask,
+  Task,
+  TaskKind,
+  TaskStatus,
+} from "@/lib/types";
+import { useTaskActions } from "./useTaskActions";
+
+const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
+const PRIORITIES: Priority[] = [1, 2, 3, 4];
+
+const STATUS_OPTIONS: TabOption<TaskStatus>[] = [
+  { value: "todo", label: "To do" },
+  { value: "doing", label: "Doing" },
+  { value: "done", label: "Done" },
+];
+
+const PILL_BASE =
+  "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 " +
+  "disabled:cursor-not-allowed disabled:opacity-40";
+
+const CHIP_BASE =
+  "inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-[13px] font-medium transition-colors " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+
+function pillClass(active: boolean): string {
+  return active
+    ? "border-accent/40 bg-accent-soft text-accent"
+    : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+}
+
+function chipClass(active: boolean): string {
+  return active
+    ? "border-accent/40 bg-accent-soft text-accent"
+    : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+}
+
+function priorityChipClass(priority: Priority, selected: boolean): string {
+  if (!selected) {
+    return "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+  }
+  if (priority === 1) {
+    return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
+  }
+  if (priority === 2) {
+    return "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300";
+  }
+  return "border-accent/40 bg-accent-soft text-accent";
+}
+
+function flagClass(priority: Priority): string {
+  if (priority === 1) return "text-red-500";
+  if (priority === 2) return "text-orange-500";
+  return "opacity-50";
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+/** Splits a stored due value into local date/time input values. */
+function parseDueValue(due: string | null | undefined): { date: string; time: string } {
+  if (!due) return { date: "", time: "" };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(due)) return { date: due, time: "23:59" };
+  const parsed = new Date(due);
+  if (Number.isNaN(parsed.getTime())) return { date: "", time: "" };
+  return {
+    date: toISODate(parsed),
+    time: `${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}`,
+  };
+}
+
+export interface TaskPrefill {
+  title?: string;
+  moduleId?: ID | null;
+  kind?: TaskKind;
+  priority?: Priority;
+  due?: ISODateTime | null;
+  allDay?: boolean;
+  status?: TaskStatus;
+  notes?: string;
+  url?: string | null;
+  gradeWeight?: number | null;
+  focusDate?: ISODate | null;
+  subtasks?: Subtask[];
+  start?: ISODateTime | null;
+}
+
+export interface TaskEditorProps {
+  open: boolean;
+  onClose: () => void;
+  /** Task being edited, or null to create a new one (optionally from `prefill`). */
+  task: Task | null;
+  prefill?: TaskPrefill;
+}
+
+/**
+ * Sheet for editing every field of a task, or creating a new one when
+ * `task` is null. Cmd/Ctrl+Enter saves.
+ */
+export function TaskEditor({ open, ...rest }: TaskEditorProps) {
+  if (!open) return null;
+  return <TaskEditorInner key={rest.task?.id ?? "new"} open={open} {...rest} />;
+}
+
+function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
+  const { modules, moduleById, semester, rules, now } = useSemester();
+  const { addTask, updateTask } = useData();
+  const { remove } = useTaskActions();
+
+  const idPrefix = useId();
+  const formId = `${idPrefix}-form`;
+  const today = toISODate(now);
+
+  const initialDue = parseDueValue(task ? task.due : prefill?.due ?? null);
+  const initialModuleId: ID | null = task ? task.moduleId : prefill?.moduleId ?? null;
+  const initialFocus = (task ? task.focusDate : prefill?.focusDate) ?? null;
+
+  const [title, setTitle] = useState(task?.title ?? prefill?.title ?? "");
+  const [showTitleError, setShowTitleError] = useState(false);
+  const [moduleId, setModuleId] = useState<ID | null>(() =>
+    initialModuleId && moduleById(initialModuleId) ? initialModuleId : null,
+  );
+  const [kind, setKind] = useState<TaskKind>(task?.kind ?? prefill?.kind ?? "todo");
+  const [priority, setPriority] = useState<Priority>(task?.priority ?? prefill?.priority ?? 3);
+  const [status, setStatus] = useState<TaskStatus>(task?.status ?? prefill?.status ?? "todo");
+  const [dueDate, setDueDate] = useState(initialDue.date);
+  const [dueTime, setDueTime] = useState(initialDue.time);
+  const [allDay, setAllDay] = useState<boolean>(() => {
+    if (initialDue.date === "") return false;
+    if (task) return task.allDay;
+    if (prefill?.allDay !== undefined) return prefill.allDay;
+    if (prefill?.due && /^\d{4}-\d{2}-\d{2}$/.test(prefill.due)) return true;
+    return false;
+  });
+  const [gradeWeight, setGradeWeight] = useState(
+    task?.gradeWeight != null
+      ? String(task.gradeWeight)
+      : prefill?.gradeWeight != null
+        ? String(prefill.gradeWeight)
+        : "",
+  );
+  const [url, setUrl] = useState(task?.url ?? prefill?.url ?? "");
+  const [notes, setNotes] = useState(task?.notes ?? prefill?.notes ?? "");
+  const [subtasks, setSubtasks] = useState<Subtask[]>(() =>
+    (task?.subtasks ?? prefill?.subtasks ?? []).map((subtask) => ({ ...subtask })),
+  );
+  const [subtaskInput, setSubtaskInput] = useState("");
+  const [focusToday, setFocusToday] = useState(initialFocus === today);
+  const [saving, setSaving] = useState(false);
+
+  const activeModule = moduleId ? moduleById(moduleId) : null;
+  const moduleOptions =
+    activeModule && !modules.some((mod) => mod.id === activeModule.id)
+      ? [...modules, activeModule]
+      : modules;
+
+  let automationRule: AutomationRule | null = null;
+  if (task?.source === "automation" && task.sourceRef) {
+    const ref = parseRuleSourceRef(task.sourceRef);
+    automationRule = ref ? rules.find((rule) => rule.id === ref.ruleId) ?? null : null;
+  }
+
+  const titleInvalid = showTitleError && title.trim() === "";
+  const canSave = title.trim() !== "" && Boolean(semester) && !saving;
+
+  const addSubtask = () => {
+    const text = subtaskInput.trim();
+    if (text === "") return;
+    setSubtasks((prev) => [...prev, { id: newId(), title: text, done: false }]);
+    setSubtaskInput("");
+  };
+
+  const toggleSubtask = (id: ID, done: boolean) => {
+    setSubtasks((prev) => prev.map((subtask) => (subtask.id === id ? { ...subtask, done } : subtask)));
+  };
+
+  const removeSubtask = (id: ID) => {
+    setSubtasks((prev) => prev.filter((subtask) => subtask.id !== id));
+  };
+
+  const handleSave = async () => {
+    if (saving) return;
+    const trimmedTitle = title.trim();
+    if (trimmedTitle === "") {
+      setShowTitleError(true);
+      return;
+    }
+
+    const weightNumber = gradeWeight.trim() === "" ? null : Number(gradeWeight);
+    const weight =
+      weightNumber !== null && Number.isFinite(weightNumber)
+        ? Math.min(100, Math.max(0, weightNumber))
+        : null;
+
+    const noDate = dueDate === "";
+    const effectiveAllDay = noDate ? false : allDay || dueTime === "";
+    const due = noDate ? null : combineDateTime(dueDate, effectiveAllDay ? "23:59" : dueTime);
+    const cleanUrl = url.trim() === "" ? null : url.trim();
+    const cleanSubtasks = subtasks
+      .map((subtask) => ({ ...subtask, title: subtask.title.trim() }))
+      .filter((subtask) => subtask.title.length > 0);
+    const focusDate = focusToday ? today : null;
+
+    setSaving(true);
+    try {
+      if (task) {
+        await updateTask(task.id, {
+          title: trimmedTitle,
+          moduleId,
+          kind,
+          status,
+          priority,
+          due,
+          allDay: effectiveAllDay,
+          gradeWeight: weight,
+          focusDate,
+          subtasks: cleanSubtasks,
+          url: cleanUrl,
+          notes,
+        });
+      } else {
+        if (!semester) return;
+        await addTask({
+          semesterId: semester.id,
+          moduleId,
+          title: trimmedTitle,
+          notes,
+          kind,
+          status,
+          priority,
+          due,
+          allDay: effectiveAllDay,
+          start: prefill?.start ?? null,
+          gradeWeight: weight,
+          focusDate,
+          subtasks: cleanSubtasks,
+          url: cleanUrl,
+          source: "manual",
+          sourceRef: null,
+          completedAt: status === "done" ? new Date().toISOString() : null,
+        });
+      }
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void handleSave();
+  };
+
+  const handleFormKeyDown = (event: React.KeyboardEvent<HTMLFormElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+      void handleSave();
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!task || saving) return;
+    setSaving(true);
+    try {
+      await remove(task);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const footer = (
+    <div className="flex items-center justify-between gap-2">
+      <div>
+        {task && (
+          <Button
+            variant="ghost"
+            size="md"
+            onClick={() => {
+              void handleDelete();
+            }}
+            disabled={saving}
+            leftIcon={<Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />}
+          >
+            <span className="text-danger">Delete</span>
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" size="md" onClick={onClose} disabled={saving}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} size="md" loading={saving} disabled={!canSave}>
+          Save
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={task ? "Edit task" : "New task"}
+      className="sm:max-w-xl"
+      footer={footer}
+    >
+      <form
+        id={formId}
+        onSubmit={handleSubmit}
+        onKeyDown={handleFormKeyDown}
+        className="flex flex-col gap-5 pb-1"
+      >
+        <div className="flex flex-col gap-1.5">
+          <Input
+            aria-label="Title"
+            placeholder="What needs doing?"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              if (showTitleError) setShowTitleError(false);
+            }}
+            invalid={titleInvalid}
+            className="h-12 text-base font-medium"
+          />
+          {titleInvalid && (
+            <p role="alert" className="text-xs text-danger">
+              Title is required.
+            </p>
+          )}
+        </div>
+
+        {task?.source === "canvas" && (
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-text-muted">
+            <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <p>Synced from Canvas — edits to title/due may be overwritten on next sync.</p>
+          </div>
+        )}
+
+        {task?.source === "automation" && (
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-text-muted">
+            <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <p className="min-w-0 break-words">
+              {automationRule
+                ? `Created by automation · ${automationRule.titleTemplate}`
+                : "Created by automation"}
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <Field label="Module" htmlFor={`${idPrefix}-module`}>
+            <Select
+              id={`${idPrefix}-module`}
+              value={moduleId ?? ""}
+              onChange={(event) => setModuleId(event.target.value || null)}
+            >
+              <option value="">No module</option>
+              {moduleOptions.map((mod) => (
+                <option key={mod.id} value={mod.id}>
+                  {mod.code} — {mod.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${idPrefix}-date`} optional>
+              Due
+            </Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id={`${idPrefix}-date`}
+                type="date"
+                value={dueDate}
+                onChange={(event) => setDueDate(event.target.value)}
+                className="min-w-0 flex-1"
+                aria-label="Due date"
+              />
+              <div className="w-[7.5rem] shrink-0">
+                <Input
+                  type="time"
+                  value={dueTime}
+                  onChange={(event) => setDueTime(event.target.value)}
+                  disabled={dueDate === "" || allDay}
+                  aria-label="Due time"
+                />
+              </div>
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={dueDate === ""}
+                onClick={() => {
+                  setDueDate("");
+                  setAllDay(false);
+                }}
+                className={clsx(PILL_BASE, pillClass(dueDate === ""))}
+              >
+                <CalendarOff className="h-3.5 w-3.5" aria-hidden="true" />
+                No date
+              </button>
+              <button
+                type="button"
+                aria-pressed={allDay}
+                disabled={dueDate === ""}
+                onClick={() => setAllDay((value) => !value)}
+                className={clsx(PILL_BASE, pillClass(allDay))}
+              >
+                All day
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium leading-none text-text">Type</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Task type">
+            {TASK_KINDS.map((taskKind) => {
+              const meta = KIND_META[taskKind];
+              const Icon = meta.icon;
+              const selected = kind === taskKind;
+              return (
+                <button
+                  key={taskKind}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setKind(taskKind)}
+                  className={clsx(CHIP_BASE, chipClass(selected))}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {meta.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium leading-none text-text">Priority</span>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Priority">
+            {PRIORITIES.map((p) => {
+              const selected = priority === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setPriority(p)}
+                  className={clsx(CHIP_BASE, "px-3", priorityChipClass(p, selected))}
+                >
+                  <Flag
+                    className={clsx("h-3.5 w-3.5 shrink-0", flagClass(p))}
+                    fill="currentColor"
+                    aria-hidden="true"
+                  />
+                  {PRIORITY_META[p].label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium leading-none text-text">Status</span>
+            <Tabs<TaskStatus>
+              options={STATUS_OPTIONS}
+              value={status}
+              onChange={setStatus}
+              ariaLabel="Status"
+            />
+          </div>
+          <button
+            type="button"
+            aria-pressed={focusToday}
+            onClick={() => setFocusToday((value) => !value)}
+            className={clsx(
+              "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              pillClass(focusToday),
+            )}
+          >
+            <Sun className={clsx("h-4 w-4", focusToday && "fill-current")} aria-hidden="true" />
+            Focus today
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Grade weight" htmlFor={`${idPrefix}-weight`} optional hint="% of final grade">
+            <div className="relative">
+              <Input
+                id={`${idPrefix}-weight`}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={100}
+                step="any"
+                placeholder="e.g. 15"
+                value={gradeWeight}
+                onChange={(event) => setGradeWeight(event.target.value)}
+                className="pr-8"
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-faint">
+                %
+              </span>
+            </div>
+          </Field>
+
+          <Field label="Link" htmlFor={`${idPrefix}-url`} optional>
+            <Input
+              id={`${idPrefix}-url`}
+              type="url"
+              inputMode="url"
+              placeholder="https://…"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+          </Field>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium leading-none text-text">Subtasks</span>
+          {subtasks.length > 0 && (
+            <ul className="flex flex-col gap-0.5">
+              {subtasks.map((subtask) => (
+                <li
+                  key={subtask.id}
+                  className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-surface-2/60"
+                >
+                  <Checkbox
+                    size="sm"
+                    checked={subtask.done}
+                    onChange={(checked) => toggleSubtask(subtask.id, checked)}
+                    color={activeModule?.color ?? "indigo"}
+                    ariaLabel={
+                      subtask.done
+                        ? `Mark "${subtask.title}" as not done`
+                        : `Mark "${subtask.title}" as done`
+                    }
+                  />
+                  <span
+                    className={clsx(
+                      "min-w-0 flex-1 break-words text-sm",
+                      subtask.done ? "text-text-faint line-through" : "text-text",
+                    )}
+                  >
+                    {subtask.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeSubtask(subtask.id)}
+                    aria-label={`Remove subtask ${subtask.title}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-faint transition-colors hover:bg-surface-2 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center gap-2">
+            <Input
+              value={subtaskInput}
+              onChange={(event) => setSubtaskInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  addSubtask();
+                }
+              }}
+              placeholder="Add a subtask…"
+              aria-label="New subtask"
+            />
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={addSubtask}
+              disabled={subtaskInput.trim() === ""}
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            >
+              Add
+            </Button>
+          </div>
+        </div>
+
+        <Field label="Notes" htmlFor={`${idPrefix}-notes`} optional>
+          <Textarea
+            id={`${idPrefix}-notes`}
+            rows={4}
+            placeholder="Notes, links, reminders…"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+        </Field>
+      </form>
+    </Sheet>
+  );
+}
+
+export default TaskEditor;

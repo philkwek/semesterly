@@ -6,6 +6,7 @@ import { useSemester } from "@/hooks/useSemester";
 import { materializeAll } from "@/lib/recurrence";
 import { formatDue } from "@/lib/dates";
 import { ShellInfoProvider } from "./ShellInfoContext";
+import { QuickAddSheet } from "@/components/tasks/QuickAddSheet";
 
 /**
  * App-wide background behaviour that has no UI of its own:
@@ -20,6 +21,7 @@ export function AppRuntime({ children }: { children: ReactNode }) {
       <AutomationRunner />
       <DeadlineNotifier />
       {children}
+      <QuickAddSheet />
     </ShellInfoProvider>
   );
 }
