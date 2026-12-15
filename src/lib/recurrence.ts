@@ -40,12 +40,12 @@ export interface RenderTitleContext {
 
 /**
  * Renders an automation title template. Tokens: {module} / {code} (module code),
- * {week}, {date} ("15 Jan"), {n} (1-based occurrence counter).
+ * {week}, {date} ("15 Jan"), {day} ("Mon"), {n} (1-based occurrence counter).
  */
 export function renderTitle(template: string, ctx: RenderTitleContext): string {
   const code = ctx.module?.code ?? "";
   return template
-    .replace(/\{(module|code|week|date|n)\}/g, (_full, token: string) => {
+    .replace(/\{(module|code|week|date|day|n)\}/g, (_full, token: string) => {
       switch (token) {
         case "module":
         case "code":
@@ -54,6 +54,8 @@ export function renderTitle(template: string, ctx: RenderTitleContext): string {
           return String(ctx.week);
         case "date":
           return formatShortDate(ctx.date);
+        case "day":
+          return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][ctx.date.getDay()];
         case "n":
           return String(ctx.n);
         default:

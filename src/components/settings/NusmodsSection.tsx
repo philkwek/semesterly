@@ -10,6 +10,7 @@ import { materializeRule, templateById } from "@/lib/recurrence";
 import type { NewSlot } from "@/data/contract";
 import type {
   AutomationRule,
+  Weekday,
   ClassSlot,
   Module,
   ModuleColor,
@@ -292,11 +293,38 @@ export function NusmodsImportPanel() {
         }
       }
 
+      // A module with several lectures a week gets ONE "watch recording" rule
+      // covering all lecture days (titles carry the day), not one rule per slot.
+      const extraDays = new Map<string, Weekday[]>();
+      const extraWeeks = new Map<string, number[]>();
+      const mergedPending = pendingRules.filter((pending) => {
+        if (pending.templateId !== "lecture-recording") return true;
+        const key = pending.module.id;
+        const template = templateById(pending.templateId);
+        const built = template?.build(pending.module, pending.slot);
+        const days = built?.days ?? [pending.slot.day];
+        const weeks = built?.weeks ?? pending.slot.weeks;
+        const first = !extraDays.has(key);
+        extraDays.set(key, [...(extraDays.get(key) ?? []), ...days]);
+        extraWeeks.set(key, [...(extraWeeks.get(key) ?? []), ...weeks]);
+        return first;
+      });
+
       const createdRules: AutomationRule[] = [];
-      for (const pending of pendingRules) {
+      for (const pending of mergedPending) {
         const template = templateById(pending.templateId);
         if (!template) continue;
         const built = template.build(pending.module, pending.slot);
+        if (pending.templateId === "lecture-recording") {
+          const days = [...new Set(extraDays.get(pending.module.id) ?? [])].sort((a, b) => a - b);
+          const weeks = [...new Set(extraWeeks.get(pending.module.id) ?? [])].sort((a, b) => a - b);
+          built.days = days;
+          built.weeks = weeks;
+          if (days.length > 1) {
+            built.titleTemplate = "{code} Lecture {week} ({day}) recording";
+            built.classSlotId = null;
+          }
+        }
         const rule = await data.addRule({
           semesterId: sem.id,
           moduleId: built.moduleId ?? pending.module.id,
@@ -389,6 +417,12 @@ export function NusmodsImportPanel() {
             value={url}
             placeholder="https://nusmods.com/timetable/sem-2/share?..."
             onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void handleFetch();
+              }
+            }}
             invalid={Boolean(error)}
             className="min-w-0 flex-1"
           />
