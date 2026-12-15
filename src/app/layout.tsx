@@ -5,6 +5,7 @@ import { AppProviders } from "@/data/provider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { QuickAddProvider } from "@/components/shell/QuickAddContext";
 import { AppShell } from "@/components/shell/AppShell";
+import { AppRuntime } from "@/components/shell/AppRuntime";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -49,7 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProviders>
           <ToastProvider>
             <QuickAddProvider>
-              <AppShell>{children}</AppShell>
+              <AppRuntime>
+                <AppShell>{children}</AppShell>
+              </AppRuntime>
             </QuickAddProvider>
           </ToastProvider>
         </AppProviders>
