@@ -136,10 +136,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
 
   useEffect(() => {
-    if (!configured) {
-      setAuthLoading(false);
-      return;
-    }
+    if (!configured) return;
     const { auth } = getFirebase();
     const unsubscribe = onAuthStateChanged(
       auth,
