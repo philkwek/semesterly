@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Semesterly
 
-## Getting Started
+A semester planner for NUS / NTU / SMU students. It replaces the Notion "NUS To-Do" database with an app that understands teaching weeks, recess week, timetables and Canvas.
 
-First, run the development server:
+- **Today**: today's classes, focus list, overdue and due-soon work, this week at a glance, progress per module.
+- **Tasks**: quick add in plain language (`CS2040S PS3 due fri 2359 !2`), filters, grouping by due date, module or teaching week, subtasks, grade weight.
+- **Calendar**: month, week and agenda views showing deadlines and classes, labelled with teaching weeks (W1…W13, Recess, Reading, Exams).
+- **Modules**: one page per module with its tasks, timetable and automations.
+- **Automations**: weekly rules ("watch lecture recording every Tue, weeks 1–13") that create a task for every teaching week and skip recess week. If you delete one occurrence it stays deleted.
+- **NUSMods import**: paste your NUSMods share link to get your modules, classes and default weekly reminders (watch lecture recordings, prepare tutorials).
+- **Canvas sync**: assignments, quizzes and (optionally) calendar events from Canvas. It also marks work done once you've submitted it on Canvas.
+- **Works offline / installable**: add to home screen on your phone (PWA). Supports light and dark mode.
+- **Backup**: export and import everything as JSON.
+
+## Run it locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Without Firebase config the app runs in **local mode**: data lives in this browser only. Settings → Setup walks you through semester → NUSMods → Canvas.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm test          # vitest: domain logic, data layer, integrations
+npm run typecheck
+npm run lint
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Turn on Firebase (sync between phone and laptop)
 
-## Learn More
+1. In the [Firebase console](https://console.firebase.google.com), create a project (the free Spark plan is enough).
+2. **Build → Authentication → Get started → Sign-in method → Google → Enable.**
+3. **Build → Firestore Database → Create database** (production mode, region `asia-southeast1`).
+4. **Project settings → Your apps → Web app (`</>`)**: register an app and copy the config values.
+5. `cp .env.example .env.local` and fill in the `NEXT_PUBLIC_FIREBASE_*` values.
+6. Publish the security rules: paste [`firestore.rules`](firestore.rules) into Firestore → Rules → Publish, or run `npx firebase-tools deploy --only firestore:rules`.
+7. When you deploy, add your domain under **Authentication → Settings → Authorized domains**.
 
-To learn more about Next.js, take a look at the following resources:
+Restart `npm run dev`. The Account section in Settings now shows "Sign in with Google". Data is stored per user at `users/{uid}/…` and is cached offline on each device.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+> Local-mode data does not move to Firebase by itself. Use **Settings → Data → Export backup** before switching, then **Import backup** after signing in.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy
 
-## Deploy on Vercel
+The Canvas and NUSMods endpoints are server routes (`src/app/api/**`), so deploy somewhere that runs Next.js: **Vercel** (free) is the easiest. Import the repo, add the same `NEXT_PUBLIC_FIREBASE_*` env vars, deploy, then add the Vercel domain to Firebase's authorized domains. Firebase App Hosting also works but needs the Blaze plan.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Canvas
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Canvas → Account → Settings → **+ New Access Token**. Paste the token in Settings → Canvas, press **Verify**, then **Sync now**. Courses are matched to modules by code (e.g. `CS2040S`). You can change the mapping or ignore a course. Sync runs automatically when the app opens if the last sync was over 30 minutes ago.
+
+The token is saved with your data (Firestore, readable only by you, or localStorage in local mode). It is sent only to this app's own `/api/canvas/*` routes, which call Canvas for you because Canvas blocks requests straight from the browser. It is never logged.
+
+## How it's built
+
+| Area | Where |
+|---|---|
+| Domain model (contract) | `src/lib/types.ts`, `src/data/contract.ts` |
+| Academic weeks, recurrence engine, quick-add parser, NUSMods/Canvas mapping | `src/lib/*.ts` (all unit-tested) |
+| Data layer: localStorage or Firestore, behind one `useData()` hook | `src/data/` |
+| Canvas / NUSMods server routes | `src/app/api/`, `src/lib/server/` |
+| Background runtime: automations, deadline notifications, Canvas auto-sync | `src/components/shell/AppRuntime.tsx` |
+| UI kit and app shell | `src/components/ui/`, `src/components/shell/` |
+| Screens | `src/app/*/page.tsx`, `src/components/{tasks,today,calendar,modules,automations,settings}/` |
+
+Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Firebase v13, date-fns, lucide icons, vitest.
+
+## Known limits / ideas
+
+- Deadline notifications show only while the app is open in a tab. Push notifications when it's closed would need Firebase Cloud Messaging plus a scheduled function (Blaze plan).
+- Canvas announcements and module files are not imported yet.
+- No calendar feed (.ics) export to Google/Apple Calendar yet.
