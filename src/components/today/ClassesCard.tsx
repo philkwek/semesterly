@@ -1,0 +1,115 @@
+"use client";
+
+import { useMemo } from "react";
+import { format } from "date-fns";
+import clsx from "clsx";
+import { CalendarClock, Coffee, MapPin } from "lucide-react";
+import { Badge, Card, ModuleBadge } from "@/components/ui";
+import { useSemester } from "@/hooks/useSemester";
+import { buildCalendarItems, type CalendarItem } from "@/lib/calendarItems";
+import { startOfDay } from "@/lib/dates";
+import { SectionEmpty } from "./SectionEmpty";
+
+export function ClassesCard() {
+  const { slots, semester, moduleById, now } = useSemester();
+
+  const classes = useMemo<CalendarItem[]>(() => {
+    const day = startOfDay(now);
+    return buildCalendarItems({
+      tasks: [],
+      slots,
+      semester,
+      from: day,
+      to: day,
+    }).filter((item) => item.kind === "class");
+  }, [now, semester, slots]);
+
+  const nextIndex = classes.findIndex((item) => item.start.getTime() > now.getTime());
+
+  return (
+    <Card bare className="overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4 sm:px-5">
+        <div className="flex items-center gap-2">
+          <CalendarClock className="h-4 w-4 text-text-muted" aria-hidden="true" />
+          <h2 className="text-sm font-semibold tracking-tight text-text">
+            Today&apos;s classes
+          </h2>
+        </div>
+        {classes.length > 0 && (
+          <span className="text-xs text-text-muted">
+            {classes.length} {classes.length === 1 ? "class" : "classes"}
+          </span>
+        )}
+      </div>
+
+      {classes.length === 0 ? (
+        <SectionEmpty
+          icon={Coffee}
+          title="No classes today 🎉"
+          description="Enjoy the free day — or get ahead on a task."
+          className="pb-7 pt-4"
+        />
+      ) : (
+        <ol className="flex flex-col pb-2">
+          {classes.map((item, index) => {
+            const slot = item.slot;
+            if (!slot) return null;
+            const mod = moduleById(item.moduleId);
+            const end = item.end ?? item.start;
+            const isCurrent = now.getTime() >= item.start.getTime() && now.getTime() < end.getTime();
+            const isNext = nextIndex === index;
+
+            return (
+              <li
+                key={item.id}
+                className={clsx(
+                  "relative flex gap-3 px-4 py-3 sm:px-5",
+                  isCurrent && "bg-accent-soft/70",
+                )}
+              >
+                <div className="flex w-11 shrink-0 flex-col items-end pt-0.5 text-right">
+                  <span
+                    className={clsx(
+                      "text-sm font-semibold tabular-nums",
+                      isCurrent ? "text-accent" : "text-text",
+                    )}
+                  >
+                    {format(item.start, "HH:mm")}
+                  </span>
+                  <span className="text-[11px] tabular-nums leading-snug text-text-faint">
+                    {format(end, "HH:mm")}
+                  </span>
+                </div>
+
+                <span
+                  className={clsx(
+                    "w-px shrink-0 self-stretch rounded-full",
+                    isCurrent ? "bg-accent/60" : "bg-border",
+                  )}
+                  aria-hidden="true"
+                />
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {mod && <ModuleBadge module={mod} />}
+                    {isCurrent && <Badge tone="accent">Now</Badge>}
+                    {!isCurrent && isNext && <Badge tone="neutral">Next</Badge>}
+                  </div>
+                  <p className="mt-1.5 text-sm font-medium leading-snug text-text">
+                    {slot.lessonType}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-text-muted">
+                    <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{slot.venue || "Venue TBC"}</span>
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+export default ClassesCard;

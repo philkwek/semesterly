@@ -1,0 +1,261 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { addMonths, format } from "date-fns";
+import clsx from "clsx";
+import {
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  List,
+} from "lucide-react";
+import { Button, PageHeader, Tabs } from "@/components/ui";
+import type { TabOption } from "@/components/ui";
+import { TaskEditor } from "@/components/tasks";
+import { useData } from "@/data/provider";
+import { useSemester } from "@/hooks/useSemester";
+import { getAcademicWeek, weekLabel } from "@/lib/academic";
+import {
+  AGENDA_RANGE_DAYS,
+  formatRangeHeading,
+  stepDay,
+  visibleWeekDays,
+} from "@/lib/calendarItems";
+import { addDays, parseISODate, startOfDay, toISODate } from "@/lib/dates";
+import type { Task } from "@/lib/types";
+import { AgendaView } from "./AgendaView";
+import { CalendarSkeleton } from "./CalendarSkeleton";
+import { MonthView } from "./MonthView";
+import { WeekView } from "./WeekView";
+import { useMediaQuery } from "./calendarUtils";
+
+export type CalendarViewMode = "month" | "week" | "agenda";
+
+const VIEW_TABS: TabOption<CalendarViewMode>[] = [
+  { value: "month", label: "Month", icon: CalendarDays },
+  { value: "week", label: "Week", icon: CalendarRange },
+  { value: "agenda", label: "Agenda", icon: List },
+];
+
+const ICON_BUTTON =
+  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+
+function parseViewParam(value: string | null): CalendarViewMode | null {
+  return value === "month" || value === "week" || value === "agenda" ? value : null;
+}
+
+function parseDateParam(value: string | null): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = startOfDay(parseISODate(value));
+  if (Number.isNaN(parsed.getTime())) return null;
+  return toISODate(parsed) === value ? parsed : null;
+}
+
+export function CalendarView() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { ready, now, semester } = useSemester();
+  const { settings } = useData();
+  const isDesktop = useMediaQuery("(min-width: 640px)");
+
+  const urlView = parseViewParam(searchParams.get("view"));
+  const [viewOverride, setViewOverride] = useState<CalendarViewMode | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date>(
+    () => parseDateParam(searchParams.get("date")) ?? startOfDay(new Date()),
+  );
+  const [showClasses, setShowClasses] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  // Default: month on desktop, agenda on mobile first load.
+  const view: CalendarViewMode = viewOverride ?? urlView ?? (isDesktop ? "month" : "agenda");
+
+  const commit = useCallback(
+    (nextView: CalendarViewMode, nextDate: Date) => {
+      const params = new URLSearchParams();
+      params.set("view", nextView);
+      params.set("date", toISODate(nextDate));
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [pathname, router],
+  );
+
+  const goToDate = useCallback(
+    (date: Date) => {
+      const next = startOfDay(date);
+      setSelectedDate(next);
+      commit(view, next);
+    },
+    [commit, view],
+  );
+
+  const handleViewChange = useCallback(
+    (next: CalendarViewMode) => {
+      setViewOverride(next);
+      commit(next, selectedDate);
+    },
+    [commit, selectedDate],
+  );
+
+  const weekDays = useMemo(
+    () => visibleWeekDays(selectedDate, !isDesktop, settings.showWeekends),
+    [isDesktop, selectedDate, settings.showWeekends],
+  );
+
+  const openTask = useCallback((task: Task) => {
+    setEditingTask(task);
+    setEditorOpen(true);
+  }, []);
+
+  const closeEditor = useCallback(() => {
+    setEditorOpen(false);
+    setEditingTask(null);
+  }, []);
+
+  if (!ready) {
+    return <CalendarSkeleton />;
+  }
+
+  const navigate = (direction: 1 | -1) => {
+    if (view === "month") {
+      goToDate(addMonths(selectedDate, direction));
+      return;
+    }
+    if (view === "week") {
+      if (isDesktop) {
+        goToDate(addDays(selectedDate, direction * 7));
+      } else {
+        const nextAnchor =
+          direction > 0
+            ? stepDay(weekDays[weekDays.length - 1], 1, settings.showWeekends)
+            : stepDay(weekDays[0], -1, settings.showWeekends);
+        goToDate(nextAnchor);
+      }
+      return;
+    }
+    goToDate(addDays(selectedDate, direction * AGENDA_RANGE_DAYS));
+  };
+
+  let title: string;
+  let subtitle: string | undefined;
+
+  if (view === "month") {
+    title = format(selectedDate, "MMMM yyyy");
+    subtitle = semester?.name;
+  } else if (view === "week") {
+    const range = formatRangeHeading(weekDays[0], weekDays[weekDays.length - 1]);
+    const academic = semester ? getAcademicWeek(semester, weekDays[0]) : null;
+    const weekText =
+      academic && academic.kind !== "before" && academic.kind !== "after"
+        ? weekLabel(academic)
+        : null;
+    title = `${range}${weekText ? ` · ${weekText}` : ""}`;
+    subtitle = semester?.name;
+  } else {
+    title = "Agenda";
+    subtitle = `${formatRangeHeading(selectedDate, addDays(selectedDate, AGENDA_RANGE_DAYS - 1))} · Next 30 days`;
+  }
+
+  const prevLabel =
+    view === "month"
+      ? "Previous month"
+      : view === "week"
+        ? "Previous week"
+        : "Previous 30 days";
+  const nextLabel =
+    view === "month" ? "Next month" : view === "week" ? "Next week" : "Next 30 days";
+
+  return (
+    <>
+      <PageHeader
+        title={title}
+        subtitle={subtitle}
+        actions={
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label={prevLabel}
+              className={ICON_BUTTON}
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <Button variant="secondary" size="sm" onClick={() => goToDate(now)}>
+              Today
+            </Button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              aria-label={nextLabel}
+              className={ICON_BUTTON}
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        }
+      />
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Tabs<CalendarViewMode>
+          options={VIEW_TABS}
+          value={view}
+          onChange={handleViewChange}
+          ariaLabel="Calendar view"
+          size="sm"
+        />
+        {view === "month" && (
+          <button
+            type="button"
+            aria-pressed={showClasses}
+            onClick={() => setShowClasses((value) => !value)}
+            className={clsx(
+              "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              showClasses
+                ? "border-accent/40 bg-accent-soft text-accent"
+                : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
+            )}
+          >
+            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+            Show classes
+          </button>
+        )}
+      </div>
+
+      {!semester && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs text-text-muted">
+          <span>
+            No active semester yet — week labels and classes will appear once you set one up.
+          </span>
+          <Link
+            href="/settings?setup=1"
+            className="rounded font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            Set up semester
+          </Link>
+        </div>
+      )}
+
+      {view === "month" && (
+        <MonthView
+          selectedDate={selectedDate}
+          onSelectDate={goToDate}
+          showClasses={showClasses}
+          onOpenTask={openTask}
+        />
+      )}
+      {view === "week" && <WeekView days={weekDays} onOpenTask={openTask} />}
+      {view === "agenda" && (
+        <AgendaView selectedDate={selectedDate} onOpenTask={openTask} />
+      )}
+
+      <TaskEditor open={editorOpen} task={editingTask} onClose={closeEditor} />
+    </>
+  );
+}
+
+export default CalendarView;

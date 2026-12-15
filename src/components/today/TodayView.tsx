@@ -1,0 +1,58 @@
+"use client";
+
+import { useState } from "react";
+import { TaskEditor } from "@/components/tasks";
+import { useSemester } from "@/hooks/useSemester";
+import type { Task } from "@/lib/types";
+import { ClassesCard } from "./ClassesCard";
+import { FocusCard } from "./FocusCard";
+import { ModuleProgress } from "./ModuleProgress";
+import { TaskSections } from "./TaskSections";
+import { TodayHeader } from "./TodayHeader";
+import { TodayOnboarding } from "./TodayOnboarding";
+import { TodaySkeleton } from "./TodaySkeleton";
+import { WeekStrip } from "./WeekStrip";
+
+export function TodayView() {
+  const { ready, semester } = useSemester();
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  const openTask = (task: Task) => {
+    setEditingTask(task);
+    setEditorOpen(true);
+  };
+
+  const closeEditor = () => {
+    setEditorOpen(false);
+    setEditingTask(null);
+  };
+
+  if (!ready) return <TodaySkeleton />;
+
+  return (
+    <>
+      <TodayHeader />
+      {!semester ? (
+        <TodayOnboarding />
+      ) : (
+        <>
+          <WeekStrip />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="flex flex-col gap-5">
+              <ClassesCard />
+              <FocusCard onOpenTask={openTask} />
+              <TaskSections onOpenTask={openTask} />
+            </div>
+            <div className="flex flex-col gap-5 lg:sticky lg:top-8">
+              <ModuleProgress />
+            </div>
+          </div>
+          <TaskEditor open={editorOpen} task={editingTask} onClose={closeEditor} />
+        </>
+      )}
+    </>
+  );
+}
+
+export default TodayView;
