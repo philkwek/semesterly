@@ -1,0 +1,238 @@
+// Shared domain model for Semesterly (school module manager).
+// This file is the contract between the data layer, domain logic, API routes and UI.
+// Do not change shapes without updating every consumer.
+
+export type ID = string;
+/** ISO date, e.g. "2027-01-11" (local calendar date, no time). */
+export type ISODate = string;
+/** ISO datetime with offset or Z, e.g. "2027-01-15T23:59:00+08:00". */
+export type ISODateTime = string;
+/** 24h local time "HH:mm". */
+export type HHmm = string;
+/** 1 = Monday ... 7 = Sunday (ISO weekday). */
+export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export type School = "NUS" | "NTU" | "SMU" | "Other";
+
+export interface Semester {
+  id: ID;
+  name: string; // e.g. "AY26/27 Sem 2"
+  school: School;
+  /** Monday of teaching week 1. */
+  startDate: ISODate;
+  /** Number of teaching weeks (NUS/NTU/SMU: 13). */
+  teachingWeeks: number;
+  /** Recess week is inserted after this teaching week (NUS: 6, NTU: 7, SMU: 7). 0 = none. */
+  recessAfterWeek: number;
+  /** Reading week after the last teaching week. */
+  hasReadingWeek: boolean;
+  /** Exam period length in weeks after reading week. */
+  examWeeks: number;
+  /** NUSMods academic year "2026-2027" and semester number 1|2|3|4 (3/4 = special terms). */
+  acadYear?: string;
+  semesterNo?: 1 | 2 | 3 | 4;
+  createdAt: ISODateTime;
+}
+
+/** Palette tokens; UI maps them to colours. */
+export type ModuleColor =
+  | "red" | "orange" | "amber" | "green" | "teal" | "blue" | "indigo" | "violet" | "pink" | "slate";
+
+export interface Module {
+  id: ID;
+  semesterId: ID;
+  code: string; // "CS2040S"
+  name: string; // "Data Structures and Algorithms"
+  color: ModuleColor;
+  emoji?: string;
+  /** Modular credits / units. */
+  credits?: number;
+  canvasCourseId?: number;
+  archived: boolean;
+  createdAt: ISODateTime;
+}
+
+export type TaskKind =
+  | "assignment"
+  | "quiz"
+  | "exam"
+  | "lecture" // e.g. "watch lecture recording"
+  | "tutorial" // e.g. "prepare tutorial"
+  | "lab"
+  | "reading"
+  | "todo"
+  | "event"; // important date, not really "doable"
+
+export type TaskStatus = "todo" | "doing" | "done";
+/** 1 = highest .. 4 = lowest */
+export type Priority = 1 | 2 | 3 | 4;
+export type TaskSource = "manual" | "automation" | "canvas" | "nusmods";
+
+export interface Subtask {
+  id: ID;
+  title: string;
+  done: boolean;
+}
+
+export interface Task {
+  id: ID;
+  semesterId: ID;
+  moduleId: ID | null;
+  title: string;
+  notes: string;
+  kind: TaskKind;
+  status: TaskStatus;
+  priority: Priority;
+  /** Due date/time. null = no deadline. */
+  due: ISODateTime | null;
+  /** true when due only has a date (stored as T23:59 local). */
+  allDay: boolean;
+  /** Optional start (for events/exams with a range). */
+  start?: ISODateTime | null;
+  /** % of final grade, e.g. 15. */
+  gradeWeight?: number | null;
+  /** Local date the user pinned this to "Today's focus". Pin is active only when equal to today. */
+  focusDate?: ISODate | null;
+  subtasks: Subtask[];
+  url?: string | null;
+  source: TaskSource;
+  /** Stable key from the source, used for idempotent sync. e.g. "canvas:assignment:123", "rule:<ruleId>:w3:d1". */
+  sourceRef?: string | null;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+  completedAt?: ISODateTime | null;
+}
+
+export type LessonType =
+  | "Lecture" | "Tutorial" | "Laboratory" | "Recitation" | "Sectional Teaching" | "Seminar-Style Module Class" | "Workshop" | "Other";
+
+/** A weekly class from the timetable (shown on the calendar, not a task). */
+export interface ClassSlot {
+  id: ID;
+  semesterId: ID;
+  moduleId: ID;
+  lessonType: LessonType;
+  classNo: string;
+  day: Weekday;
+  start: HHmm;
+  end: HHmm;
+  venue: string;
+  /** Teaching weeks (1..teachingWeeks) this class runs. */
+  weeks: number[];
+  source: "manual" | "nusmods";
+  createdAt: ISODateTime;
+}
+
+/**
+ * Automation: a recurring rule that generates tasks for each matching teaching week.
+ * e.g. "Every Mon, weeks 1-13: 'Watch CS2040S Lecture {week}' due Sun 23:59".
+ */
+export interface AutomationRule {
+  id: ID;
+  semesterId: ID;
+  moduleId: ID | null;
+  enabled: boolean;
+  /** Title template. Tokens: {module} {code} {week} {date} {n} ({n} = occurrence counter starting 1). */
+  titleTemplate: string;
+  kind: TaskKind;
+  priority: Priority;
+  notes: string;
+  /** Teaching weeks to generate for (1..teachingWeeks). Recess/reading weeks are never included. */
+  weeks: number[];
+  /** Weekday(s) of the week the task is due. One task per (week, day). */
+  days: Weekday[];
+  /** Due time on that day. */
+  dueTime: HHmm;
+  /** Optional: rule was created from a timetable slot. */
+  classSlotId?: ID | null;
+  /** Occurrence keys ("w3:d1") the user deleted; never regenerate them. */
+  excludedKeys: string[];
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
+export interface CanvasSettings {
+  baseUrl: string; // "https://canvas.nus.edu.sg"
+  token: string | null;
+  lastSyncAt?: ISODateTime | null;
+  /** Canvas course id -> module id (user overrides). */
+  courseMap?: Record<string, ID>;
+  /** Also import Canvas calendar events (not just assignments). */
+  includeEvents?: boolean;
+}
+
+export interface UserSettings {
+  activeSemesterId: ID | null;
+  theme: "system" | "light" | "dark";
+  /** Show weekends in week view. */
+  showWeekends: boolean;
+  /** Notify X minutes before due (browser notifications while app open). 0 = off. */
+  notifyMinutesBefore: number;
+  canvas: CanvasSettings;
+  onboarded: boolean;
+}
+
+// ---------- Normalised integration payloads (server -> client) ----------
+
+export interface CanvasCourseDTO {
+  id: number;
+  name: string;
+  courseCode: string;
+  /** Module code parsed from course code/name, e.g. "CS2040S"; null if not found. */
+  moduleCode: string | null;
+}
+
+export interface CanvasAssignmentDTO {
+  id: number;
+  courseId: number;
+  name: string;
+  description: string; // plain text, trimmed (HTML stripped)
+  dueAt: ISODateTime | null;
+  pointsPossible: number | null;
+  htmlUrl: string;
+  submitted: boolean;
+  /** "quiz" | "assignment" | "discussion" based on submission_types */
+  kind: "assignment" | "quiz" | "discussion";
+}
+
+export interface CanvasEventDTO {
+  id: string;
+  courseId: number | null;
+  title: string;
+  startAt: ISODateTime;
+  endAt: ISODateTime | null;
+  allDay: boolean;
+  htmlUrl: string;
+}
+
+export interface CanvasSyncResponse {
+  courses: CanvasCourseDTO[];
+  assignments: CanvasAssignmentDTO[];
+  events: CanvasEventDTO[];
+  fetchedAt: ISODateTime;
+}
+
+export interface NusmodsLessonDTO {
+  moduleCode: string;
+  lessonType: LessonType;
+  classNo: string;
+  day: Weekday;
+  start: HHmm;
+  end: HHmm;
+  venue: string;
+  weeks: number[];
+}
+
+export interface NusmodsModuleDTO {
+  code: string;
+  title: string;
+  credits: number | null;
+  lessons: NusmodsLessonDTO[]; // only the lessons selected in the share link
+}
+
+export interface NusmodsImportResponse {
+  acadYear: string;
+  semester: number;
+  modules: NusmodsModuleDTO[];
+  errors: string[];
+}
