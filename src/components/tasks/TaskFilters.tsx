@@ -156,12 +156,14 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs<TaskStatusFilter>
+          size="sm"
           options={statusOptions}
           value={value.status}
           onChange={(status) => onChange({ status })}
           ariaLabel="Status filter"
         />
         <Tabs<TaskGroupBy>
+          size="sm"
           options={GROUP_OPTIONS}
           value={value.groupBy}
           onChange={(groupBy) => onChange({ groupBy })}
