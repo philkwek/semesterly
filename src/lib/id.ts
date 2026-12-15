@@ -24,3 +24,12 @@ export function newId(): string {
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+/**
+ * Deterministic id for a task that comes from a source (automation rule, Canvas).
+ * Two concurrent materialisations of the same occurrence then write the same
+ * document instead of creating duplicates.
+ */
+export function idFromSourceRef(ref: string): string {
+  return ref.replace(/[^A-Za-z0-9_-]/g, "_");
+}

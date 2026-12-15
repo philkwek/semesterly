@@ -10,7 +10,7 @@ import type {
 } from "@/lib/types";
 import { dateForTeachingWeekday } from "@/lib/academic";
 import { combineDateTime, formatShortDate, toISODate } from "@/lib/dates";
-import { newId } from "@/lib/id";
+import { idFromSourceRef } from "@/lib/id";
 
 export interface MaterializeResult {
   toUpsert: Task[];
@@ -142,7 +142,7 @@ export function materializeRule(
 
     if (!prev) {
       toUpsert.push({
-        id: newId(),
+        id: idFromSourceRef(ref),
         semesterId: sem.id,
         moduleId: rule.moduleId,
         title,

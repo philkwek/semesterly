@@ -8,7 +8,7 @@ import type {
   Task,
   TaskKind,
 } from "@/lib/types";
-import { newId } from "@/lib/id";
+import { idFromSourceRef } from "@/lib/id";
 
 const MODULE_CODE_RE =
   /(?<![A-Za-z0-9])(?:[A-Za-z]{2,5}-)?[A-Za-z]{2,4}\d{4}[A-Za-z]{0,2}(?![A-Za-z0-9])/;
@@ -118,7 +118,7 @@ export function mergeCanvas(
     if (!prev) {
       const submitted = assignment.submitted;
       const task: Task = {
-        id: newId(),
+        id: idFromSourceRef(ref),
         semesterId: ctx.semesterId,
         moduleId,
         title,
@@ -191,7 +191,7 @@ export function mergeCanvas(
 
       if (!prev) {
         const task: Task = {
-          id: newId(),
+          id: idFromSourceRef(ref),
           semesterId: ctx.semesterId,
           moduleId,
           title,
