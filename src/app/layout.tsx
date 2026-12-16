@@ -35,6 +35,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
   colorScheme: "light dark",
   themeColor: [
@@ -49,11 +51,16 @@ export const viewport: Viewport = {
 // back to prefers-color-scheme; injects the cached accent CSS (see src/lib/accent.ts).
 const themeScript = `(function(){try{var t=localStorage.getItem("semesterly:theme");var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t!=="light"&&m);var d=document.documentElement;d.setAttribute("data-theme",dark?"dark":"light");d.style.colorScheme=dark?"dark":"light";var a=localStorage.getItem("${ACCENT_CSS_STORAGE_KEY}");if(a){var s=document.createElement("style");s.id="${ACCENT_STYLE_ID}";s.textContent=a;document.head.appendChild(s);}}catch(e){}})();`;
 
+// iOS Safari ignores user-scalable=no for accessibility, so also cancel its
+// proprietary pinch gesture events. CSS touch-action handles the rest.
+const zoomGuardScript = `(function(){var p=function(e){e.preventDefault();};["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,p,{passive:false});});})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrains.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: zoomGuardScript }} />
       </head>
       <body className="min-h-full bg-bg font-sans text-text antialiased">
         <AppProviders>

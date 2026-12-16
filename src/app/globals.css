@@ -193,6 +193,8 @@
   html,
   body {
     overflow-x: clip;
+    /* Allow panning/scrolling but not pinch or double-tap zoom. */
+    touch-action: pan-x pan-y;
   }
 
   :focus-visible {
