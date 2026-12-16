@@ -11,6 +11,7 @@ export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 export type { CardProps } from "./Card";
 
 export { Checkbox } from "./Checkbox";
+export { StatusCheckbox, STATUS_LABEL } from "./StatusCheckbox";
 export type { CheckboxProps } from "./Checkbox";
 
 export { Sheet } from "./Sheet";

@@ -68,11 +68,11 @@ export function Tabs<T extends string = string>({
                 aria-hidden="true"
               />
             )}
-            <span>{option.label}</span>
+            <span className="leading-none">{option.label}</span>
             {typeof option.count === "number" && (
               <span
                 className={clsx(
-                  "num ml-0.5 text-[11px] font-medium",
+                  "num ml-0.5 text-[11px] font-medium leading-none",
                   active ? "text-accent" : "text-text-faint",
                 )}
               >

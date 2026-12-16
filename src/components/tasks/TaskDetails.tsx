@@ -16,8 +16,8 @@ import type {
 } from "@/lib/types";
 
 const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "To do",
-  doing: "Doing",
+  todo: "Not done",
+  doing: "In-progress",
   done: "Done",
 };
 

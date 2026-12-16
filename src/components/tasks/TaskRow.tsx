@@ -14,7 +14,7 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
-import { Checkbox, Menu, ModuleBadge } from "@/components/ui";
+import { Menu, ModuleBadge, STATUS_LABEL, StatusCheckbox } from "@/components/ui";
 import type { MenuItem } from "@/components/ui";
 import { useNow } from "@/hooks/useSemester";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
@@ -46,7 +46,7 @@ export const TaskRow = memo(function TaskRow({
   showModule = true,
 }: TaskRowProps) {
   const now = useNow();
-  const { toggleDone, setFocus, remove, duplicate } = useTaskActions();
+  const { setStatus, setFocus, remove, duplicate } = useTaskActions();
 
   const isDone = task.status === "done";
   const dueMs = task.due ? Date.parse(task.due) : Number.NaN;
@@ -105,17 +105,19 @@ export const TaskRow = memo(function TaskRow({
     <div
       onClick={handleRowClick}
       className={clsx(
-        "group pressable relative flex min-h-[44px] cursor-pointer items-center gap-2 px-4 transition-colors hover:bg-surface-2/60 sm:gap-3",
+        "group relative flex min-h-[44px] cursor-pointer items-center gap-2 px-4 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] hover:bg-surface-2/60 sm:gap-3",
+        // Press feedback for the row itself, but not while a child control (checkbox, menu, link) is pressed.
+        "[&:active:not(:has(button:active,a:active))]:scale-[0.97]",
         compact ? "py-2" : "py-3",
       )}
     >
-      <Checkbox
-        checked={isDone}
-        onChange={() => {
-          void toggleDone(task);
+      <StatusCheckbox
+        status={task.status}
+        onCycle={(next) => {
+          void setStatus(task, next);
         }}
         size={compact ? "sm" : "md"}
-        ariaLabel={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+        ariaLabel={`"${task.title}" is ${STATUS_LABEL[task.status]}. Change status`}
       />
 
       <div className="min-w-0 flex-1">

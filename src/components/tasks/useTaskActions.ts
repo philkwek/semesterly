@@ -5,11 +5,11 @@ import { useToast } from "@/components/ui";
 import { useData } from "@/data/provider";
 import { toISODate } from "@/lib/dates";
 import { newId } from "@/lib/id";
-import type { Task } from "@/lib/types";
+import type { Task, TaskStatus } from "@/lib/types";
 
 export interface TaskActions {
-  /** Toggle done <-> todo (restoring the previous status on Undo). */
-  toggleDone(task: Task): Promise<void>;
+  /** Set a task's status (restoring the previous status on Undo when completing). */
+  setStatus(task: Task, status: TaskStatus): Promise<void>;
   /** Pin/unpin a task to today's focus. */
   setFocus(task: Task, on: boolean): Promise<void>;
   /** Delete a task with an Undo toast that re-inserts the same task. */
@@ -22,10 +22,9 @@ export function useTaskActions(): TaskActions {
   const { addTask, updateTask, deleteTask, bulkUpsertTasks } = useData();
   const { toast } = useToast();
 
-  const toggleDone = useCallback(
-    async (task: Task) => {
+  const setStatus = useCallback(
+    async (task: Task, nextStatus: TaskStatus) => {
       const prevStatus = task.status;
-      const nextStatus = prevStatus === "done" ? "todo" : "done";
       await updateTask(task.id, { status: nextStatus });
 
       if (nextStatus === "done") {
@@ -97,8 +96,8 @@ export function useTaskActions(): TaskActions {
   );
 
   return useMemo(
-    () => ({ toggleDone, setFocus, remove, duplicate }),
-    [toggleDone, setFocus, remove, duplicate],
+    () => ({ setStatus, setFocus, remove, duplicate }),
+    [setStatus, setFocus, remove, duplicate],
   );
 }
 

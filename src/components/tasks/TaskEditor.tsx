@@ -47,8 +47,8 @@ const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
 const PRIORITIES: Priority[] = [1, 2, 3, 4];
 
 const STATUS_OPTIONS: TabOption<TaskStatus>[] = [
-  { value: "todo", label: "To do" },
-  { value: "doing", label: "Doing" },
+  { value: "todo", label: "Not done" },
+  { value: "doing", label: "In-progress" },
   { value: "done", label: "Done" },
 ];
 
