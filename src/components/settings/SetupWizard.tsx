@@ -4,8 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Sparkles } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useData } from "@/data/provider";
 import { Button, Card, useToast } from "@/components/ui";
+import { SPRING_DEFAULT } from "@/lib/motion";
 import type { ID } from "@/lib/types";
 import {
   SemesterForm,
@@ -36,12 +38,18 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
   const router = useRouter();
 
   const [step, setStep] = useState<StepNumber>(1);
+  const [stepDir, setStepDir] = useState<1 | -1>(1);
   const [form, setForm] = useState<SemesterFormValue>(() =>
     guessSemesterForm(new Date()),
   );
   const [createdId, setCreatedId] = useState<ID | null>(null);
   const [saving, setSaving] = useState(false);
   const [finishing, setFinishing] = useState(false);
+
+  const goToStep = (next: StepNumber) => {
+    setStepDir(next >= step ? 1 : -1);
+    setStep(next);
+  };
 
   const errors = validateSemesterForm(form);
   const hasErrors = Object.keys(errors).length > 0;
@@ -59,7 +67,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
         setCreatedId(created.id);
         await data.updateSettings({ activeSemesterId: created.id });
       }
-      setStep(2);
+      goToStep(2);
     } catch (error) {
       toast({
         title: "Could not save semester",
@@ -147,14 +155,24 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
             className="h-1 w-full overflow-hidden rounded-full bg-surface-2"
             aria-hidden="true"
           >
-            <div
-              className="h-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
-              style={{ transform: `scaleX(${step / STEPS.length})` }}
+            <motion.div
+              className="h-full origin-left rounded-full bg-accent"
+              initial={false}
+              animate={{ scaleX: step / STEPS.length }}
+              transition={SPRING_DEFAULT}
             />
           </div>
         </div>
 
-        <div className="mt-5">
+        <AnimatePresence initial={false} mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: stepDir * 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -stepDir * 14, transition: { duration: 0.12 } }}
+            transition={SPRING_DEFAULT}
+            className="mt-5"
+          >
           {step === 1 && (
             <div className="flex flex-col gap-4">
               <p className="text-[13px] leading-relaxed text-text-muted">
@@ -191,16 +209,16 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="ghost"
-                  onClick={() => setStep(1)}
+                  onClick={() => goToStep(1)}
                   disabled={saving}
                 >
                   Back
                 </Button>
                 <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                  <Button variant="secondary" onClick={() => setStep(3)}>
+                  <Button variant="secondary" onClick={() => goToStep(3)}>
                     Skip for now
                   </Button>
-                  <Button variant="primary" onClick={() => setStep(3)}>
+                  <Button variant="primary" onClick={() => goToStep(3)}>
                     Continue
                   </Button>
                 </div>
@@ -219,7 +237,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
               <div className="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="ghost"
-                  onClick={() => setStep(2)}
+                  onClick={() => goToStep(2)}
                   disabled={finishing}
                 >
                   Back
@@ -243,7 +261,8 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
               </div>
             </div>
           )}
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </Card>
     </section>
   );

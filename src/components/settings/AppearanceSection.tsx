@@ -3,7 +3,9 @@
 import { useEffect, useRef } from "react";
 import { Check, Monitor, Moon, Palette, Pipette, Sun } from "lucide-react";
 import clsx from "clsx";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useData } from "@/data/provider";
+import { SPRING_DEFAULT, SPRING_TACTILE } from "@/lib/motion";
 import {
   Checkbox,
   Field,
@@ -108,41 +110,51 @@ export function AppearanceSection() {
     >
       <div className="px-4 py-4 sm:px-5">
         <Field label="Theme" hint="System follows your device appearance.">
-          <div
-            role="tablist"
-            aria-label="Theme"
-            className="grid grid-cols-3 gap-2 sm:max-w-sm"
-          >
-            {THEME_OPTIONS.map((option) => {
-              const active = settings.theme === option.value;
-              const Icon = option.icon;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleTheme(option.value)}
-                  className={clsx(
-                    "pressable flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-[13px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)]",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                    active
-                      ? "bg-surface text-text ring-2 ring-accent"
-                      : "bg-surface-2 text-text-muted ring-1 ring-hairline hover:text-text",
-                  )}
-                >
-                  <Icon
+          <LayoutGroup id="appearance-theme">
+            <div
+              role="tablist"
+              aria-label="Theme"
+              className="grid grid-cols-3 gap-2 sm:max-w-sm"
+            >
+              {THEME_OPTIONS.map((option) => {
+                const active = settings.theme === option.value;
+                const Icon = option.icon;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleTheme(option.value)}
                     className={clsx(
-                      "h-4 w-4 shrink-0",
-                      active ? "text-accent" : "text-text-muted",
+                      "pressable relative flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-[13px] font-medium transition-[color,background-color] duration-200 ease-[var(--ease-out)]",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                      active
+                        ? "bg-surface text-text"
+                        : "bg-surface-2 text-text-muted ring-1 ring-hairline hover:text-text",
                     )}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{option.label}</span>
-                </button>
-              );
-            })}
-          </div>
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="appearance-theme-ring"
+                        transition={SPRING_DEFAULT}
+                        className="pointer-events-none absolute inset-0 rounded-xl ring-2 ring-accent"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon
+                      className={clsx(
+                        "relative z-10 h-4 w-4 shrink-0",
+                        active ? "text-accent" : "text-text-muted",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="relative z-10 truncate">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
         </Field>
       </div>
 
@@ -176,9 +188,19 @@ export function AppearanceSection() {
                     )}
                     style={{ backgroundColor: preset.swatch }}
                   >
-                    {active && (
-                      <Check className={clsx("h-4 w-4", checkTone(preset.swatch))} strokeWidth={3} />
-                    )}
+                    <AnimatePresence initial={false}>
+                      {active && (
+                        <motion.span
+                          initial={{ scale: 0.4, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.4, opacity: 0 }}
+                          transition={SPRING_TACTILE}
+                          className="inline-flex"
+                        >
+                          <Check className={clsx("h-4 w-4", checkTone(preset.swatch))} strokeWidth={3} />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
                   </span>
                 </button>
               );
