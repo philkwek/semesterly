@@ -12,6 +12,7 @@ import {
   type BackendData,
   type BackendDoc,
 } from "./backend";
+import { buildDemoData, isLocalDemoMode } from "./demoSeed";
 
 export const STORAGE_KEY = "semesterly:v1";
 
@@ -43,6 +44,16 @@ function parseStoredBlob(raw: string): BackendData {
     slots: validArray<ClassSlot>(source.slots),
     settings: mergeSettings(source.settings),
   };
+}
+
+function isEmptyBlob(data: BackendData): boolean {
+  return (
+    data.semesters.length === 0 &&
+    data.modules.length === 0 &&
+    data.tasks.length === 0 &&
+    data.rules.length === 0 &&
+    data.slots.length === 0
+  );
 }
 
 function getStorage(): Storage | null {
@@ -169,7 +180,16 @@ export class LocalBackend implements Backend {
     }
     try {
       const raw = storage.getItem(STORAGE_KEY);
+      if (isLocalDemoMode() && raw === null) {
+        this.data = buildDemoData();
+        this.persist();
+        return;
+      }
       this.data = raw ? parseStoredBlob(raw) : emptyData();
+      if (isLocalDemoMode() && isEmptyBlob(this.data)) {
+        this.data = buildDemoData();
+        this.persist();
+      }
     } catch {
       this.data = emptyData();
     }

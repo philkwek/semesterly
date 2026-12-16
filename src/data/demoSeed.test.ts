@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { buildDemoData } from "./demoSeed";
+import { materializeAll } from "@/lib/recurrence";
+import { getAcademicWeek } from "@/lib/academic";
+
+const NOW = new Date("2026-12-16T10:00:00+08:00");
+
+describe("buildDemoData", () => {
+  it("builds one in-progress semester with modules, slots, rules and varied tasks", () => {
+    const data = buildDemoData(NOW);
+    expect(data.semesters).toHaveLength(1);
+    const sem = data.semesters[0];
+    expect(data.settings.activeSemesterId).toBe(sem.id);
+    expect(data.settings.onboarded).toBe(true);
+
+    // Today lands inside a teaching week (week 4).
+    expect(getAcademicWeek(sem, NOW)).toEqual({ kind: "teaching", week: 4 });
+
+    const moduleIds = new Set(data.modules.map((m) => m.id));
+    expect(moduleIds.size).toBe(5);
+    expect(data.slots.length).toBeGreaterThan(5);
+    expect(data.rules.length).toBeGreaterThan(0);
+
+    for (const slot of data.slots) {
+      expect(moduleIds.has(slot.moduleId)).toBe(true);
+      expect(slot.semesterId).toBe(sem.id);
+    }
+    for (const task of data.tasks) {
+      expect(task.semesterId).toBe(sem.id);
+      if (task.moduleId) expect(moduleIds.has(task.moduleId)).toBe(true);
+    }
+
+    expect(data.tasks.some((t) => t.status === "todo" && t.due && new Date(t.due) < NOW)).toBe(true);
+    expect(data.tasks.some((t) => t.status === "done")).toBe(true);
+    expect(data.tasks.some((t) => t.kind === "exam")).toBe(true);
+    expect(data.tasks.some((t) => t.focusDate === "2026-12-16")).toBe(true);
+    expect(data.tasks.some((t) => t.source === "automation")).toBe(true);
+    expect(data.tasks.some((t) => t.source === "canvas")).toBe(true);
+  });
+
+  it("seeded automation tasks are stable under the runtime materialiser", () => {
+    const data = buildDemoData(NOW);
+    const seededAutomation = data.tasks.filter((t) => t.source === "automation");
+    expect(seededAutomation.length).toBeGreaterThan(0);
+
+    const { toUpsert, toDelete } = materializeAll(
+      data.rules,
+      data.semesters,
+      data.modules,
+      data.tasks,
+      NOW,
+    );
+    const seededIds = new Set(seededAutomation.map((t) => t.id));
+    expect(toDelete).toHaveLength(0);
+    expect(toUpsert.some((t) => seededIds.has(t.id))).toBe(false);
+  });
+});

@@ -37,6 +37,7 @@ import type {
 } from "./contract";
 import { emptyData, mergeSettings, type Backend, type BackendData } from "./backend";
 import { LocalBackend } from "./localStore";
+import { isLocalDemoMode } from "./demoSeed";
 import { FirestoreBackend } from "./firestoreStore";
 import {
   cascadeModule,
@@ -133,7 +134,10 @@ const DataContext = createContext<DataContextValue | null>(null);
 // ---------- provider ----------
 
 export function AppProviders({ children }: { children: ReactNode }) {
-  const configured = isFirebaseConfigured();
+  // `next dev` always runs against the seeded local store so localhost shows a
+  // populated demo semester without touching real Firebase data. Set
+  // NEXT_PUBLIC_USE_FIREBASE_IN_DEV=1 to test Firebase during development.
+  const configured = isFirebaseConfigured() && !isLocalDemoMode();
   const mode: AuthContextValue["mode"] = configured ? "firebase" : "local";
 
   // ----- auth -----

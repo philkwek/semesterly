@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Without Firebase config the app runs in **local mode**: data lives in this browser only. Settings → Setup walks you through semester → NUSMods → Canvas.
+Open http://localhost:3000. `npm run dev` always runs in **local mode** with a seeded demo semester (5 modules, timetable, overdue/due-today/upcoming tasks, automations) stored in this browser's `localStorage`, so it never touches your Firebase data. To test Firebase during `next dev`, set `NEXT_PUBLIC_USE_FIREBASE_IN_DEV=1` in `.env.local`. Without Firebase config the app runs in local mode: data lives in this browser only. Settings → Setup walks you through semester → NUSMods → Canvas.
 
 ```bash
 npm test          # vitest: domain logic, data layer, integrations
