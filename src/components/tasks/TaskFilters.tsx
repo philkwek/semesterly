@@ -9,7 +9,7 @@ import { KIND_META, moduleColor } from "@/lib/colors";
 import type { ID, Module, TaskKind } from "@/lib/types";
 import type { TaskGroupBy } from "./TaskList";
 
-export type TaskStatusFilter = "open" | "done" | "all";
+export type TaskStatusFilter = "all" | "todo" | "doing" | "done";
 
 export interface TaskFiltersValue {
   search: string;
@@ -17,19 +17,20 @@ export interface TaskFiltersValue {
   kind: TaskKind | "all";
   status: TaskStatusFilter;
   groupBy: TaskGroupBy;
+  /** Split each week by module (or each module by week). */
+  nested: boolean;
 }
 
 export interface TaskFiltersProps {
   value: TaskFiltersValue;
   onChange: (patch: Partial<TaskFiltersValue>) => void;
   modules: Module[];
-  counts?: { open: number; done: number; all: number };
+  counts?: { todo: number; doing: number; done: number; all: number };
 }
 
 const GROUP_OPTIONS: TabOption<TaskGroupBy>[] = [
-  { value: "due", label: "Due" },
-  { value: "module", label: "Module" },
-  { value: "week", label: "Week" },
+  { value: "week", label: "By week" },
+  { value: "module", label: "By module" },
 ];
 
 const KIND_OPTIONS: Array<{ value: TaskKind | "all"; label: string; icon: LucideIcon }> = [
@@ -54,9 +55,10 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
   const currentKindLabel = currentKind?.label ?? "All kinds";
 
   const statusOptions: TabOption<TaskStatusFilter>[] = [
-    { value: "open", label: "Open", count: counts?.open },
-    { value: "done", label: "Done", count: counts?.done },
     { value: "all", label: "All", count: counts?.all },
+    { value: "todo", label: "Not done", count: counts?.todo },
+    { value: "doing", label: "In-progress", count: counts?.doing },
+    { value: "done", label: "Done", count: counts?.done },
   ];
 
   const kindMenuItems: MenuItem[] = KIND_OPTIONS.map((option) => ({
@@ -156,14 +158,24 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
           onChange={(status) => onChange({ status })}
           ariaLabel="Status filter"
         />
-        <Tabs<TaskGroupBy>
-          size="sm"
-          className="[&_button]:h-11 sm:[&_button]:h-9"
-          options={GROUP_OPTIONS}
-          value={value.groupBy}
-          onChange={(groupBy) => onChange({ groupBy })}
-          ariaLabel="Group tasks by"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs<TaskGroupBy>
+            size="sm"
+            className="[&_button]:h-11 sm:[&_button]:h-9"
+            options={GROUP_OPTIONS}
+            value={value.groupBy}
+            onChange={(groupBy) => onChange({ groupBy })}
+            ariaLabel="Group tasks by"
+          />
+          <button
+            type="button"
+            aria-pressed={value.nested}
+            onClick={() => onChange({ nested: !value.nested })}
+            className={clsx(CHIP_CLASS, value.nested ? CHIP_ACTIVE : CHIP_IDLE)}
+          >
+            {value.groupBy === "week" ? "Split by module" : "Split by week"}
+          </button>
+        </div>
       </div>
     </div>
   );

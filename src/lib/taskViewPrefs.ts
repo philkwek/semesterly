@@ -12,8 +12,8 @@ export type TaskViewPrefs = Omit<TaskFiltersValue, "search">;
 type ReadStorage = Pick<Storage, "getItem">;
 type WriteStorage = Pick<Storage, "setItem">;
 
-const VALID_GROUPS: readonly TaskGroupBy[] = ["due", "module", "week", "none"];
-const VALID_STATUSES: readonly TaskStatusFilter[] = ["open", "done", "all"];
+const VALID_GROUPS: readonly TaskGroupBy[] = ["week", "module"];
+const VALID_STATUSES: readonly TaskStatusFilter[] = ["all", "todo", "doing", "done"];
 const VALID_KINDS = Object.keys(KIND_META) as TaskKind[];
 
 function isTaskGroupBy(value: unknown): value is TaskGroupBy {
@@ -60,7 +60,12 @@ export function loadTaskViewPrefs(storage?: ReadStorage): Partial<TaskViewPrefs>
     const prefs: Partial<TaskViewPrefs> = {};
 
     if (isTaskGroupBy(record.groupBy)) prefs.groupBy = record.groupBy;
+    // Legacy "due"/"none" groupings were removed.
+    else if (record.groupBy === "due" || record.groupBy === "none") prefs.groupBy = "week";
+    if (typeof record.nested === "boolean") prefs.nested = record.nested;
     if (isTaskStatusFilter(record.status)) prefs.status = record.status;
+    // Legacy "open" filter was replaced by per-status filters.
+    else if (record.status === "open") prefs.status = "all";
     if (isTaskKindOption(record.kind)) prefs.kind = record.kind;
     if (isStringArray(record.moduleIds)) prefs.moduleIds = record.moduleIds;
 
@@ -76,6 +81,7 @@ export function saveTaskViewPrefs(filters: TaskFiltersValue, storage?: WriteStor
 
   const prefs: TaskViewPrefs = {
     groupBy: filters.groupBy,
+    nested: filters.nested,
     status: filters.status,
     kind: filters.kind,
     moduleIds: filters.moduleIds,

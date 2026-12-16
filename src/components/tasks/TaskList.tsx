@@ -2,45 +2,25 @@
 
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
-import { ChevronRight, SquareCheck } from "lucide-react";
+import { SquareCheck } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { useSemester } from "@/hooks/useSemester";
 import { getAcademicWeek, weekLabel } from "@/lib/academic";
 import { moduleColor } from "@/lib/colors";
-import { relativeBucket } from "@/lib/dates";
-import type { RelativeBucket } from "@/lib/dates";
 import type { ID, Module, Semester, Task } from "@/lib/types";
 import { TaskEditor } from "./TaskEditor";
 import { TaskRow } from "./TaskRow";
 
-export type TaskGroupBy = "due" | "module" | "week" | "none";
+export type TaskGroupBy = "week" | "module";
 
 export interface TaskListProps {
   tasks: Task[];
   groupBy: TaskGroupBy;
+  /** Split each group by the other dimension (week ↔ module). */
+  nested?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
 }
-
-const BUCKET_ORDER: RelativeBucket[] = [
-  "overdue",
-  "today",
-  "tomorrow",
-  "thisWeek",
-  "nextWeek",
-  "later",
-  "none",
-];
-
-const BUCKET_LABELS: Record<RelativeBucket, string> = {
-  overdue: "Overdue",
-  today: "Today",
-  tomorrow: "Tomorrow",
-  thisWeek: "This week",
-  nextWeek: "Next week",
-  later: "Later",
-  none: "No date",
-};
 
 interface TaskGroup {
   key: string;
@@ -48,6 +28,8 @@ interface TaskGroup {
   label: string;
   dotClassName?: string;
   tasks: Task[];
+  /** Present when the group is split by the other dimension. */
+  subgroups?: TaskGroup[];
 }
 
 function dueMs(task: Task): number {
@@ -57,6 +39,9 @@ function dueMs(task: Task): number {
 }
 
 function compareTasks(a: Task, b: Task): number {
+  // Completed tasks sit below open ones within the same group.
+  const aDone = a.status === "done";
+  if (aDone !== (b.status === "done")) return aDone ? 1 : -1;
   const ad = dueMs(a);
   const bd = dueMs(b);
   if (ad !== bd) {
@@ -68,67 +53,37 @@ function compareTasks(a: Task, b: Task): number {
   return a.title.localeCompare(b.title);
 }
 
-function buildGroups(
+function groupByModule(
   tasks: Task[],
-  groupBy: TaskGroupBy,
-  now: Date,
-  semester: Semester | null,
   moduleById: (id: ID | null | undefined) => Module | null,
 ): TaskGroup[] {
-  if (tasks.length === 0) return [];
-
-  if (groupBy === "none") {
-    return [{ key: "all", label: "", tasks: [...tasks].sort(compareTasks) }];
-  }
-
-  if (groupBy === "due") {
-    const buckets: Record<RelativeBucket, Task[]> = {
-      overdue: [],
-      today: [],
-      tomorrow: [],
-      thisWeek: [],
-      nextWeek: [],
-      later: [],
-      none: [],
-    };
-    for (const task of tasks) {
-      buckets[relativeBucket(task.due, now)].push(task);
+  const map = new Map<string, TaskGroup>();
+  for (const task of tasks) {
+    const mod = moduleById(task.moduleId);
+    const key = mod ? mod.id : "__none__";
+    let group = map.get(key);
+    if (!group) {
+      group = {
+        key: `module-${key}`,
+        label: mod ? mod.code : "No module",
+        dotClassName: mod ? moduleColor(mod.color).dot : undefined,
+        tasks: [],
+      };
+      map.set(key, group);
     }
-    return BUCKET_ORDER.filter((bucket) => buckets[bucket].length > 0).map((bucket) => ({
-      key: bucket,
-      label: BUCKET_LABELS[bucket],
-      tasks: buckets[bucket].sort(compareTasks),
-    }));
+    group.tasks.push(task);
   }
+  const groups = Array.from(map.entries());
+  for (const [, group] of groups) group.tasks.sort(compareTasks);
+  groups.sort(([ak, a], [bk, b]) => {
+    if (ak === "__none__") return 1;
+    if (bk === "__none__") return -1;
+    return a.label.localeCompare(b.label);
+  });
+  return groups.map(([, group]) => group);
+}
 
-  if (groupBy === "module") {
-    const map = new Map<string, TaskGroup>();
-    for (const task of tasks) {
-      const mod = moduleById(task.moduleId);
-      const key = mod ? mod.id : "__none__";
-      let group = map.get(key);
-      if (!group) {
-        group = {
-          key,
-          label: mod ? mod.code : "No module",
-          dotClassName: mod ? moduleColor(mod.color).dot : undefined,
-          tasks: [],
-        };
-        map.set(key, group);
-      }
-      group.tasks.push(task);
-    }
-    const groups = Array.from(map.values());
-    for (const group of groups) group.tasks.sort(compareTasks);
-    groups.sort((a, b) => {
-      if (a.key === "__none__") return 1;
-      if (b.key === "__none__") return -1;
-      return a.label.localeCompare(b.label);
-    });
-    return groups;
-  }
-
-  // groupBy === "week"
+function groupByWeek(tasks: Task[], semester: Semester | null): TaskGroup[] {
   const weekMap = new Map<string, { label: string; sortMs: number; tasks: Task[] }>();
   for (const task of tasks) {
     let key = "none";
@@ -183,29 +138,46 @@ function buildGroups(
     .map(({ key, label, tasks: groupTasks }) => ({ key, label, tasks: groupTasks }));
 }
 
+
+function buildGroups(
+  tasks: Task[],
+  groupBy: TaskGroupBy,
+  nested: boolean,
+  semester: Semester | null,
+  moduleById: (id: ID | null | undefined) => Module | null,
+): TaskGroup[] {
+  if (tasks.length === 0) return [];
+  const outer =
+    groupBy === "week" ? groupByWeek(tasks, semester) : groupByModule(tasks, moduleById);
+  if (!nested) return outer;
+  return outer.map((group) => ({
+    ...group,
+    subgroups:
+      groupBy === "week"
+        ? groupByModule(group.tasks, moduleById)
+        : groupByWeek(group.tasks, semester),
+  }));
+}
+
 /**
- * Grouped task list. Owns the TaskEditor sheet state; completed tasks are
- * collected in a collapsible "Completed (n)" group at the bottom.
+ * Grouped task list. Owns the TaskEditor sheet state; completed tasks appear
+ * at the bottom of whichever group they belong to.
  */
-export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskListProps) {
-  const { moduleById, now, semester } = useSemester();
+export function TaskList({
+  tasks,
+  groupBy,
+  nested = false,
+  emptyTitle,
+  emptyDescription,
+}: TaskListProps) {
+  const { moduleById, semester } = useSemester();
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [completedExpanded, setCompletedExpanded] = useState<boolean | null>(null);
 
-  const openTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
-  const doneTasks = useMemo(
-    () =>
-      tasks
-        .filter((task) => task.status === "done")
-        .sort(compareTasks),
-    [tasks],
-  );
   const groups = useMemo(
-    () => buildGroups(openTasks, groupBy, now, semester, moduleById),
-    [openTasks, groupBy, now, semester, moduleById],
+    () => buildGroups(tasks, groupBy, nested, semester, moduleById),
+    [tasks, groupBy, nested, semester, moduleById],
   );
-  const completedOpen = completedExpanded ?? openTasks.length === 0;
 
   const handleOpen = useCallback((task: Task) => {
     setEditingTask(task);
@@ -227,67 +199,56 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
     );
   }
 
+  const renderRows = (rows: Task[]) => (
+    <div className="surface-card divide-hairline overflow-hidden">
+      {rows.map((task) => (
+        <TaskRow
+          key={task.id}
+          task={task}
+          module={moduleById(task.moduleId)}
+          onOpen={handleOpen}
+        />
+      ))}
+    </div>
+  );
+
   return (
     <>
       {groups.map((group) => (
         <section key={group.key} className="mb-6 last:mb-0">
-          {group.label !== "" && (
-            <h2 className="label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 flex items-center gap-1.5 bg-bg px-1 py-1.5 sm:top-0">
-              {group.dotClassName && (
-                <span
-                  className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
-                  aria-hidden="true"
-                />
-              )}
-              <span>{group.label}</span>
-              <span className="num">{group.tasks.length}</span>
-            </h2>
-          )}
-          <div className="surface-card divide-hairline overflow-hidden">
-            {group.tasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                module={moduleById(task.moduleId)}
-                onOpen={handleOpen}
+          <h2 className="label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 flex items-center gap-1.5 bg-bg px-1 py-1.5 sm:top-0">
+            {group.dotClassName && (
+              <span
+                className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
+                aria-hidden="true"
               />
-            ))}
-          </div>
+            )}
+            <span>{group.label}</span>
+            <span className="num">{group.tasks.length}</span>
+          </h2>
+          {group.subgroups ? (
+            <div className="flex flex-col gap-4">
+              {group.subgroups.map((sub) => (
+                <div key={sub.key}>
+                  <h3 className="label-mono mb-1.5 flex items-center gap-1.5 px-1 normal-case tracking-normal text-text-muted">
+                    {sub.dotClassName && (
+                      <span
+                        className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", sub.dotClassName)}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{sub.label}</span>
+                    <span className="num">{sub.tasks.length}</span>
+                  </h3>
+                  {renderRows(sub.tasks)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            renderRows(group.tasks)
+          )}
         </section>
       ))}
-
-      {doneTasks.length > 0 && (
-        <section className="mb-6 last:mb-0">
-          <button
-            type="button"
-            onClick={() => setCompletedExpanded(!completedOpen)}
-            aria-expanded={completedOpen}
-            className="label-mono pressable mb-2 flex items-center gap-1.5 rounded-full px-1 py-2 transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          >
-            <ChevronRight
-              className={clsx(
-                "h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)]",
-                completedOpen && "rotate-90",
-              )}
-              aria-hidden="true"
-            />
-            <span>Completed</span>
-            <span className="num">({doneTasks.length})</span>
-          </button>
-          {completedOpen && (
-            <div className="surface-card divide-hairline overflow-hidden">
-              {doneTasks.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    module={moduleById(task.moduleId)}
-                    onOpen={handleOpen}
-                  />
-                ))}
-            </div>
-          )}
-        </section>
-      )}
 
       <TaskEditor open={editorOpen} task={editingTask} onClose={handleClose} />
     </>

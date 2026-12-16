@@ -29,6 +29,7 @@ const fullFilters: TaskFiltersValue = {
   kind: "exam",
   status: "all",
   groupBy: "week",
+  nested: true,
 };
 
 describe("taskViewPrefs", () => {
@@ -44,6 +45,7 @@ describe("taskViewPrefs", () => {
 
     expect(loadTaskViewPrefs(storage)).toEqual({
       groupBy: "week",
+      nested: true,
       status: "all",
       kind: "exam",
       moduleIds: ["mod-1", "mod-2"],
@@ -84,13 +86,13 @@ describe("taskViewPrefs", () => {
     storage.data.set(
       TASK_VIEW_STORAGE_KEY,
       JSON.stringify({
-        groupBy: "none",
+        groupBy: "module",
         status: "maybe",
         kind: "all",
         moduleIds: ["mod-1", 7],
       }),
     );
-    expect(loadTaskViewPrefs(storage)).toEqual({ groupBy: "none", kind: "all" });
+    expect(loadTaskViewPrefs(storage)).toEqual({ groupBy: "module", kind: "all" });
 
     storage.data.set(
       TASK_VIEW_STORAGE_KEY,
@@ -111,17 +113,31 @@ describe("taskViewPrefs", () => {
       TASK_VIEW_STORAGE_KEY,
       JSON.stringify({
         groupBy: "module",
-        status: "open",
+        status: "doing",
         kind: "assignment",
         moduleIds: ["mod-1", "mod-2"],
       }),
     );
     expect(loadTaskViewPrefs(storage)).toEqual({
       groupBy: "module",
-      status: "open",
+      status: "doing",
       kind: "assignment",
       moduleIds: ["mod-1", "mod-2"],
     });
+  });
+
+  it("maps removed due/none groupings to week", () => {
+    const storage = createFakeStorage();
+    for (const groupBy of ["due", "none"]) {
+      storage.data.set(TASK_VIEW_STORAGE_KEY, JSON.stringify({ groupBy }));
+      expect(loadTaskViewPrefs(storage)).toEqual({ groupBy: "week" });
+    }
+  });
+
+  it("maps the legacy open status to all", () => {
+    const storage = createFakeStorage();
+    storage.data.set(TASK_VIEW_STORAGE_KEY, JSON.stringify({ status: "open" }));
+    expect(loadTaskViewPrefs(storage)).toEqual({ status: "all" });
   });
 
   it("returns null when reading throws and does not throw when writing throws", () => {

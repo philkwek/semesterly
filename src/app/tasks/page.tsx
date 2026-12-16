@@ -15,7 +15,7 @@ import type { TaskViewPrefs } from "@/lib/taskViewPrefs";
 import type { TaskKind } from "@/lib/types";
 
 const VALID_KINDS = Object.keys(KIND_META) as TaskKind[];
-const FILTER_PARAM_NAMES = ["q", "module", "kind", "status", "group"] as const;
+const FILTER_PARAM_NAMES = ["q", "module", "kind", "status", "group", "split"] as const;
 
 interface SearchParamsLike {
   get(name: string): string | null;
@@ -31,11 +31,11 @@ function parseFilters(params: SearchParamsLike): TaskFiltersValue {
 
   const statusRaw = params.get("status");
   const status: TaskStatusFilter =
-    statusRaw === "done" || statusRaw === "all" ? statusRaw : "open";
+    statusRaw === "todo" || statusRaw === "doing" || statusRaw === "done" ? statusRaw : "all";
 
   const groupRaw = params.get("group");
   const groupBy: TaskGroupBy =
-    groupRaw === "module" || groupRaw === "week" || groupRaw === "none" ? groupRaw : "due";
+    groupRaw === "module" ? "module" : "week";
 
   return {
     search: params.get("q") ?? "",
@@ -43,6 +43,7 @@ function parseFilters(params: SearchParamsLike): TaskFiltersValue {
     kind,
     status,
     groupBy,
+    nested: params.get("split") === "1",
   };
 }
 
@@ -51,8 +52,9 @@ function filtersToQuery(filters: TaskFiltersValue): string {
   if (filters.search.trim() !== "") params.set("q", filters.search);
   for (const moduleId of filters.moduleIds) params.append("module", moduleId);
   if (filters.kind !== "all") params.set("kind", filters.kind);
-  if (filters.status !== "open") params.set("status", filters.status);
-  if (filters.groupBy !== "due") params.set("group", filters.groupBy);
+  if (filters.status !== "all") params.set("status", filters.status);
+  if (filters.groupBy !== "week") params.set("group", filters.groupBy);
+  if (filters.nested) params.set("split", "1");
   return params.toString();
 }
 
@@ -65,8 +67,9 @@ function filtersFromPrefs(prefs: Partial<TaskViewPrefs> | null): TaskFiltersValu
     search: "",
     moduleIds: prefs?.moduleIds ?? [],
     kind: prefs?.kind ?? "all",
-    status: prefs?.status ?? "open",
-    groupBy: prefs?.groupBy ?? "due",
+    status: prefs?.status ?? "all",
+    groupBy: prefs?.groupBy ?? "week",
+    nested: prefs?.nested ?? false,
   };
 }
 
@@ -158,6 +161,7 @@ function TasksView() {
       setViewState({ baseQuery: queryKey, query, filters: next, fromPrefs: false });
       const nonSearchChanged =
         next.groupBy !== filters.groupBy ||
+        next.nested !== filters.nested ||
         next.status !== filters.status ||
         next.kind !== filters.kind ||
         next.moduleIds.length !== filters.moduleIds.length ||
@@ -171,6 +175,8 @@ function TasksView() {
   );
 
   const openTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
+  const todoCount = tasks.filter((task) => task.status === "todo").length;
+  const doingCount = tasks.filter((task) => task.status === "doing").length;
   const doneCount = tasks.length - openTasks.length;
 
   const dueThisWeek = useMemo(() => {
@@ -187,10 +193,8 @@ function TasksView() {
 
   const filtered = useMemo(() => {
     let list = tasks;
-    if (filters.status === "open") {
-      list = list.filter((task) => task.status !== "done");
-    } else if (filters.status === "done") {
-      list = list.filter((task) => task.status === "done");
+    if (filters.status !== "all") {
+      list = list.filter((task) => task.status === filters.status);
     }
     if (filters.kind !== "all") {
       list = list.filter((task) => task.kind === filters.kind);
@@ -245,7 +249,7 @@ function TasksView() {
     filters.search.trim() !== "" ||
     filters.moduleIds.length > 0 ||
     filters.kind !== "all" ||
-    filters.status !== "open";
+    filters.status !== "all";
 
   const emptyTitle = hasActiveFilters ? "No tasks match" : "No tasks yet";
   const emptyDescription = hasActiveFilters
@@ -273,11 +277,12 @@ function TasksView() {
         value={filters}
         onChange={updateFilters}
         modules={modules}
-        counts={{ open: openTasks.length, done: doneCount, all: tasks.length }}
+        counts={{ todo: todoCount, doing: doingCount, done: doneCount, all: tasks.length }}
       />
       <TaskList
         tasks={filtered}
         groupBy={filters.groupBy}
+        nested={filters.nested}
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
       />
