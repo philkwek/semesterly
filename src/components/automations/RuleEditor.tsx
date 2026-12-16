@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { CalendarDays, Check, Sparkles } from "lucide-react";
 import {
   Button,
+  Card,
   Field,
   Input,
   Select,
@@ -407,28 +408,23 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
                   aria-pressed={active}
                   onClick={() => handleSelectTemplate(template)}
                   className={clsx(
-                    "relative flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                    "surface-card pressable relative flex items-start gap-2.5 p-3 text-left",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                     active
-                      ? "border-accent/50 bg-accent-soft"
-                      : "border-border bg-surface hover:bg-surface-2",
+                      ? "ring-2 ring-accent"
+                      : "hover:bg-surface-2",
                   )}
                 >
                   <span
                     className={clsx(
-                      "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-                      active ? "bg-accent text-accent-fg" : "bg-surface-2 text-text-muted",
+                      "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]",
+                      active ? "bg-ink text-ink-fg" : "bg-surface-2 text-text-muted",
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span
-                      className={clsx(
-                        "block text-[13px] font-medium leading-snug",
-                        active ? "text-accent" : "text-text",
-                      )}
-                    >
+                    <span className="block text-[13px] font-medium leading-snug text-text">
                       {template.label}
                     </span>
                     <span className="mt-0.5 block text-xs leading-snug text-text-muted">
@@ -446,30 +442,25 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
               aria-pressed={templateId === null}
               onClick={() => handleSelectTemplate(null)}
               className={clsx(
-                "relative flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                "surface-card pressable relative flex items-start gap-2.5 p-3 text-left",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 templateId === null
-                  ? "border-accent/50 bg-accent-soft"
-                  : "border-border bg-surface hover:bg-surface-2",
+                  ? "ring-2 ring-accent"
+                  : "hover:bg-surface-2",
               )}
             >
               <span
                 className={clsx(
-                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px]",
                   templateId === null
-                    ? "bg-accent text-accent-fg"
+                    ? "bg-ink text-ink-fg"
                     : "bg-surface-2 text-text-muted",
                 )}
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span
-                  className={clsx(
-                    "block text-[13px] font-medium leading-snug",
-                    templateId === null ? "text-accent" : "text-text",
-                  )}
-                >
+                <span className="block text-[13px] font-medium leading-snug text-text">
                   Custom
                 </span>
                 <span className="mt-0.5 block text-xs leading-snug text-text-muted">
@@ -490,7 +481,7 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
             title="Module & class"
             hint="Pick the module this belongs to, and optionally base the schedule on a class."
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Card className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Module" htmlFor={`${idPrefix}-module`} optional>
               <Select
                 id={`${idPrefix}-module`}
@@ -534,7 +525,7 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
                 ))}
               </Select>
             </Field>
-          </div>
+          </Card>
         </section>
 
         {/* 3 — Title & preview */}
@@ -544,75 +535,77 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
             title="Title & preview"
             hint="Use tokens to add the module code, week number, task number or date."
           />
-          <Field
-            label="Title template"
-            htmlFor={`${idPrefix}-title`}
-            required
-            error={showErrors && titleError ? "Add a title for the generated tasks." : undefined}
-          >
-            <Input
-              ref={titleRef}
-              id={`${idPrefix}-title`}
-              value={titleTemplate}
-              onChange={(event) => setTitleTemplate(event.target.value)}
-              placeholder="e.g. {code} Lecture {week} recording"
-              invalid={showErrors && titleError}
-            />
-          </Field>
+          <Card className="flex flex-col gap-3">
+            <Field
+              label="Title template"
+              htmlFor={`${idPrefix}-title`}
+              required
+              error={showErrors && titleError ? "Add a title for the generated tasks." : undefined}
+            >
+              <Input
+                ref={titleRef}
+                id={`${idPrefix}-title`}
+                value={titleTemplate}
+                onChange={(event) => setTitleTemplate(event.target.value)}
+                placeholder="e.g. {code} Lecture {week} recording"
+                invalid={showErrors && titleError}
+              />
+            </Field>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-text-muted">Insert token:</span>
-            {TOKENS.map((token) => (
-              <button
-                key={token}
-                type="button"
-                onClick={() => insertToken(token)}
-                className="inline-flex h-8 items-center rounded-lg border border-border bg-surface-2 px-2.5 font-mono text-[11px] font-medium text-text-muted transition-colors hover:bg-surface hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-              >
-                {token}
-              </button>
-            ))}
-          </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-text-muted">Insert token:</span>
+              {TOKENS.map((token) => (
+                <button
+                  key={token}
+                  type="button"
+                  onClick={() => insertToken(token)}
+                  className="pressable inline-flex h-11 items-center rounded-full bg-surface-2 px-3 font-mono text-[11px] font-medium text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9"
+                >
+                  {token}
+                </button>
+              ))}
+            </div>
 
-          <div className="rounded-2xl border border-border bg-surface-2/60 p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
-                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-                Preview
-              </span>
-              {titleTemplate.trim() !== "" && occurrences.length > 0 && (
-                <span className="text-[11px] tabular-nums text-text-faint">
-                  {occurrences.length} task{occurrences.length === 1 ? "" : "s"}
+            <div className="rounded-[10px] bg-surface-2 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
+                  <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                  Preview
                 </span>
+                {titleTemplate.trim() !== "" && occurrences.length > 0 && (
+                  <span className="num text-[11px] text-text-faint">
+                    {occurrences.length} task{occurrences.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+              {titleTemplate.trim() === "" ? (
+                <p className="text-xs leading-relaxed text-text-faint">
+                  Your generated task titles will appear here.
+                </p>
+              ) : preview.length === 0 ? (
+                <p className="text-xs leading-relaxed text-text-faint">
+                  Pick at least one day and week to see generated tasks.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {preview.map((item) => (
+                    <li
+                      key={item.key}
+                      className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
+                    >
+                      <span className="min-w-0 break-words text-sm font-medium text-text">
+                        {item.title || "Untitled task"}
+                      </span>
+                      <span className="num shrink-0 text-xs text-text-muted">
+                        {WEEKDAY_SHORT[item.day]} {formatShortDate(item.date)} ·{" "}
+                        {dueTime || "23:59"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-            {titleTemplate.trim() === "" ? (
-              <p className="text-xs leading-relaxed text-text-faint">
-                Your generated task titles will appear here.
-              </p>
-            ) : preview.length === 0 ? (
-              <p className="text-xs leading-relaxed text-text-faint">
-                Pick at least one day and week to see generated tasks.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {preview.map((item) => (
-                  <li
-                    key={item.key}
-                    className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
-                  >
-                    <span className="min-w-0 break-words text-sm font-medium text-text">
-                      {item.title || "Untitled task"}
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums text-text-muted">
-                      {WEEKDAY_SHORT[item.day]} {formatShortDate(item.date)} ·{" "}
-                      {dueTime || "23:59"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          </Card>
         </section>
 
         {/* 4 — Schedule */}
@@ -623,94 +616,97 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
             hint="Choose which days tasks are due, the time, and the teaching weeks."
           />
 
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium leading-none text-text">
-              Days of week <span className="text-danger" aria-hidden="true">*</span>
-            </span>
-            <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Days of week">
-              {WEEKDAY_ORDER.map((day) => {
-                const active = days.includes(day);
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={WEEKDAY_LONG[day]}
-                    onClick={() => toggleDay(day)}
-                    className={clsx(
-                      "h-10 rounded-xl border text-sm font-semibold transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                      active
-                        ? "border-accent/40 bg-accent-soft text-accent"
-                        : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
-                    )}
-                  >
-                    {WEEKDAY_LETTER[day]}
-                  </button>
-                );
-              })}
+          <Card className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium leading-none text-text">
+                Days of week <span className="text-danger" aria-hidden="true">*</span>
+              </span>
+              <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Days of week">
+                {WEEKDAY_ORDER.map((day) => {
+                  const active = days.includes(day);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={WEEKDAY_LONG[day]}
+                      onClick={() => toggleDay(day)}
+                      className={clsx(
+                        "num pressable h-11 rounded-full text-sm font-semibold",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                        active
+                          ? "bg-ink text-ink-fg"
+                          : "bg-surface-2 text-text-muted hover:text-text",
+                      )}
+                    >
+                      {WEEKDAY_LETTER[day]}
+                    </button>
+                  );
+                })}
+              </div>
+              {showErrors && daysError && (
+                <p role="alert" className="text-xs text-danger">
+                  Pick at least one day.
+                </p>
+              )}
             </div>
-            {showErrors && daysError && (
-              <p role="alert" className="text-xs text-danger">
-                Pick at least one day.
-              </p>
-            )}
-          </div>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <Field label="Due time" htmlFor={`${idPrefix}-time`}>
-              <Input
-                id={`${idPrefix}-time`}
-                type="time"
-                value={dueTime}
-                onChange={(event) => setDueTime(event.target.value)}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Field label="Due time" htmlFor={`${idPrefix}-time`}>
+                <Input
+                  id={`${idPrefix}-time`}
+                  type="time"
+                  value={dueTime}
+                  onChange={(event) => setDueTime(event.target.value)}
+                  className="num"
+                />
+              </Field>
+              <Field label="Task type" htmlFor={`${idPrefix}-kind`}>
+                <Select
+                  id={`${idPrefix}-kind`}
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value as TaskKind)}
+                >
+                  {TASK_KINDS.map((taskKind) => (
+                    <option key={taskKind} value={taskKind}>
+                      {KIND_META[taskKind].label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Priority" htmlFor={`${idPrefix}-priority`} className="col-span-2 sm:col-span-1">
+                <Select
+                  id={`${idPrefix}-priority`}
+                  value={String(priority)}
+                  onChange={(event) => setPriority(Number(event.target.value) as Priority)}
+                >
+                  {PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {PRIORITY_META[p].label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+
+            <Field
+              label="Weeks"
+              required
+              error={showErrors && weeksError ? "Pick at least one teaching week." : undefined}
+            >
+              <WeekPicker value={weeks} onChange={setWeeks} teachingWeeks={teachingWeeks} />
+            </Field>
+
+            <Field label="Notes" htmlFor={`${idPrefix}-notes`} optional>
+              <Textarea
+                id={`${idPrefix}-notes`}
+                rows={3}
+                placeholder="Anything to remember for every generated task…"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
               />
             </Field>
-            <Field label="Task type" htmlFor={`${idPrefix}-kind`}>
-              <Select
-                id={`${idPrefix}-kind`}
-                value={kind}
-                onChange={(event) => setKind(event.target.value as TaskKind)}
-              >
-                {TASK_KINDS.map((taskKind) => (
-                  <option key={taskKind} value={taskKind}>
-                    {KIND_META[taskKind].label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Priority" htmlFor={`${idPrefix}-priority`} className="col-span-2 sm:col-span-1">
-              <Select
-                id={`${idPrefix}-priority`}
-                value={String(priority)}
-                onChange={(event) => setPriority(Number(event.target.value) as Priority)}
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {PRIORITY_META[p].label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-
-          <Field
-            label="Weeks"
-            required
-            error={showErrors && weeksError ? "Pick at least one teaching week." : undefined}
-          >
-            <WeekPicker value={weeks} onChange={setWeeks} teachingWeeks={teachingWeeks} />
-          </Field>
-
-          <Field label="Notes" htmlFor={`${idPrefix}-notes`} optional>
-            <Textarea
-              id={`${idPrefix}-notes`}
-              rows={3}
-              placeholder="Anything to remember for every generated task…"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </Field>
+          </Card>
         </section>
       </form>
     </Sheet>
@@ -727,13 +723,13 @@ function StepHeader({
   hint?: string;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+    <div className="flex items-start gap-2.5 px-1">
+      <span className="num mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] font-medium text-text-muted">
         {step}
       </span>
       <div className="min-w-0">
-        <h3 className="text-sm font-semibold tracking-tight text-text">{title}</h3>
-        {hint && <p className="mt-0.5 text-xs leading-relaxed text-text-muted">{hint}</p>}
+        <h3 className="label-mono">{title}</h3>
+        {hint && <p className="mt-1 text-xs leading-relaxed text-text-muted">{hint}</p>}
       </div>
     </div>
   );

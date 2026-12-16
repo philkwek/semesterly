@@ -6,21 +6,7 @@ import { CalendarDays, SquareCheck } from "lucide-react";
 import { Card, ProgressRing } from "@/components/ui";
 import { moduleColor } from "@/lib/colors";
 import { formatDue } from "@/lib/dates";
-import type { Module, ModuleColor, Task } from "@/lib/types";
-
-/** Tailwind 500-level hex per palette token, for the progress ring stroke. */
-const RING_COLORS: Record<ModuleColor, string> = {
-  red: "#ef4444",
-  orange: "#f97316",
-  amber: "#f59e0b",
-  green: "#22c55e",
-  teal: "#14b8a6",
-  blue: "#3b82f6",
-  indigo: "#6366f1",
-  violet: "#8b5cf6",
-  pink: "#ec4899",
-  slate: "#64748b",
-};
+import type { Module, Task } from "@/lib/types";
 
 export interface ModuleCardProps {
   module: Module;
@@ -58,7 +44,7 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
   return (
     <Link
       href={`/modules/${module.id}`}
-      className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      className="group block h-full rounded-2xl pressable focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
       <Card
         interactive
@@ -66,7 +52,7 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
         className="relative flex h-full flex-col overflow-hidden p-4 pl-5 sm:p-5 sm:pl-6"
       >
         <span
-          className={clsx("absolute inset-y-0 left-0 w-1.5", colors.dot)}
+          className={clsx("absolute inset-y-0 left-0 w-[3px]", colors.dot)}
           aria-hidden="true"
         />
 
@@ -78,7 +64,7 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
                   {module.emoji}
                 </span>
               )}
-              <h3 className="truncate text-lg font-semibold leading-tight tracking-tight text-text">
+              <h3 className="font-display truncate text-[20px] text-text">
                 {module.code}
               </h3>
             </div>
@@ -91,7 +77,7 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
             value={progress}
             size={44}
             strokeWidth={4}
-            color={RING_COLORS[module.color] ?? "var(--accent)"}
+            color={`var(--color-${module.color}-500)`}
             ariaLabel={
               tasks.length > 0
                 ? `${doneCount} of ${tasks.length} tasks done`
@@ -99,7 +85,7 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
             }
             className="mt-0.5"
           >
-            <span className="text-[10px] font-semibold tabular-nums text-text-muted">
+            <span className="num text-[10px] font-semibold text-text-muted">
               {Math.round(progress * 100)}%
             </span>
           </ProgressRing>
@@ -108,17 +94,25 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-muted">
           <span className="inline-flex items-center gap-1.5">
             <SquareCheck className="h-3.5 w-3.5 shrink-0 text-text-faint" aria-hidden="true" />
-            {openTasks.length > 0
-              ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}`
-              : "All caught up"}
+            {openTasks.length > 0 ? (
+              <>
+                <span className="num">{openTasks.length}</span> open task{openTasks.length === 1 ? "" : "s"}
+              </>
+            ) : (
+              "All caught up"
+            )}
           </span>
 
-          {credits !== null && <span className="tabular-nums">{credits} credits</span>}
+          {credits !== null && (
+            <span>
+              <span className="num">{credits}</span> credits
+            </span>
+          )}
 
           {nextTask && nextDue ? (
             <span
               className={clsx(
-                "inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums",
+                "inline-flex items-center gap-1.5 whitespace-nowrap",
                 nextOverdue ? "font-medium text-danger" : "text-text-muted",
               )}
             >
@@ -129,7 +123,13 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
                 )}
                 aria-hidden="true"
               />
-              {nextOverdue ? formatDue(nextDue, now) : `Next: ${formatDue(nextDue, now)}`}
+              {nextOverdue ? (
+                <span className="num">{formatDue(nextDue, now)}</span>
+              ) : (
+                <>
+                  Next: <span className="num">{formatDue(nextDue, now)}</span>
+                </>
+              )}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-text-faint">

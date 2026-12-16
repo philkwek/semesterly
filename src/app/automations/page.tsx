@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { CalendarDays, Plus, Repeat } from "lucide-react";
 import {
   Button,
+  Card,
   EmptyState,
   PageHeader,
   Skeleton,
@@ -140,13 +141,13 @@ export default function AutomationsPage() {
         }
       />
 
-      <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-border bg-surface px-4 py-3">
-        <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+      <Card className="mb-5 flex items-start gap-2.5">
+        <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
         <p className="text-[13px] leading-relaxed text-text-muted">
           Automations create a task for every teaching week, so you never have to add weekly work
           by hand.
         </p>
-      </div>
+      </Card>
 
       {!hasRules ? (
         <EmptyState
@@ -191,26 +192,22 @@ export default function AutomationsPage() {
                 {group.module ? (
                   <Link
                     href={`/modules/${group.module.id}`}
-                    className="flex min-w-0 items-center gap-2 rounded-sm transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    className="pressable flex min-w-0 items-center gap-2 rounded-sm hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   >
-                    <h2 className="shrink-0 text-[13px] font-semibold tracking-tight text-text">
-                      {group.module.code}
-                    </h2>
+                    <h2 className="label-mono shrink-0">{group.module.code}</h2>
                     <span className="truncate text-xs text-text-muted">
                       {group.module.name}
                     </span>
                   </Link>
                 ) : (
-                  <h2 className="text-[13px] font-semibold tracking-tight text-text">
-                    No module
-                  </h2>
+                  <h2 className="label-mono">No module</h2>
                 )}
-                <span className="ml-auto shrink-0 text-xs tabular-nums text-text-faint">
+                <span className="num ml-auto shrink-0 text-xs text-text-faint">
                   {group.rules.length}
                 </span>
               </div>
 
-              <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+              <Card bare className="divide-hairline overflow-hidden">
                 {group.rules.map((rule) => (
                   <RuleRow
                     key={rule.id}
@@ -221,7 +218,7 @@ export default function AutomationsPage() {
                     onDuplicate={openDuplicate}
                   />
                 ))}
-              </div>
+              </Card>
             </section>
           ))}
         </div>

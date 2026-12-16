@@ -111,7 +111,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
     <>
       <div
         className={clsx(
-          "flex items-start gap-2.5 px-3 py-3.5 sm:gap-3 sm:px-4",
+          "flex items-start gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-4",
           !rule.enabled && "bg-surface-2/30",
         )}
       >
@@ -128,15 +128,15 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
             </p>
           </div>
 
-          <p className="mt-1 text-xs leading-snug text-text-muted">{scheduleSummary(rule)}</p>
+          <p className="num mt-1 text-xs leading-snug text-text-muted">{scheduleSummary(rule)}</p>
 
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-text-faint">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-faint">
             <span>
-              {stats.total} generated
+              <span className="num">{stats.total}</span> generated
             </span>
             <span className="inline-flex items-center gap-1">
               <Check className="h-3 w-3" aria-hidden="true" />
-              {stats.done} done
+              <span className="num">{stats.done}</span> done
             </span>
           </div>
         </div>
@@ -194,7 +194,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
           </div>
         }
       >
-        <div className="flex items-start gap-3 rounded-xl border border-border bg-surface-2/60 p-3">
+        <div className="flex items-start gap-3 rounded-[10px] bg-surface-2 p-3">
           <Checkbox
             checked={deleteFutureTasks}
             onChange={setDeleteFutureTasks}
@@ -206,7 +206,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
           <button
             type="button"
             onClick={() => setDeleteFutureTasks((value) => !value)}
-            className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded-sm"
+            className="pressable min-w-0 flex-1 rounded-[6px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <span className="block text-[13px] font-medium leading-snug text-text">
               Also delete upcoming tasks created by this automation?

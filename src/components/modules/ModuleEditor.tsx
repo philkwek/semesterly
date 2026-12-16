@@ -168,6 +168,7 @@ function ModuleEditorInner({ open, onClose, module }: ModuleEditorProps) {
               autoCorrect="off"
               spellCheck={false}
               invalid={attempted && Boolean(codeError)}
+              className="font-mono"
             />
           </Field>
 
@@ -188,7 +189,7 @@ function ModuleEditorInner({ open, onClose, module }: ModuleEditorProps) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium leading-none text-text">Colour</span>
+          <span className="text-[13px] font-medium leading-none text-text">Colour</span>
           <div
             className="flex flex-wrap gap-1.5"
             role="group"
@@ -205,7 +206,7 @@ function ModuleEditorInner({ open, onClose, module }: ModuleEditorProps) {
                   aria-pressed={selected}
                   onClick={() => setColor(swatch)}
                   className={clsx(
-                    "flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors",
+                    "pressable relative flex h-9 w-9 items-center justify-center rounded-full border-2 after:absolute after:-inset-1 after:content-['']",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                     selected
                       ? "border-accent bg-accent-soft"
@@ -258,6 +259,7 @@ function ModuleEditorInner({ open, onClose, module }: ModuleEditorProps) {
               onChange={(event) => setCredits(event.target.value)}
               placeholder="4"
               invalid={attempted && Boolean(creditsError)}
+              className="num"
             />
           </Field>
         </div>
@@ -276,6 +278,7 @@ function ModuleEditorInner({ open, onClose, module }: ModuleEditorProps) {
             onChange={(event) => setCanvasCourseId(event.target.value)}
             placeholder="e.g. 12345"
             invalid={attempted && Boolean(canvasError)}
+            className="num"
           />
         </Field>
       </form>
