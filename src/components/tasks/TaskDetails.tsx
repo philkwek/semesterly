@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { ExternalLink, Flag, Repeat, Sun } from "lucide-react";
-import { Checkbox } from "@/components/ui";
+import { Checkbox, STATUS_LABEL, StatusCheckbox } from "@/components/ui";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
 import { formatDue, formatShortDate } from "@/lib/dates";
 import type {
@@ -14,12 +14,6 @@ import type {
   Task,
   TaskStatus,
 } from "@/lib/types";
-
-const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "Not done",
-  doing: "In-progress",
-  done: "Done",
-};
 
 const VIEW_CHIP_BASE =
   "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium";
@@ -93,6 +87,7 @@ export interface TaskDetailsProps {
   now: Date;
   today: ISODate;
   onToggleSubtask: (subtaskId: ID, done: boolean) => void;
+  onSetStatus: (status: TaskStatus) => void;
   onAddNotes: () => void;
 }
 
@@ -104,6 +99,7 @@ export function TaskDetails({
   now,
   today,
   onToggleSubtask,
+  onSetStatus,
   onAddNotes,
 }: TaskDetailsProps) {
   const kindMeta = KIND_META[task.kind];
@@ -120,14 +116,22 @@ export function TaskDetails({
   return (
     <div className="flex flex-col gap-4 pb-1">
       <div className="flex flex-col gap-3">
-        <h3
-          className={clsx(
-            "break-words text-xl font-semibold leading-snug",
-            task.status === "done" ? "text-text-muted" : "text-text",
-          )}
-        >
-          {task.title}
-        </h3>
+        <div className="flex items-start gap-3">
+          <StatusCheckbox
+            status={task.status}
+            onCycle={onSetStatus}
+            className="mt-[5px]"
+            ariaLabel={`"${task.title}" is ${STATUS_LABEL[task.status]}. Change status`}
+          />
+          <h3
+            className={clsx(
+              "break-words text-xl font-semibold leading-snug",
+              task.status === "done" ? "text-text-muted" : "text-text",
+            )}
+          >
+            {task.title}
+          </h3>
+        </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={clsx(VIEW_CHIP_BASE, "border-border bg-surface text-text-muted")}>
@@ -145,7 +149,7 @@ export function TaskDetails({
             </span>
           )}
           <span className={clsx(VIEW_CHIP_BASE, "border-border bg-surface text-text-muted")}>
-            {STATUS_LABELS[task.status]}
+            {STATUS_LABEL[task.status]}
           </span>
           {task.focusDate === today && (
             <span className={clsx(VIEW_CHIP_BASE, "border-border bg-surface text-text-muted")}>

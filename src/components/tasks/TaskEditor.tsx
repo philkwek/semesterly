@@ -144,7 +144,7 @@ export function TaskEditor({ open, ...rest }: TaskEditorProps) {
 function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
   const { moduleById, rules, now } = useSemester();
   const { ready, tasks, updateTask } = useData();
-  const { remove } = useTaskActions();
+  const { remove, setStatus } = useTaskActions();
   const today = toISODate(now);
 
   const liveTask = task ? tasks.find((item) => item.id === task.id) ?? null : null;
@@ -245,6 +245,9 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
           now={now}
           today={today}
           onToggleSubtask={handleToggleSubtask}
+          onSetStatus={(next) => {
+            void setStatus(resolvedTask, next);
+          }}
           onAddNotes={() => setMode("edit")}
         />
       )}
