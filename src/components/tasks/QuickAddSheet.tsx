@@ -164,7 +164,7 @@ function QuickAddSheetInner({
       className="sm:max-w-lg"
       footer={
         ready && semester ? (
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
             <Button
               variant="ghost"
               size="md"
@@ -175,6 +175,7 @@ function QuickAddSheetInner({
             </Button>
             <Button
               size="md"
+              className="ml-auto"
               onClick={() => {
                 void handleCreate();
               }}

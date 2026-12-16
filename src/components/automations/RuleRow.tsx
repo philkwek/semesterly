@@ -171,7 +171,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
         title="Delete automation?"
         description={`“${exampleTitle}” and its weekly schedule will be removed.`}
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               variant="secondary"
               size="md"

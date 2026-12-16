@@ -168,7 +168,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 idPrefix="setup-semester"
                 variant="basic"
               />
-              <div className="flex items-center justify-end gap-2 border-t-[0.5px] border-hairline pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="primary"
                   loading={saving}
@@ -188,7 +188,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 NUSMods share link. You can also add modules manually later.
               </p>
               <NusmodsImportPanel />
-              <div className="flex items-center justify-between gap-2 border-t-[0.5px] border-hairline pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="ghost"
                   onClick={() => setStep(1)}
@@ -196,7 +196,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 >
                   Back
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                   <Button variant="secondary" onClick={() => setStep(3)}>
                     Skip for now
                   </Button>
@@ -224,7 +224,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 >
                   Back
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                   <Button
                     variant="secondary"
                     onClick={finish}

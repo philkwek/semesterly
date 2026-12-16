@@ -139,7 +139,7 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
   };
 
   const footer = (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
       <div>
         {slot && (
           <Button
@@ -155,7 +155,7 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
           </Button>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         <Button variant="secondary" size="md" onClick={onClose} disabled={saving}>
           Cancel
         </Button>

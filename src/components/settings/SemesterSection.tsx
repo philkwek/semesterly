@@ -157,7 +157,7 @@ export function SemesterSection() {
         title="New semester"
         description="Set up the academic calendar for a new semester."
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="secondary"
               onClick={() => setNewOpen(false)}

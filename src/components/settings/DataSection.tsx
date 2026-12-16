@@ -205,7 +205,7 @@ export function DataSection() {
             : undefined
         }
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="secondary" disabled={importing} onClick={closeImport}>
               Cancel
             </Button>
@@ -240,7 +240,7 @@ export function DataSection() {
             : undefined
         }
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="secondary"
               disabled={deleting}

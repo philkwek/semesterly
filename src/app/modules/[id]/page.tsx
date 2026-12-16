@@ -350,7 +350,7 @@ export default function ModuleDetailPage() {
         }}
         title={confirm === "delete" ? `Delete ${mod.code}?` : `Archive ${mod.code}?`}
         footer={
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               variant="secondary"
               size="md"
