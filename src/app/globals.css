@@ -2,9 +2,9 @@
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-/* Hallmark · macrostructure: app shell (sidebar + grouped surfaces) · tone: technical-calm · anchor hue: 45 (signal orange)
- * genre: modern-minimal · theme: custom "Graphite" — vibe: Apple calm, graphite ink, signal orange, mono headers
- * paper oklch(97.2% 0.004 85) · accent oklch(58% 0.185 45) · display JetBrains Mono · body system UI (SF Pro) / Inter
+/* Hallmark · macrostructure: app shell (sidebar + grouped surfaces) · tone: technical-calm · anchor hue: 256 (slate blue)
+ * genre: modern-minimal · theme: custom "Graphite" — vibe: Apple calm, graphite ink, slate blue, mono headers
+ * paper oklch(97.2% 0.004 85) · accent oklch(52% 0.145 256) · display JetBrains Mono · body system UI (SF Pro) / Inter
  * See design.md for the locked system.
  */
 
@@ -26,9 +26,9 @@
   --text-faint: oklch(66% 0.01 85);
   --ink: oklch(21% 0.008 85);
   --ink-fg: oklch(98.5% 0.003 85);
-  --accent: oklch(58% 0.185 45);
+  --accent: oklch(52% 0.145 256);
   --accent-fg: oklch(99% 0.003 85);
-  --accent-soft: oklch(58% 0.185 45 / 0.1);
+  --accent-soft: oklch(52% 0.145 256 / 0.1);
   --danger: oklch(55% 0.2 22);
   --danger-soft: oklch(55% 0.2 22 / 0.09);
   --warning: oklch(58% 0.13 75);
@@ -57,9 +57,9 @@
   --text-faint: oklch(54% 0.008 85);
   --ink: oklch(96% 0.004 85);
   --ink-fg: oklch(17% 0.005 85);
-  --accent: oklch(72% 0.17 52);
-  --accent-fg: oklch(17% 0.02 52);
-  --accent-soft: oklch(72% 0.17 52 / 0.15);
+  --accent: oklch(72% 0.135 254);
+  --accent-fg: oklch(17% 0.02 254);
+  --accent-soft: oklch(72% 0.135 254 / 0.15);
   --danger: oklch(70% 0.17 22);
   --danger-soft: oklch(70% 0.17 22 / 0.14);
   --warning: oklch(80% 0.14 80);

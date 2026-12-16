@@ -311,7 +311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Brand mark: an ink tile with a signal-orange cursor bar. */
+/** Brand mark: an ink tile with a slate-blue cursor bar. */
 function BrandMark() {
   return (
     <span
