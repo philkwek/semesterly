@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
   CalendarDays,
@@ -54,7 +54,79 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { openQuickAdd } = useQuickAdd();
+  const [pendingNav, setPendingNav] = useState<{
+    href: string;
+    fromPath: string | null;
+  } | null>(null);
+  const pressedHrefRef = useRef<string | null>(null);
+
+  // Ignore a pending highlight as soon as the pathname moves away from the
+  // route it was started on, so the real pathname takes over immediately.
+  const highlightedPath =
+    pendingNav && pendingNav.fromPath === pathname ? pendingNav.href : pathname;
+
+  const isModifiedEvent = (event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }) =>
+    event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+
+  const navHandlers = (href: string) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLAnchorElement>) => {
+      if (event.pointerType !== "touch" && event.button !== 0) return;
+      if (isModifiedEvent(event)) return;
+      if (isActivePath(pathname, href)) return;
+      pressedHrefRef.current = href;
+      setPendingNav({ href, fromPath: pathname });
+    },
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+      pressedHrefRef.current = null;
+      if (isModifiedEvent(event)) return;
+      if (isActivePath(pathname, href)) return;
+      setPendingNav({ href, fromPath: pathname });
+    },
+    onPointerCancel: () => {
+      if (pressedHrefRef.current === href) pressedHrefRef.current = null;
+      setPendingNav((current) =>
+        current?.href === href && current.fromPath === pathname ? null : current,
+      );
+    },
+    onPointerLeave: (event: React.PointerEvent<HTMLAnchorElement>) => {
+      // Only clear when a mouse press is dragged off the link before click.
+      // Touch fires pointerleave before click, and a touch scroll cancels instead.
+      if (event.pointerType === "touch") return;
+      if (pressedHrefRef.current !== href) return;
+      pressedHrefRef.current = null;
+      setPendingNav((current) =>
+        current?.href === href && current.fromPath === pathname ? null : current,
+      );
+    },
+  });
+
+  // Prefetch every nav destination on mount, including routes that never show
+  // up as a link in the mobile tab bar (e.g. Automations).
+  useEffect(() => {
+    const prefetchAll = () => {
+      for (const item of NAV_ITEMS) router.prefetch(item.href);
+    };
+    prefetchAll();
+
+    let hiddenAt: number | null =
+      document.visibilityState === "hidden" ? Date.now() : null;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (document.visibilityState === "visible") {
+        if (hiddenAt !== null && Date.now() - hiddenAt > 4 * 60 * 1000) {
+          prefetchAll();
+        }
+        hiddenAt = null;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [router]);
 
   // Keyboard shortcut: "n" opens quick add (unless typing in a field).
   useEffect(() => {
@@ -109,13 +181,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <nav aria-label="Primary" className="mt-6 flex flex-col gap-0.5">
           {NAV_ITEMS.map((item) => {
-            const active = isActivePath(pathname, item.href);
+            const active = isActivePath(highlightedPath, item.href);
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                {...navHandlers(item.href)}
                 className={clsx(
                   "flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition-[background-color,color] duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
@@ -171,21 +244,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="grid h-16 grid-cols-5">
           {MOBILE_NAV_ITEMS.map((item) => {
-            const active = isActivePath(pathname, item.href);
+            const active = isActivePath(highlightedPath, item.href);
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                {...navHandlers(item.href)}
                 className={clsx(
-                  "flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10px] font-medium leading-none transition-colors duration-150",
+                  "group flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10px] font-medium leading-none transition-colors duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                   active ? "text-accent" : "text-text-faint active:text-text",
                 )}
               >
                 <Icon
-                  className="h-5 w-5"
+                  className="h-5 w-5 motion-safe:transition-transform motion-safe:duration-100 motion-safe:group-active:scale-90"
                   strokeWidth={active ? 2.2 : 1.8}
                   aria-hidden="true"
                 />
