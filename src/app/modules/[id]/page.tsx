@@ -317,6 +317,7 @@ export default function ModuleDetailPage() {
           <TaskList
             tasks={moduleTasks}
             groupBy="week"
+            collapseScope="module-page"
             emptyTitle={`No tasks for ${mod.code} yet`}
             emptyDescription="Add a task or set up an automation for weekly work."
           />

@@ -2,11 +2,12 @@
 
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
-import { SquareCheck } from "lucide-react";
+import { ChevronRight, SquareCheck } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { useSemester } from "@/hooks/useSemester";
 import { getAcademicWeek, weekLabel } from "@/lib/academic";
 import { moduleColor } from "@/lib/colors";
+import { loadCollapsedGroups, saveCollapsedGroups } from "@/lib/collapsedGroups";
 import type { ID, Module, Semester, Task } from "@/lib/types";
 import { TaskEditor } from "./TaskEditor";
 import { TaskRow } from "./TaskRow";
@@ -18,6 +19,8 @@ export interface TaskListProps {
   groupBy: TaskGroupBy;
   /** Split each group by the other dimension (week ↔ module). */
   nested?: boolean;
+  /** Namespaces remembered collapse state so different lists don't share it. Default "tasks". */
+  collapseScope?: string;
   emptyTitle?: string;
   emptyDescription?: string;
 }
@@ -167,12 +170,25 @@ export function TaskList({
   tasks,
   groupBy,
   nested = false,
+  collapseScope = "tasks",
   emptyTitle,
   emptyDescription,
 }: TaskListProps) {
   const { moduleById, semester } = useSemester();
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => loadCollapsedGroups());
+
+  const toggleCollapsed = useCallback((id: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      saveCollapsedGroups(next);
+      return next;
+    });
+  }, []);
 
   const groups = useMemo(
     () => buildGroups(tasks, groupBy, nested, semester, moduleById),
@@ -199,6 +215,44 @@ export function TaskList({
     );
   }
 
+  const renderHeader = (group: TaskGroup, id: string, level: 1 | 2) => {
+    const isCollapsed = collapsed.has(id);
+    const Heading = level === 1 ? "h2" : "h3";
+    return (
+      <Heading
+        className={clsx(
+          level === 1
+            ? "label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 bg-bg px-1 py-1.5 sm:top-0"
+            : "label-mono mb-1.5 px-1 normal-case tracking-normal text-text-muted",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => toggleCollapsed(id)}
+          aria-expanded={!isCollapsed}
+          aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${group.label}`}
+          className="flex min-h-[32px] w-full cursor-pointer items-center gap-1.5 rounded-md text-left transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <ChevronRight
+            className={clsx(
+              "h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)]",
+              !isCollapsed && "rotate-90",
+            )}
+            aria-hidden="true"
+          />
+          {group.dotClassName && (
+            <span
+              className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
+              aria-hidden="true"
+            />
+          )}
+          <span>{group.label}</span>
+          <span className="num">{group.tasks.length}</span>
+        </button>
+      </Heading>
+    );
+  };
+
   const renderRows = (rows: Task[]) => (
     <div className="surface-card divide-hairline overflow-hidden">
       {rows.map((task) => (
@@ -216,37 +270,23 @@ export function TaskList({
     <>
       {groups.map((group) => (
         <section key={group.key} className="mb-6 last:mb-0">
-          <h2 className="label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 flex items-center gap-1.5 bg-bg px-1 py-1.5 sm:top-0">
-            {group.dotClassName && (
-              <span
-                className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
-                aria-hidden="true"
-              />
-            )}
-            <span>{group.label}</span>
-            <span className="num">{group.tasks.length}</span>
-          </h2>
-          {group.subgroups ? (
-            <div className="flex flex-col gap-4">
-              {group.subgroups.map((sub) => (
-                <div key={sub.key}>
-                  <h3 className="label-mono mb-1.5 flex items-center gap-1.5 px-1 normal-case tracking-normal text-text-muted">
-                    {sub.dotClassName && (
-                      <span
-                        className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", sub.dotClassName)}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span>{sub.label}</span>
-                    <span className="num">{sub.tasks.length}</span>
-                  </h3>
-                  {renderRows(sub.tasks)}
-                </div>
-              ))}
-            </div>
-          ) : (
-            renderRows(group.tasks)
-          )}
+          {renderHeader(group, `${collapseScope}:${groupBy}:${group.key}`, 1)}
+          {!collapsed.has(`${collapseScope}:${groupBy}:${group.key}`) &&
+            (group.subgroups ? (
+              <div className="flex flex-col gap-4">
+                {group.subgroups.map((sub) => {
+                  const subId = `${collapseScope}:${groupBy}:${group.key}/${sub.key}`;
+                  return (
+                    <div key={sub.key}>
+                      {renderHeader(sub, subId, 2)}
+                      {!collapsed.has(subId) && renderRows(sub.tasks)}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              renderRows(group.tasks)
+            ))}
         </section>
       ))}
 
