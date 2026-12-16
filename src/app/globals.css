@@ -176,7 +176,6 @@
     font-feature-settings: "cv11", "ss01";
     letter-spacing: -0.006em;
     -webkit-tap-highlight-color: transparent;
-    text-rendering: optimizeLegibility;
   }
 
   ::selection {

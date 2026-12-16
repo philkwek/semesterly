@@ -45,6 +45,7 @@ import {
   type CascadeIds,
 } from "./cascade";
 import { applyAccent } from "@/lib/accent";
+import { SemesterProvider } from "./semesterContext";
 
 // ---------- helpers (module scope, pure) ----------
 
@@ -668,7 +669,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={authValue}>
-      <DataContext.Provider value={dataValue}>{children}</DataContext.Provider>
+      <DataContext.Provider value={dataValue}>
+        <SemesterProvider data={dataValue}>{children}</SemesterProvider>
+      </DataContext.Provider>
     </AuthContext.Provider>
   );
 }

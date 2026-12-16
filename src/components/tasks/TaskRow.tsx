@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import clsx from "clsx";
 import {
   CalendarDays,
@@ -37,7 +38,7 @@ export interface TaskRowProps {
  * actions menu (Focus today / Duplicate / Delete). Clicking the row opens the
  * task editor.
  */
-export function TaskRow({
+export const TaskRow = memo(function TaskRow({
   task,
   module,
   onOpen,
@@ -237,6 +238,6 @@ export function TaskRow({
       </div>
     </div>
   );
-}
+});
 
 export default TaskRow;

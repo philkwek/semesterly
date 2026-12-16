@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       {/* ---------- Desktop sidebar ---------- */}
-      <aside className="material fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r-[0.5px] border-hairline px-3 pb-4 pt-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r-[0.5px] border-hairline bg-bg-subtle px-3 pb-4 pt-5 lg:flex">
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"

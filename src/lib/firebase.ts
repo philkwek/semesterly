@@ -7,7 +7,7 @@ import {
   getFirestore,
   initializeFirestore,
   persistentLocalCache,
-  persistentMultipleTabManager,
+  persistentSingleTabManager,
   type Firestore,
 } from "firebase/firestore";
 
@@ -80,7 +80,10 @@ export function getFirebase(): FirebaseModules {
   let db: Firestore;
   try {
     db = initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      localCache: persistentLocalCache({
+        tabManager: persistentSingleTabManager({ forceOwnership: true }),
+      }),
+      experimentalAutoDetectLongPolling: true,
     });
   } catch {
     // Already initialised (e.g. by a previous call before this module reloaded).

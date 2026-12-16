@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import { ChevronRight, SquareCheck } from "lucide-react";
 import { EmptyState } from "@/components/ui";
@@ -193,20 +193,29 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
   const [editorOpen, setEditorOpen] = useState(false);
   const [completedExpanded, setCompletedExpanded] = useState<boolean | null>(null);
 
-  const openTasks = tasks.filter((task) => task.status !== "done");
-  const doneTasks = tasks.filter((task) => task.status === "done");
-  const groups = buildGroups(openTasks, groupBy, now, semester, moduleById);
+  const openTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
+  const doneTasks = useMemo(
+    () =>
+      tasks
+        .filter((task) => task.status === "done")
+        .sort(compareTasks),
+    [tasks],
+  );
+  const groups = useMemo(
+    () => buildGroups(openTasks, groupBy, now, semester, moduleById),
+    [openTasks, groupBy, now, semester, moduleById],
+  );
   const completedOpen = completedExpanded ?? openTasks.length === 0;
 
-  const handleOpen = (task: Task) => {
+  const handleOpen = useCallback((task: Task) => {
     setEditingTask(task);
     setEditorOpen(true);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setEditorOpen(false);
     setEditingTask(null);
-  };
+  }, []);
 
   if (tasks.length === 0) {
     return (
@@ -223,7 +232,7 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
       {groups.map((group) => (
         <section key={group.key} className="mb-6 last:mb-0">
           {group.label !== "" && (
-            <h2 className="label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 flex items-center gap-1.5 bg-bg/90 px-1 py-1.5 backdrop-blur-sm sm:top-0">
+            <h2 className="label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 flex items-center gap-1.5 bg-bg px-1 py-1.5 sm:top-0">
               {group.dotClassName && (
                 <span
                   className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
@@ -267,10 +276,7 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
           </button>
           {completedOpen && (
             <div className="surface-card divide-hairline overflow-hidden">
-              {doneTasks
-                .slice()
-                .sort(compareTasks)
-                .map((task) => (
+              {doneTasks.map((task) => (
                   <TaskRow
                     key={task.id}
                     task={task}
