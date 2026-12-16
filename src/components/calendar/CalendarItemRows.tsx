@@ -18,10 +18,10 @@ export function ClassRow({ item, module }: ClassRowProps) {
   return (
     <div className="flex items-start gap-2 px-2 py-2.5 sm:gap-3 sm:px-3">
       <div className="w-11 shrink-0 pt-0.5 text-right">
-        <p className="text-xs font-semibold tabular-nums text-text">
+        <p className="num text-xs font-medium text-text">
           {format(item.start, "HH:mm")}
         </p>
-        <p className="text-[11px] tabular-nums leading-snug text-text-faint">
+        <p className="num text-[11px] leading-snug text-text-faint">
           {format(item.end ?? item.start, "HH:mm")}
         </p>
       </div>

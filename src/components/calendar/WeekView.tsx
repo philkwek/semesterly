@@ -69,7 +69,7 @@ function BlockContent({ item, mod }: { item: CalendarItem; mod: Module | null })
               aria-hidden="true"
             />
           )}
-          {mod && <span className="truncate font-semibold">{mod.code}</span>}
+          {mod && <span className="truncate font-mono font-medium">{mod.code}</span>}
         </div>
         <p className="truncate">{slot.lessonType}</p>
         {slot.venue && <p className="truncate opacity-80">{slot.venue}</p>}
@@ -82,14 +82,14 @@ function BlockContent({ item, mod }: { item: CalendarItem; mod: Module | null })
         <span
           className={clsx(
             "h-1.5 w-1.5 shrink-0 rounded-full",
-            mod ? moduleColor(mod.color).dot : "bg-accent",
+            mod ? moduleColor(mod.color).dot : "bg-text-muted",
           )}
           aria-hidden="true"
         />
-        <span className="truncate font-semibold">{item.title}</span>
+        <span className="truncate font-medium">{item.title}</span>
       </div>
       {item.end && (
-        <p className="truncate tabular-nums opacity-80">
+        <p className="num truncate opacity-80">
           {format(item.start, "HH:mm")}–{format(item.end, "HH:mm")}
         </p>
       )}
@@ -144,13 +144,13 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
 
   return (
     <div>
-      <div className="overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="surface-card overflow-hidden">
         <div
           ref={scrollRef}
           className="max-h-[70dvh] min-h-[24rem] overflow-y-auto sm:max-h-[calc(100dvh-15rem)]"
         >
           {/* Sticky header: day names + all-day row */}
-          <div className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-sm">
+          <div className="material sticky top-0 z-30 border-b-[0.5px] border-hairline">
             <div className="grid" style={{ gridTemplateColumns: columns }}>
               <div aria-hidden="true" />
               {days.map((day) => {
@@ -159,21 +159,21 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                   <div
                     key={toISODate(day)}
                     className={clsx(
-                      "flex flex-col items-center gap-0.5 border-l border-border/60 px-1 py-2",
+                      "flex flex-col items-center gap-0.5 border-l-[0.5px] border-hairline px-1 py-2",
                       isToday && "bg-accent-soft/60",
                     )}
                   >
                     <span
                       className={clsx(
-                        "text-[10px] font-semibold uppercase tracking-wide",
-                        isToday ? "text-accent" : "text-text-faint",
+                        "label-mono",
+                        isToday && "text-accent",
                       )}
                     >
                       {format(day, "EEE")}
                     </span>
                     <span
                       className={clsx(
-                        "flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums",
+                        "num flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-semibold",
                         isToday ? "bg-accent text-accent-fg" : "text-text",
                       )}
                     >
@@ -184,8 +184,8 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
               })}
             </div>
 
-            <div className="grid border-t border-border/60" style={{ gridTemplateColumns: columns }}>
-              <div className="py-1.5 pr-2 text-right text-[10px] font-medium leading-tight text-text-faint">
+            <div className="grid border-t-[0.5px] border-hairline" style={{ gridTemplateColumns: columns }}>
+              <div className="num py-1.5 pr-2 text-right text-[10px] leading-tight text-text-faint">
                 All day
               </div>
               {days.map((day) => {
@@ -194,7 +194,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                 return (
                   <div
                     key={iso}
-                    className="min-h-[2.25rem] min-w-0 border-l border-border/60 p-0.5"
+                    className="min-h-[2.25rem] min-w-0 border-l-[0.5px] border-hairline p-0.5"
                   >
                     <div className="flex flex-col gap-0.5">
                       {dayItems.map((item) => {
@@ -211,7 +211,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                             }}
                             title={item.title}
                             className={clsx(
-                              "flex w-full min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-left text-[10px] font-medium leading-tight transition-colors hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                              "pressable flex w-full min-w-0 items-center gap-1 rounded-[8px] px-1 py-0.5 text-left text-[10px] font-medium leading-tight transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                               c ? clsx(c.soft, c.text) : "bg-surface-2 text-text-muted",
                               item.done && "line-through opacity-50",
                             )}
@@ -219,7 +219,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                             <span
                               className={clsx(
                                 "h-1.5 w-1.5 shrink-0 rounded-full",
-                                c ? c.dot : "bg-accent",
+                                c ? c.dot : "bg-text-muted",
                               )}
                               aria-hidden="true"
                             />
@@ -240,7 +240,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
               {HOURS.map((hour) => (
                 <span
                   key={hour}
-                  className="absolute right-1.5 text-[10px] font-medium tabular-nums leading-none text-text-faint sm:right-2"
+                  className="num absolute right-1.5 text-[11px] leading-none text-text-faint sm:right-2"
                   style={{ top: (hour - START_HOUR) * HOUR_HEIGHT - 5 }}
                 >
                   {String(hour).padStart(2, "0")}:00
@@ -270,7 +270,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                 <div
                   key={iso}
                   className={clsx(
-                    "relative border-l border-border/60",
+                    "relative border-l-[0.5px] border-hairline",
                     isToday && "bg-accent-soft/20",
                   )}
                   style={{ height: TOTAL_HEIGHT }}
@@ -278,7 +278,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                   {HOURS.map((hour) => (
                     <div
                       key={hour}
-                      className="pointer-events-none absolute inset-x-0 border-t border-border/50"
+                      className="pointer-events-none absolute inset-x-0 border-t-[0.5px] border-hairline"
                       style={{ top: (hour - START_HOUR) * HOUR_HEIGHT }}
                       aria-hidden="true"
                     />
@@ -299,9 +299,9 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                     };
                     const colorClasses = c
                       ? clsx(c.soft, c.border, c.text)
-                      : "border-border bg-surface-2 text-text";
+                      : "border-hairline bg-surface-2 text-text";
                     const blockClass = clsx(
-                      "absolute z-[5] overflow-hidden rounded-lg border px-1.5 py-1 text-left text-[10px] leading-tight sm:text-[11px]",
+                      "absolute z-[5] overflow-hidden rounded-[8px] border px-1.5 py-1 text-left text-[12px] leading-tight sm:text-[13px]",
                       colorClasses,
                       item.done && "opacity-55",
                     );
@@ -321,7 +321,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                           style={style}
                           className={clsx(
                             blockClass,
-                            "transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                            "pressable transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                           )}
                         >
                           <BlockContent item={item} mod={mod} />
@@ -351,18 +351,18 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                         title={`${item.title} · due ${format(item.start, "HH:mm")}`}
                         style={{ top: markerTop(item) }}
                         className={clsx(
-                          "absolute inset-x-0.5 z-10 flex min-w-0 items-center gap-1 rounded-md border border-border bg-surface px-1 py-0.5 text-left text-[10px] font-medium leading-tight shadow-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                          "pressable absolute inset-x-0.5 z-10 flex min-w-0 items-center gap-1 rounded-[8px] border-[0.5px] border-hairline bg-surface px-1 py-0.5 text-left text-[11px] font-medium leading-tight shadow-card transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                           item.done && "opacity-55",
                         )}
                       >
                         <span
                           className={clsx(
                             "h-1.5 w-1.5 shrink-0 rounded-full",
-                            c ? c.dot : "bg-accent",
+                            c ? c.dot : "bg-text-muted",
                           )}
                           aria-hidden="true"
                         />
-                        <span className="shrink-0 tabular-nums text-text-muted">
+                        <span className="num shrink-0 text-text-muted">
                           {format(item.start, "HH:mm")}
                         </span>
                         <span
@@ -383,8 +383,8 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                       style={{ top: ((nowMinutes - START_MIN) / 60) * HOUR_HEIGHT }}
                       aria-hidden="true"
                     >
-                      <span className="-ml-1 h-2 w-2 shrink-0 rounded-full bg-danger" />
-                      <span className="h-px flex-1 bg-danger" />
+                      <span className="-ml-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
+                      <span className="h-px flex-1 bg-accent" />
                     </div>
                   )}
                 </div>
