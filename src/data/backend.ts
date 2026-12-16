@@ -7,6 +7,7 @@ import {
   type CollectionName,
   type DataSnapshot,
 } from "./contract";
+import { normalizeAccent } from "@/lib/accent";
 
 /** A stored document always carries its id; the rest is persisted verbatim. */
 export type BackendDoc = { id: string } & Record<string, unknown>;
@@ -55,6 +56,7 @@ export function mergeSettings(raw: unknown): UserSettings {
     activeSemesterId:
       typeof source.activeSemesterId === "string" ? source.activeSemesterId : DEFAULT_SETTINGS.activeSemesterId,
     theme: theme === "light" || theme === "dark" || theme === "system" ? theme : DEFAULT_SETTINGS.theme,
+    accentColor: normalizeAccent(source.accentColor),
     showWeekends:
       typeof source.showWeekends === "boolean" ? source.showWeekends : DEFAULT_SETTINGS.showWeekends,
     notifyMinutesBefore:

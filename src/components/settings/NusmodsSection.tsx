@@ -424,7 +424,7 @@ export function NusmodsImportPanel() {
               }
             }}
             invalid={Boolean(error)}
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 font-mono"
           />
           <Button
             variant="primary"
@@ -438,7 +438,7 @@ export function NusmodsImportPanel() {
       </Field>
 
       {response && (
-        <div className="flex flex-col gap-4 rounded-xl border border-border bg-bg-subtle/60 p-3.5">
+        <div className="flex flex-col gap-4 rounded-xl bg-bg-subtle p-3.5 sm:p-4">
           {response.errors.length > 0 && (
             <Notice tone="warning">
               <p className="font-medium">Some modules could not be imported:</p>
@@ -457,41 +457,39 @@ export function NusmodsImportPanel() {
           ) : (
             <>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-text-faint">
+                <p className="label-mono">
                   Preview · {response.modules.length} module
                   {response.modules.length === 1 ? "" : "s"}
                 </p>
-                <Badge tone="accent">{chosenCount} selected</Badge>
+                <Badge tone="accent" className="num">
+                  {chosenCount} selected
+                </Badge>
               </div>
 
-              <ul className="flex flex-col gap-2.5">
+              <ul className="surface-card divide-hairline overflow-hidden">
                 {response.modules.map((dto) => {
                   const moduleSelected = selectedModules[dto.code] !== false;
                   const lessonFlags = selectedLessons[dto.code] ?? [];
                   return (
-                    <li
-                      key={dto.code}
-                      className="rounded-xl border border-border bg-surface p-3.5"
-                    >
+                    <li key={dto.code} className="p-3.5">
                       <div className="flex items-start gap-3">
                         <Checkbox
                           checked={moduleSelected}
                           onChange={(checked) =>
                             toggleModule(dto.code, checked)
                           }
-                          color="indigo"
                           ariaLabel={`Include ${dto.code}`}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="text-sm font-semibold tracking-tight text-text">
+                          <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-mono text-sm font-medium text-text">
                               {dto.code}
                             </span>
                             <span className="min-w-0 text-[13px] text-text-muted">
                               {dto.title}
                             </span>
                             {typeof dto.credits === "number" && (
-                              <Badge>{dto.credits} MC</Badge>
+                              <Badge className="num">{dto.credits} MC</Badge>
                             )}
                           </div>
 
@@ -505,7 +503,7 @@ export function NusmodsImportPanel() {
                               {dto.lessons.map((lesson, index) => (
                                 <li
                                   key={`${lesson.lessonType}-${lesson.classNo}-${lesson.day}-${lesson.start}-${index}`}
-                                  className="flex items-start gap-2.5"
+                                  className="flex items-center gap-2.5"
                                 >
                                   <Checkbox
                                     size="sm"
@@ -513,19 +511,20 @@ export function NusmodsImportPanel() {
                                     onChange={(checked) =>
                                       toggleLesson(dto.code, index, checked)
                                     }
-                                    color="indigo"
                                     ariaLabel={`${lesson.lessonType} ${lesson.classNo}`}
                                   />
                                   <span className="min-w-0 text-[13px] leading-5 text-text-muted">
                                     <span className="font-medium text-text">
-                                      {lesson.lessonType} {lesson.classNo}
+                                      {lesson.lessonType}{" "}
+                                      <span className="num">{lesson.classNo}</span>
                                     </span>
                                     {" · "}
-                                    {weekdayName(lesson.day)} {lesson.start}–
-                                    {lesson.end}
+                                    <span className="num">
+                                      {weekdayName(lesson.day)} {lesson.start}–{lesson.end}
+                                    </span>
                                     {lesson.venue ? ` · ${lesson.venue}` : ""}
                                     {" · "}
-                                    <span className="text-text-faint">
+                                    <span className="num text-text-faint">
                                       {formatWeeks(lesson.weeks)}
                                     </span>
                                   </span>
@@ -540,18 +539,17 @@ export function NusmodsImportPanel() {
                 })}
               </ul>
 
-              <div className="flex items-start gap-3 rounded-xl border border-border bg-surface px-3.5 py-3">
+              <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
                 <Checkbox
                   checked={createAutomations}
                   onChange={setCreateAutomations}
-                  color="indigo"
                   ariaLabel="Create weekly automations"
                 />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-text">
+                  <p className="text-[15px] font-medium text-text">
                     Create weekly automations
                   </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
                     Lecture → “watch recording” reminder · Tutorial → “prepare
                     tutorial” reminder.
                   </p>
@@ -588,7 +586,9 @@ export function NusmodsSection() {
       description="Import your classes and weekly reminders from a NUSMods share link."
       icon={CalendarRange}
     >
-      <NusmodsImportPanel />
+      <div className="px-4 py-4 sm:px-5">
+        <NusmodsImportPanel />
+      </div>
     </SettingsSection>
   );
 }

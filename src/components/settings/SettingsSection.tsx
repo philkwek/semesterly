@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import clsx from "clsx";
 import { Info, type LucideIcon } from "lucide-react";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import { Card } from "@/components/ui";
 
 export interface SettingsSectionProps {
   id: string;
@@ -14,7 +14,7 @@ export interface SettingsSectionProps {
   className?: string;
 }
 
-/** Anchor-addressable settings card: `<Card>` with a heading and scroll margin. */
+/** Anchor-addressable settings group: heading above an inset grouped surface. */
 export function SettingsSection({
   id,
   title,
@@ -29,29 +29,27 @@ export function SettingsSection({
       aria-labelledby={`${id}-title`}
       className={clsx("scroll-mt-24 lg:scroll-mt-6", className)}
     >
-      <Card>
-        <CardHeader className="mb-4">
-          <div className="flex min-w-0 items-start gap-3">
-            {Icon && (
-              <span
-                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-text-muted"
-                aria-hidden="true"
-              >
-                <Icon className="h-4 w-4" strokeWidth={1.9} />
-              </span>
-            )}
-            <div className="min-w-0">
-              <CardTitle
-                as="h2"
-                id={`${id}-title`}
-                className="text-[15px] leading-snug"
-              >
-                {title}
-              </CardTitle>
-              {description && <CardDescription>{description}</CardDescription>}
-            </div>
-          </div>
-        </CardHeader>
+      <div className="mb-2 flex items-start gap-2.5 px-1">
+        {Icon && (
+          <span
+            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-text-muted"
+            aria-hidden="true"
+          >
+            <Icon className="h-4 w-4" strokeWidth={1.9} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 id={`${id}-title`} className="font-display text-[17px] text-text">
+            {title}
+          </h2>
+          {description && (
+            <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+      <Card bare className="divide-hairline overflow-hidden">
         {children}
       </Card>
     </section>
@@ -61,10 +59,10 @@ export function SettingsSection({
 export type NoticeTone = "info" | "success" | "warning" | "danger";
 
 const NOTICE_TONES: Record<NoticeTone, string> = {
-  info: "border-accent/20 bg-accent-soft text-accent",
-  success: "border-success/25 bg-success-soft text-success",
-  warning: "border-warning/25 bg-warning-soft text-warning",
-  danger: "border-danger/25 bg-danger-soft text-danger",
+  info: "bg-surface-2 text-text-muted",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 export interface NoticeProps {
@@ -79,7 +77,7 @@ export function Notice({ tone = "info", className, children }: NoticeProps) {
     <div
       role={tone === "danger" ? "alert" : "status"}
       className={clsx(
-        "flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed",
+        "flex items-start gap-2 rounded-xl border-[0.5px] border-hairline px-3.5 py-2.5 text-[13px] leading-relaxed",
         NOTICE_TONES[tone],
         className,
       )}

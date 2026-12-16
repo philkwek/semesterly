@@ -209,6 +209,7 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
               id={`${idPrefix}-day`}
               value={String(day)}
               onChange={(event) => setDay(Number(event.target.value) as Weekday)}
+              className="num"
             >
               {WEEKDAY_ORDER.map((weekday) => (
                 <option key={weekday} value={weekday}>
@@ -226,6 +227,7 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
                 value={start}
                 onChange={(event) => setStart(event.target.value)}
                 invalid={attempted && Boolean(timeError)}
+                className="num"
               />
             </Field>
             <Field
@@ -239,6 +241,7 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
                 value={end}
                 onChange={(event) => setEnd(event.target.value)}
                 invalid={attempted && Boolean(timeError)}
+                className="num"
               />
             </Field>
           </div>

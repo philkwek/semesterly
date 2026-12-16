@@ -27,88 +27,88 @@ export function ClassesCard() {
   const nextIndex = classes.findIndex((item) => item.start.getTime() > now.getTime());
 
   return (
-    <Card bare className="overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4 sm:px-5">
-        <div className="flex items-center gap-2">
-          <CalendarClock className="h-4 w-4 text-text-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-tight text-text">
-            Today&apos;s classes
-          </h2>
+    <section className="min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <CalendarClock className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+          <h2 className="label-mono truncate">Today&apos;s classes</h2>
         </div>
         {classes.length > 0 && (
-          <span className="text-xs text-text-muted">
+          <span className="num shrink-0 text-xs text-text-muted">
             {classes.length} {classes.length === 1 ? "class" : "classes"}
           </span>
         )}
       </div>
 
-      {classes.length === 0 ? (
-        <SectionEmpty
-          icon={Coffee}
-          title="No classes today 🎉"
-          description="Enjoy the free day — or get ahead on a task."
-          className="pb-7 pt-4"
-        />
-      ) : (
-        <ol className="flex flex-col pb-2">
-          {classes.map((item, index) => {
-            const slot = item.slot;
-            if (!slot) return null;
-            const mod = moduleById(item.moduleId);
-            const end = item.end ?? item.start;
-            const isCurrent = now.getTime() >= item.start.getTime() && now.getTime() < end.getTime();
-            const isNext = nextIndex === index;
+      <Card bare className="overflow-hidden">
+        {classes.length === 0 ? (
+          <SectionEmpty
+            icon={Coffee}
+            title="No classes today 🎉"
+            description="Enjoy the free day — or get ahead on a task."
+            className="pb-7 pt-4"
+          />
+        ) : (
+          <ol className="flex flex-col divide-hairline py-1">
+            {classes.map((item, index) => {
+              const slot = item.slot;
+              if (!slot) return null;
+              const mod = moduleById(item.moduleId);
+              const end = item.end ?? item.start;
+              const isCurrent = now.getTime() >= item.start.getTime() && now.getTime() < end.getTime();
+              const isNext = nextIndex === index;
 
-            return (
-              <li
-                key={item.id}
-                className={clsx(
-                  "relative flex gap-3 px-4 py-3 sm:px-5",
-                  isCurrent && "bg-accent-soft/70",
-                )}
-              >
-                <div className="flex w-11 shrink-0 flex-col items-end pt-0.5 text-right">
+              return (
+                <li
+                  key={item.id}
+                  className={clsx(
+                    "relative flex gap-3 px-4 py-3 sm:px-5",
+                    isCurrent && "bg-accent-soft/70",
+                  )}
+                >
+                  <div className="flex w-11 shrink-0 flex-col items-end pt-0.5 text-right">
+                    <span
+                      className={clsx(
+                        "num text-sm font-medium",
+                        isCurrent ? "text-accent" : "text-text",
+                      )}
+                    >
+                      {format(item.start, "HH:mm")}
+                    </span>
+                    <span className="num text-[11px] leading-snug text-text-faint">
+                      {format(end, "HH:mm")}
+                    </span>
+                  </div>
+
                   <span
                     className={clsx(
-                      "text-sm font-semibold tabular-nums",
-                      isCurrent ? "text-accent" : "text-text",
+                      "w-px shrink-0 self-stretch rounded-full",
+                      isCurrent ? "bg-accent/60" : "bg-hairline",
                     )}
-                  >
-                    {format(item.start, "HH:mm")}
-                  </span>
-                  <span className="text-[11px] tabular-nums leading-snug text-text-faint">
-                    {format(end, "HH:mm")}
-                  </span>
-                </div>
+                    aria-hidden="true"
+                  />
 
-                <span
-                  className={clsx(
-                    "w-px shrink-0 self-stretch rounded-full",
-                    isCurrent ? "bg-accent/60" : "bg-border",
-                  )}
-                  aria-hidden="true"
-                />
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {mod && <ModuleBadge module={mod} />}
-                    {isCurrent && <Badge tone="accent">Now</Badge>}
-                    {!isCurrent && isNext && <Badge tone="neutral">Next</Badge>}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {mod && <ModuleBadge module={mod} />}
+                      {isCurrent && <Badge tone="accent">Now</Badge>}
+                      {!isCurrent && isNext && <Badge tone="neutral">Next</Badge>}
+                    </div>
+                    <p className="mt-1.5 text-sm font-medium leading-snug text-text">
+                      {slot.lessonType}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-text-muted">
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{slot.venue || "Venue TBC"}</span>
+                    </p>
                   </div>
-                  <p className="mt-1.5 text-sm font-medium leading-snug text-text">
-                    {slot.lessonType}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-1 text-xs text-text-muted">
-                    <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{slot.venue || "Venue TBC"}</span>
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </Card>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Card>
+    </section>
   );
 }
 

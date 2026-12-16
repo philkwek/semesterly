@@ -5,11 +5,11 @@ import { moduleColor } from "@/lib/colors";
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "border-border bg-surface-2 text-text-muted",
-  accent: "border-accent/20 bg-accent-soft text-accent",
-  success: "border-success/25 bg-success-soft text-success",
-  warning: "border-warning/25 bg-warning-soft text-warning",
-  danger: "border-danger/25 bg-danger-soft text-danger",
+  neutral: "bg-surface-2 text-text-muted",
+  accent: "bg-accent-soft text-accent",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -22,7 +22,7 @@ export function Badge({ tone = "neutral", dotClassName, className, children, ...
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium leading-4",
         TONE_CLASSES[tone],
         className,
       )}
@@ -46,17 +46,16 @@ export function ModuleBadge({ module, className, showName }: ModuleBadgeProps) {
   return (
     <span
       className={clsx(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4",
+        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4",
         c.soft,
         c.text,
-        c.border,
         className,
       )}
     >
       <span className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", c.dot)} aria-hidden="true" />
-      <span className="truncate">{module.code}</span>
+      <span className="truncate font-mono tracking-[-0.01em]">{module.code}</span>
       {showName && module.name && (
-        <span className="truncate font-normal opacity-80">{module.name}</span>
+        <span className="truncate font-sans font-normal opacity-80">{module.name}</span>
       )}
     </span>
   );

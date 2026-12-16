@@ -53,42 +53,42 @@ const STATUS_OPTIONS: TabOption<TaskStatus>[] = [
 ];
 
 const PILL_BASE =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 " +
+  "pressable inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ease-[var(--ease-out)] " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 " +
   "disabled:cursor-not-allowed disabled:opacity-40";
 
 const CHIP_BASE =
-  "inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-[13px] font-medium transition-colors " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+  "pressable inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ease-[var(--ease-out)] " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9";
+
+const CHIP_ACTIVE = "border-transparent bg-ink text-ink-fg";
+const CHIP_IDLE =
+  "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
 
 function pillClass(active: boolean): string {
-  return active
-    ? "border-accent/40 bg-accent-soft text-accent"
-    : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+  return active ? CHIP_ACTIVE : CHIP_IDLE;
 }
 
 function chipClass(active: boolean): string {
-  return active
-    ? "border-accent/40 bg-accent-soft text-accent"
-    : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+  return active ? CHIP_ACTIVE : CHIP_IDLE;
 }
 
 function priorityChipClass(priority: Priority, selected: boolean): string {
   if (!selected) {
-    return "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+    return CHIP_IDLE;
   }
   if (priority === 1) {
-    return "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300";
+    return "border-danger/30 bg-danger-soft text-danger";
   }
   if (priority === 2) {
-    return "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300";
+    return "border-warning/30 bg-warning-soft text-warning";
   }
-  return "border-accent/40 bg-accent-soft text-accent";
+  return CHIP_ACTIVE;
 }
 
 function flagClass(priority: Priority): string {
-  if (priority === 1) return "text-red-500";
-  if (priority === 2) return "text-orange-500";
+  if (priority === 1) return "text-danger";
+  if (priority === 2) return "text-warning";
   return "opacity-50";
 }
 
@@ -370,14 +370,14 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
         </div>
 
         {task?.source === "canvas" && (
-          <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-text-muted">
+          <div className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-text-muted">
             <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <p>Synced from Canvas — edits to title/due may be overwritten on next sync.</p>
           </div>
         )}
 
         {task?.source === "automation" && (
-          <div className="flex items-start gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2.5 text-xs leading-relaxed text-text-muted">
+          <div className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-text-muted">
             <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <p className="min-w-0 break-words">
               {automationRule
@@ -387,123 +387,126 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-          <Field label="Module" htmlFor={`${idPrefix}-module`}>
-            <Select
-              id={`${idPrefix}-module`}
-              value={moduleId ?? ""}
-              onChange={(event) => setModuleId(event.target.value || null)}
-            >
-              <option value="">No module</option>
-              {moduleOptions.map((mod) => (
-                <option key={mod.id} value={mod.id}>
-                  {mod.code} — {mod.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        <div className="surface-card flex flex-col gap-4 p-4 sm:p-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+            <Field label="Module" htmlFor={`${idPrefix}-module`}>
+              <Select
+                id={`${idPrefix}-module`}
+                value={moduleId ?? ""}
+                onChange={(event) => setModuleId(event.target.value || null)}
+              >
+                <option value="">No module</option>
+                {moduleOptions.map((mod) => (
+                  <option key={mod.id} value={mod.id}>
+                    {mod.code} — {mod.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${idPrefix}-date`} optional>
-              Due
-            </Label>
-            <div className="flex items-center gap-2">
-              <Input
-                id={`${idPrefix}-date`}
-                type="date"
-                value={dueDate}
-                onChange={(event) => setDueDate(event.target.value)}
-                className="min-w-0 flex-1"
-                aria-label="Due date"
-              />
-              <div className="w-[7.5rem] shrink-0">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${idPrefix}-date`} optional>
+                Due
+              </Label>
+              <div className="flex items-center gap-2">
                 <Input
-                  type="time"
-                  value={dueTime}
-                  onChange={(event) => setDueTime(event.target.value)}
-                  disabled={dueDate === "" || allDay}
-                  aria-label="Due time"
+                  id={`${idPrefix}-date`}
+                  type="date"
+                  value={dueDate}
+                  onChange={(event) => setDueDate(event.target.value)}
+                  className="min-w-0 flex-1"
+                  aria-label="Due date"
                 />
+                <div className="w-[7.5rem] shrink-0">
+                  <Input
+                    type="time"
+                    value={dueTime}
+                    onChange={(event) => setDueTime(event.target.value)}
+                    disabled={dueDate === "" || allDay}
+                    aria-label="Due time"
+                  />
+                </div>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={dueDate === ""}
+                  onClick={() => {
+                    setDueDate("");
+                    setAllDay(false);
+                  }}
+                  className={clsx(PILL_BASE, pillClass(dueDate === ""))}
+                >
+                  <CalendarOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  No date
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={allDay}
+                  disabled={dueDate === ""}
+                  onClick={() => setAllDay((value) => !value)}
+                  className={clsx(PILL_BASE, pillClass(allDay))}
+                >
+                  All day
+                </button>
               </div>
             </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                aria-pressed={dueDate === ""}
-                onClick={() => {
-                  setDueDate("");
-                  setAllDay(false);
-                }}
-                className={clsx(PILL_BASE, pillClass(dueDate === ""))}
-              >
-                <CalendarOff className="h-3.5 w-3.5" aria-hidden="true" />
-                No date
-              </button>
-              <button
-                type="button"
-                aria-pressed={allDay}
-                disabled={dueDate === ""}
-                onClick={() => setAllDay((value) => !value)}
-                className={clsx(PILL_BASE, pillClass(allDay))}
-              >
-                All day
-              </button>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="label-mono">Type</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Task type">
+              {TASK_KINDS.map((taskKind) => {
+                const meta = KIND_META[taskKind];
+                const Icon = meta.icon;
+                const selected = kind === taskKind;
+                return (
+                  <button
+                    key={taskKind}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setKind(taskKind)}
+                    className={clsx(CHIP_BASE, chipClass(selected))}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {meta.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="label-mono">Priority</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Priority">
+              {PRIORITIES.map((p) => {
+                const selected = priority === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPriority(p)}
+                    className={clsx(CHIP_BASE, "px-3", priorityChipClass(p, selected))}
+                  >
+                    <Flag
+                      className={clsx("h-3.5 w-3.5 shrink-0", flagClass(p))}
+                      fill="currentColor"
+                      aria-hidden="true"
+                    />
+                    {PRIORITY_META[p].label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium leading-none text-text">Type</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Task type">
-            {TASK_KINDS.map((taskKind) => {
-              const meta = KIND_META[taskKind];
-              const Icon = meta.icon;
-              const selected = kind === taskKind;
-              return (
-                <button
-                  key={taskKind}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setKind(taskKind)}
-                  className={clsx(CHIP_BASE, chipClass(selected))}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {meta.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium leading-none text-text">Priority</span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Priority">
-            {PRIORITIES.map((p) => {
-              const selected = priority === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setPriority(p)}
-                  className={clsx(CHIP_BASE, "px-3", priorityChipClass(p, selected))}
-                >
-                  <Flag
-                    className={clsx("h-3.5 w-3.5 shrink-0", flagClass(p))}
-                    fill="currentColor"
-                    aria-hidden="true"
-                  />
-                  {PRIORITY_META[p].label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium leading-none text-text">Status</span>
+        <div className="surface-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <div className="flex flex-col gap-2">
+            <span className="label-mono">Status</span>
             <Tabs<TaskStatus>
+              className="[&_button]:h-11 sm:[&_button]:h-9"
               options={STATUS_OPTIONS}
               value={status}
               onChange={setStatus}
@@ -515,7 +518,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
             aria-pressed={focusToday}
             onClick={() => setFocusToday((value) => !value)}
             className={clsx(
-              "inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-medium transition-colors",
+              "pressable inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ease-[var(--ease-out)] sm:h-9",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               pillClass(focusToday),
             )}
@@ -525,7 +528,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="surface-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
           <Field label="Grade weight" htmlFor={`${idPrefix}-weight`} optional hint="% of final grade">
             <div className="relative">
               <Input
@@ -558,20 +561,21 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
           </Field>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium leading-none text-text">Subtasks</span>
+        <div className="surface-card">
+          <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+            <span className="label-mono">Subtasks</span>
+          </div>
           {subtasks.length > 0 && (
-            <ul className="flex flex-col gap-0.5">
+            <ul className="divide-hairline mt-2">
               {subtasks.map((subtask) => (
                 <li
                   key={subtask.id}
-                  className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-surface-2/60"
+                  className="flex min-h-[44px] items-center gap-2 px-4 py-1 sm:px-5"
                 >
                   <Checkbox
                     size="sm"
                     checked={subtask.done}
                     onChange={(checked) => toggleSubtask(subtask.id, checked)}
-                    color={activeModule?.color ?? "indigo"}
                     ariaLabel={
                       subtask.done
                         ? `Mark "${subtask.title}" as not done`
@@ -580,7 +584,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
                   />
                   <span
                     className={clsx(
-                      "min-w-0 flex-1 break-words text-sm",
+                      "min-w-0 flex-1 break-words text-[15px]",
                       subtask.done ? "text-text-faint line-through" : "text-text",
                     )}
                   >
@@ -590,7 +594,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
                     type="button"
                     onClick={() => removeSubtask(subtask.id)}
                     aria-label={`Remove subtask ${subtask.title}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-text-faint transition-colors hover:bg-surface-2 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-faint transition-colors ease-[var(--ease-out)] hover:bg-surface-2 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -598,8 +602,14 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
               ))}
             </ul>
           )}
-          <div className="flex items-center gap-2">
+          <div
+            className={clsx(
+              "flex items-center gap-2 px-4 py-3 sm:px-5",
+              subtasks.length > 0 && "border-t-[0.5px] border-hairline",
+            )}
+          >
             <Input
+              className="min-w-0 flex-1"
               value={subtaskInput}
               onChange={(event) => setSubtaskInput(event.target.value)}
               onKeyDown={(event) => {

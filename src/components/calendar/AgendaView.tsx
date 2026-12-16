@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { format } from "date-fns";
+import clsx from "clsx";
 import { CalendarDays, Plus } from "lucide-react";
 import { Button, EmptyState } from "@/components/ui";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
@@ -91,19 +92,24 @@ export function AgendaView({ selectedDate, onOpenTask }: AgendaViewProps) {
             ? weekLabel(academic)
             : null;
         return (
-          <section key={iso} className="mb-5 last:mb-0">
-            <div className="mb-1.5 flex items-center gap-1.5 px-1">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-faint">
+          <section key={iso} className="mb-6 last:mb-0">
+            <div className="mb-2 flex items-center gap-1.5 px-1">
+              <h2
+                className={clsx(
+                  "label-mono",
+                  calendarDayDiff(now, date) === 0 && "text-accent",
+                )}
+              >
                 {dayHeading(date, now)}
               </h2>
               {weekText && (
-                <span className="text-[11px] text-text-faint/80">· {weekText}</span>
+                <span className="num text-[11px] text-text-faint">· {weekText}</span>
               )}
-              <span className="ml-auto text-[11px] font-medium tabular-nums text-text-faint">
+              <span className="num ml-auto text-[11px] font-medium text-text-faint">
                 {dayItems.length}
               </span>
             </div>
-            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <div className="surface-card divide-hairline overflow-hidden">
               {dayItems.map((item) =>
                 item.kind === "task" && item.task ? (
                   <TaskRow

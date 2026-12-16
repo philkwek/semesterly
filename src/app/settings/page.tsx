@@ -20,6 +20,9 @@ function SettingsSkeleton() {
         title="Settings"
         subtitle="Semester, sync, appearance and backup."
       />
+      <div className="mb-4 lg:hidden">
+        <Skeleton className="h-12 w-full rounded-full" />
+      </div>
       <div className="lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
         <div
           className="hidden lg:flex lg:flex-col lg:gap-2"
@@ -29,7 +32,7 @@ function SettingsSkeleton() {
             <Skeleton key={index} className="h-9 w-full" />
           ))}
         </div>
-        <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+        <div className="flex min-w-0 flex-col gap-8 sm:gap-10">
           {Array.from({ length: 4 }).map((_, index) => (
             <Card key={index}>
               <div className="flex flex-col gap-3">
@@ -74,12 +77,16 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
       />
 
       {showWizard && (
-        <div className="mb-5 sm:mb-6">
+        <div className="mb-8">
           <SetupWizard
             onDismiss={canDismiss ? () => setShowWizard(false) : undefined}
           />
         </div>
       )}
+
+      <div className="mb-4 lg:hidden">
+        <SettingsNav />
+      </div>
 
       <div className="lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
         <aside className="hidden lg:block">
@@ -87,7 +94,7 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
             <SettingsNav />
           </div>
         </aside>
-        <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+        <div className="flex min-w-0 flex-col gap-8 sm:gap-10">
           <AccountSection />
           <SemesterSection />
           <NusmodsSection />

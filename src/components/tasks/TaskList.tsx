@@ -221,9 +221,9 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
   return (
     <>
       {groups.map((group) => (
-        <section key={group.key} className="mb-5 last:mb-0">
+        <section key={group.key} className="mb-6 last:mb-0">
           {group.label !== "" && (
-            <h2 className="sticky top-[4.25rem] z-20 -mx-2 mb-1.5 flex items-center gap-1.5 bg-bg/90 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-faint backdrop-blur-sm sm:top-0">
+            <h2 className="label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 flex items-center gap-1.5 bg-bg/90 px-1 py-1.5 backdrop-blur-sm sm:top-0">
               {group.dotClassName && (
                 <span
                   className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
@@ -231,12 +231,10 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
                 />
               )}
               <span>{group.label}</span>
-              <span className="font-medium tabular-nums text-text-faint/70">
-                {group.tasks.length}
-              </span>
+              <span className="num">{group.tasks.length}</span>
             </h2>
           )}
-          <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="surface-card divide-hairline overflow-hidden">
             {group.tasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -250,24 +248,25 @@ export function TaskList({ tasks, groupBy, emptyTitle, emptyDescription }: TaskL
       ))}
 
       {doneTasks.length > 0 && (
-        <section className="mb-5 last:mb-0">
+        <section className="mb-6 last:mb-0">
           <button
             type="button"
             onClick={() => setCompletedExpanded(!completedOpen)}
             aria-expanded={completedOpen}
-            className="mb-1.5 flex items-center gap-1.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-faint transition-colors hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="label-mono pressable mb-2 flex items-center gap-1.5 rounded-full px-1 py-2 transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <ChevronRight
               className={clsx(
-                "h-3.5 w-3.5 shrink-0 transition-transform",
+                "h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)]",
                 completedOpen && "rotate-90",
               )}
               aria-hidden="true"
             />
-            <span>Completed ({doneTasks.length})</span>
+            <span>Completed</span>
+            <span className="num">({doneTasks.length})</span>
           </button>
           {completedOpen && (
-            <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <div className="surface-card divide-hairline overflow-hidden">
               {doneTasks
                 .slice()
                 .sort(compareTasks)

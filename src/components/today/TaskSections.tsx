@@ -51,28 +51,18 @@ function TaskSectionCard({
 }: TaskSectionCardProps) {
   const danger = tone === "danger";
   return (
-    <Card bare className={clsx("overflow-hidden", danger && "border-danger/30")}>
-      <div
-        className={clsx(
-          "flex items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5",
-          danger && "bg-danger-soft/60",
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
+    <section className="min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <div className="flex min-w-0 items-center gap-1.5">
           <Icon
-            className={clsx("h-4 w-4 shrink-0", danger ? "text-danger" : "text-text-muted")}
+            className={clsx("h-3.5 w-3.5 shrink-0", danger ? "text-danger" : "text-text-muted")}
             aria-hidden="true"
           />
-          <h2
-            className={clsx(
-              "truncate text-sm font-semibold tracking-tight",
-              danger ? "text-danger" : "text-text",
-            )}
-          >
-            {title}
-          </h2>
+          <h2 className="label-mono truncate">{title}</h2>
           {tasks.length > 0 && (
-            <Badge tone={danger ? "danger" : "neutral"}>{tasks.length}</Badge>
+            <Badge tone={danger ? "danger" : "neutral"} className="num">
+              {tasks.length}
+            </Badge>
           )}
         </div>
         {description && (
@@ -87,22 +77,24 @@ function TaskSectionCard({
         )}
       </div>
 
-      {tasks.length === 0 ? (
-        <SectionEmpty icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
-      ) : (
-        <div className="flex flex-col px-1 py-1 sm:px-2">
-          {tasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              module={moduleById(task.moduleId)}
-              onOpen={onOpenTask}
-              compact
-            />
-          ))}
-        </div>
-      )}
-    </Card>
+      <Card bare className="overflow-hidden">
+        {tasks.length === 0 ? (
+          <SectionEmpty icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
+        ) : (
+          <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
+            {tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                module={moduleById(task.moduleId)}
+                onOpen={onOpenTask}
+                compact
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+    </section>
   );
 }
 
@@ -135,7 +127,7 @@ export function TaskSections({ onOpenTask }: TaskSectionsProps) {
   }, [now, tasks]);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       {overdue.length > 0 && (
         <TaskSectionCard
           title="Overdue"

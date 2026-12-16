@@ -13,16 +13,17 @@ export function greetingFor(date: Date): string {
 
 export function TodayHeader() {
   const { now, weekLabel, semester } = useSemester();
-  const pill = semester && weekLabel ? `${weekLabel} · ${semester.name}` : null;
+  const dateLabel = format(now, "EEEE, d MMMM");
+  const subtitle = weekLabel ? `${dateLabel} · ${weekLabel}` : dateLabel;
 
   return (
     <PageHeader
       title={greetingFor(now)}
-      subtitle={format(now, "EEEE, d MMMM")}
+      subtitle={subtitle}
       actions={
-        pill ? (
-          <Badge tone="accent" className="max-w-[10.5rem] sm:max-w-none">
-            <span className="truncate">{pill}</span>
+        semester?.name ? (
+          <Badge tone="neutral" className="max-w-[10.5rem] sm:max-w-none">
+            <span className="truncate">{semester.name}</span>
           </Badge>
         ) : undefined
       }

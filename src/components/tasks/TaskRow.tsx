@@ -104,8 +104,8 @@ export function TaskRow({
     <div
       onClick={handleRowClick}
       className={clsx(
-        "group relative flex cursor-pointer items-center gap-2 rounded-xl px-2 transition-colors hover:bg-surface-2/70 sm:gap-3 sm:px-3",
-        compact ? "min-h-[44px]" : "min-h-[52px]",
+        "group pressable relative flex min-h-[44px] cursor-pointer items-center gap-2 px-4 transition-colors hover:bg-surface-2/60 sm:gap-3",
+        compact ? "py-2" : "py-3",
       )}
     >
       <Checkbox
@@ -113,18 +113,17 @@ export function TaskRow({
         onChange={() => {
           void toggleDone(task);
         }}
-        color={module?.color ?? "indigo"}
         size={compact ? "sm" : "md"}
         ariaLabel={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
       />
 
-      <div className={clsx("min-w-0 flex-1", compact ? "py-1.5" : "py-2")}>
+      <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
           {task.priority <= 2 && (
             <Flag
               className={clsx(
                 "h-3.5 w-3.5 shrink-0",
-                task.priority === 1 ? "text-red-500" : "text-orange-500",
+                task.priority === 1 ? "text-danger" : "text-warning",
               )}
               fill="currentColor"
               aria-label={`${PRIORITY_META[task.priority].label} priority`}
@@ -138,7 +137,7 @@ export function TaskRow({
             }}
             className={clsx(
               "min-w-0 flex-1 truncate rounded-sm text-left font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-              compact ? "text-[13px]" : "text-sm",
+              compact ? "text-[13px]" : "text-[15px] leading-5",
               isDone ? "text-text-faint line-through opacity-70" : "text-text",
             )}
           >
@@ -162,7 +161,7 @@ export function TaskRow({
           {hasDue && task.due && (
             <span
               className={clsx(
-                "whitespace-nowrap tabular-nums",
+                "num whitespace-nowrap",
                 overdue
                   ? "font-medium text-danger"
                   : dueSoon
@@ -178,7 +177,7 @@ export function TaskRow({
 
           {subtaskTotal > 0 && (
             <span
-              className="inline-flex items-center gap-1 tabular-nums"
+              className="num inline-flex items-center gap-1"
               title={`${subtaskDone} of ${subtaskTotal} subtasks done`}
             >
               <ListChecks className="h-3 w-3" aria-hidden="true" />
@@ -187,7 +186,7 @@ export function TaskRow({
           )}
 
           {task.gradeWeight != null && (
-            <span className="tabular-nums" title="Grade weight">
+            <span className="num" title="Grade weight">
               {task.gradeWeight}%
             </span>
           )}

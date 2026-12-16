@@ -201,7 +201,7 @@ function QuickAddSheetInner({
             <Link
               href="/settings"
               onClick={onClose}
-              className="inline-flex h-10 items-center justify-center rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              className="pressable inline-flex h-11 items-center justify-center rounded-full bg-ink px-5 text-[15px] font-medium text-ink-fg transition-colors ease-[var(--ease-out)] hover:bg-ink/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
             >
               Go to Settings
             </Link>
@@ -219,10 +219,10 @@ function QuickAddSheetInner({
             className="h-12 text-base"
           />
 
-          <div className="rounded-2xl border border-border bg-surface-2/60 p-3">
+          <div className="rounded-2xl bg-bg-subtle p-4">
             <p
               className={clsx(
-                "truncate text-sm font-medium",
+                "truncate text-[15px] font-medium",
                 text.trim() ? "text-text" : "text-text-faint",
               )}
             >
@@ -237,7 +237,7 @@ function QuickAddSheetInner({
               {draft.due && (
                 <Badge tone={dueTone}>
                   <CalendarDays className="h-3 w-3" aria-hidden="true" />
-                  {formatDue(draft.due, now)}
+                  <span className="num">{formatDue(draft.due, now)}</span>
                   {draft.allDay ? " · All day" : ""}
                 </Badge>
               )}

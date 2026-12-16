@@ -44,6 +44,7 @@ import {
   excludeAutomationOccurrence,
   type CascadeIds,
 } from "./cascade";
+import { applyAccent } from "@/lib/accent";
 
 // ---------- helpers (module scope, pure) ----------
 
@@ -57,6 +58,9 @@ function newId(): string {
 function emptySnapshot(ready: boolean): DataSnapshot {
   return { ready, ...emptyData() };
 }
+
+/** Graphite --bg tokens as hex, for <meta name="theme-color">. Matches layout.tsx. */
+const THEME_COLOR = { light: "#f7f6f3", dark: "#0f0e0c" } as const;
 
 function definedProps<T extends object>(source: T): Partial<T> {
   const out: Partial<T> = {};
@@ -616,6 +620,17 @@ export function AppProviders({ children }: { children: ReactNode }) {
     [snapshot, actions],
   );
 
+  // ----- accent -----
+  // Wait for real settings so the cached pre-paint accent is not reset to the
+  // default while the store is still loading.
+  const accentColor = snapshot.settings.accentColor;
+  const dataReady = snapshot.ready;
+
+  useEffect(() => {
+    if (!dataReady) return;
+    applyAccent(accentColor);
+  }, [accentColor, dataReady]);
+
   // ----- theme -----
   const theme = snapshot.settings.theme;
 
@@ -630,6 +645,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
     const applyTheme = () => {
       const effective = theme === "system" ? (media?.matches ? "dark" : "light") : theme;
       root.dataset.theme = effective;
+      // Keep the browser / installed-app chrome in step with an explicit theme choice.
+      document
+        .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+        .forEach((meta) => {
+          meta.content = THEME_COLOR[effective];
+        });
     };
 
     applyTheme();

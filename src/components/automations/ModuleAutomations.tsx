@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Repeat } from "lucide-react";
-import { Button, EmptyState } from "@/components/ui";
+import { Button, Card, EmptyState } from "@/components/ui";
 import type { AutomationRule, Module, Task } from "@/lib/types";
 import { RuleEditor, duplicateRulePrefill } from "@/components/automations/RuleEditor";
 import type { RulePrefill } from "@/components/automations/RuleEditor";
@@ -48,8 +48,8 @@ export function ModuleAutomations({ module, tasks, rules }: ModuleAutomationsPro
 
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-[13px] text-text-muted">
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+        <p className="label-mono">
           {rules.length === 0
             ? "No automations yet"
             : `${rules.length} automation${rules.length === 1 ? "" : "s"}`}
@@ -78,7 +78,7 @@ export function ModuleAutomations({ module, tasks, rules }: ModuleAutomationsPro
           }
         />
       ) : (
-        <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+        <Card bare className="divide-hairline overflow-hidden">
           {rules.map((rule) => (
             <RuleRow
               key={rule.id}
@@ -89,7 +89,7 @@ export function ModuleAutomations({ module, tasks, rules }: ModuleAutomationsPro
               onDuplicate={openDuplicate}
             />
           ))}
-        </div>
+        </Card>
       )}
 
       <RuleEditor

@@ -61,82 +61,88 @@ export function FocusCard({ onOpenTask }: FocusCardProps) {
   }, [now, tasks, todayIso]);
 
   return (
-    <Card bare className="overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-4 sm:px-5">
-        <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-text-muted" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-tight text-text">Focus</h2>
-          {focused.length > 0 && <Badge tone="accent">{focused.length}</Badge>}
+    <section className="min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Target className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+          <h2 className="label-mono">Focus</h2>
+          {focused.length > 0 && (
+            <Badge tone="neutral" className="num">
+              {focused.length}
+            </Badge>
+          )}
         </div>
-        <span className="text-xs text-text-muted">Pinned for today</span>
+        <span className="shrink-0 text-xs text-text-muted">Pinned for today</span>
       </div>
 
-      {focused.length === 0 ? (
-        <SectionEmpty
-          icon={Sun}
-          title="Nothing in focus yet"
-          description={
-            suggestions.length > 0
-              ? "Add one of the tasks below, or pin any task from its menu."
-              : "Pin the tasks you want to move today from any task menu."
-          }
-          className={clsx(suggestions.length > 0 ? "pb-4 pt-5" : "pb-7 pt-5")}
-        />
-      ) : (
-        <div className="flex flex-col px-1 py-1 sm:px-2">
-          {focused.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              module={moduleById(task.moduleId)}
-              onOpen={onOpenTask}
-              compact
-            />
-          ))}
-        </div>
-      )}
-
-      {suggestions.length > 0 && (
-        <div className="border-t border-border bg-surface-2/30 px-4 py-3 sm:px-5">
-          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-faint">
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add to focus
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {suggestions.map((task) => {
-              const mod = moduleById(task.moduleId);
-              const dueLabel = task.due ? formatDue(task.due, now) : "";
-              return (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() => {
-                    void setFocus(task, true);
-                  }}
-                  title={`Add "${task.title}" to today's focus${dueLabel ? ` · ${dueLabel}` : ""}`}
-                  className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-text-muted transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-                >
-                  <span
-                    className={clsx(
-                      "h-1.5 w-1.5 shrink-0 rounded-full",
-                      mod ? moduleColor(mod.color).dot : "bg-text-faint",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="max-w-[11rem] truncate font-medium text-text group-hover:text-accent">
-                    {task.title}
-                  </span>
-                  <Plus
-                    className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
-                    aria-hidden="true"
-                  />
-                </button>
-              );
-            })}
+      <Card bare className="overflow-hidden">
+        {focused.length === 0 ? (
+          <SectionEmpty
+            icon={Sun}
+            title="Nothing in focus yet"
+            description={
+              suggestions.length > 0
+                ? "Add one of the tasks below, or pin any task from its menu."
+                : "Pin the tasks you want to move today from any task menu."
+            }
+            className={clsx(suggestions.length > 0 ? "pb-4 pt-5" : "pb-7 pt-5")}
+          />
+        ) : (
+          <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
+            {focused.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                module={moduleById(task.moduleId)}
+                onOpen={onOpenTask}
+                compact
+              />
+            ))}
           </div>
-        </div>
-      )}
-    </Card>
+        )}
+
+        {suggestions.length > 0 && (
+          <div className="border-t-[0.5px] border-hairline bg-bg-subtle px-4 py-3 sm:px-5">
+            <p className="label-mono mb-2 flex items-center gap-1.5">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add to focus
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {suggestions.map((task) => {
+                const mod = moduleById(task.moduleId);
+                const dueLabel = task.due ? formatDue(task.due, now) : "";
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => {
+                      void setFocus(task, true);
+                    }}
+                    title={`Add "${task.title}" to today's focus${dueLabel ? ` · ${dueLabel}` : ""}`}
+                    className="pressable group inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs text-text-muted ring-1 ring-hairline transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:min-h-0"
+                  >
+                    <span
+                      className={clsx(
+                        "h-1.5 w-1.5 shrink-0 rounded-full",
+                        mod ? moduleColor(mod.color).dot : "bg-text-faint",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="max-w-[11rem] truncate font-medium text-text">
+                      {task.title}
+                    </span>
+                    <Plus
+                      className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </Card>
+    </section>
   );
 }
 

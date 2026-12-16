@@ -42,7 +42,7 @@ const VIEW_TABS: TabOption<CalendarViewMode>[] = [
 ];
 
 const ICON_BUTTON =
-  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+  "pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 function parseViewParam(value: string | null): CalendarViewMode | null {
   return value === "month" || value === "week" || value === "agenda" ? value : null;
@@ -185,7 +185,7 @@ export function CalendarView() {
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <Button variant="secondary" size="sm" onClick={() => goToDate(now)}>
+            <Button variant="secondary" size="md" className="px-4" onClick={() => goToDate(now)}>
               Today
             </Button>
             <button
@@ -214,10 +214,10 @@ export function CalendarView() {
             aria-pressed={showClasses}
             onClick={() => setShowClasses((value) => !value)}
             className={clsx(
-              "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+              "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               showClasses
-                ? "border-accent/40 bg-accent-soft text-accent"
-                : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
+                ? "bg-ink text-ink-fg"
+                : "bg-surface text-text-muted shadow-card hover:bg-surface-2 hover:text-text",
             )}
           >
             <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
@@ -227,13 +227,13 @@ export function CalendarView() {
       </div>
 
       {!semester && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-xs text-text-muted">
+        <div className="surface-card mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3 text-xs text-text-muted">
           <span>
             No active semester yet — week labels and classes will appear once you set one up.
           </span>
           <Link
             href="/settings?setup=1"
-            className="rounded font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="font-medium text-text underline decoration-border-strong underline-offset-2 hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             Set up semester
           </Link>

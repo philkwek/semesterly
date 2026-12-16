@@ -33,7 +33,7 @@ function readHash(): string {
   return LINKS.some((link) => link.id === raw) ? raw : "account";
 }
 
-/** Desktop-only sticky sub-navigation for the settings sections. */
+/** Settings sub-navigation: sidebar on desktop, horizontal pill scroller on mobile. */
 export function SettingsNav() {
   const [active, setActive] = useState<string>(() => readHash());
 
@@ -44,7 +44,10 @@ export function SettingsNav() {
   }, []);
 
   return (
-    <nav aria-label="Settings sections" className="flex flex-col gap-0.5">
+    <nav
+      aria-label="Settings sections"
+      className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0"
+    >
       {LINKS.map((link) => {
         const Icon = link.icon;
         const isActive = active === link.id;
@@ -55,15 +58,18 @@ export function SettingsNav() {
             aria-current={isActive ? "location" : undefined}
             onClick={() => setActive(link.id)}
             className={clsx(
-              "flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm transition-colors duration-150",
+              "pressable inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)] lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-xl lg:px-3 lg:text-sm",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               isActive
-                ? "bg-accent-soft font-medium text-accent"
-                : "text-text-muted hover:bg-surface-2 hover:text-text",
+                ? "bg-surface text-text shadow-card"
+                : "text-text-muted hover:bg-surface/60 hover:text-text lg:hover:bg-surface-2",
             )}
           >
             <Icon
-              className="h-4 w-4 shrink-0"
+              className={clsx(
+                "h-4 w-4 shrink-0",
+                isActive ? "text-accent" : "text-text-muted",
+              )}
               strokeWidth={isActive ? 2.1 : 1.8}
               aria-hidden="true"
             />

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   Button,
+  Card,
   EmptyState,
   PageHeader,
   Skeleton,
@@ -33,7 +34,7 @@ function ModulesSkeleton() {
       <PageHeader title="Modules" subtitle="Your courses this semester." />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} className="h-[164px] w-full rounded-xl" />
+          <Skeleton key={index} className="h-[164px] w-full rounded-2xl" />
         ))}
       </div>
     </>
@@ -152,7 +153,7 @@ export default function ModulesPage() {
               </Button>
               <Link
                 href="/settings#nusmods"
-                className="inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border bg-surface px-4 text-sm font-medium text-text transition-colors duration-150 hover:bg-surface-2 active:bg-surface-2/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                className="pressable inline-flex h-11 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium text-text shadow-card hover:bg-surface-2 active:bg-surface-2/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Import from NUSMods
@@ -164,16 +165,16 @@ export default function ModulesPage() {
 
       <Link
         href="/automations"
-        className="group mt-6 flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-border-strong hover:bg-surface-2/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:p-5"
+        className="surface-card pressable group mt-6 flex items-center gap-3 p-4 hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:p-5"
       >
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
           aria-hidden="true"
         >
           <Repeat className="h-5 w-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold tracking-tight text-text">
+          <span className="font-display block text-[15px] text-text">
             Weekly automations
           </span>
           <span className="mt-0.5 block text-[13px] leading-relaxed text-text-muted">
@@ -182,7 +183,7 @@ export default function ModulesPage() {
           </span>
         </span>
         <ArrowRight
-          className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-text-muted"
+          className="h-4 w-4 shrink-0 text-text-faint transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:text-text-muted"
           aria-hidden="true"
         />
       </Link>
@@ -193,34 +194,36 @@ export default function ModulesPage() {
             type="button"
             onClick={() => setArchivedOpen((value) => !value)}
             aria-expanded={archivedOpen}
-            className="flex items-center gap-1.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-text-faint transition-colors hover:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="label-mono pressable flex min-h-11 items-center gap-1.5 rounded-full px-1 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <ChevronRight
               className={clsx(
-                "h-3.5 w-3.5 shrink-0 transition-transform",
+                "h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)]",
                 archivedOpen && "rotate-90",
               )}
               aria-hidden="true"
             />
-            <span>Archived ({archivedModules.length})</span>
+            <span>
+              Archived (<span className="num">{archivedModules.length}</span>)
+            </span>
           </button>
 
           {archivedOpen && (
-            <div className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+            <Card bare className="mt-2 divide-hairline overflow-hidden">
               {archivedModules.map((mod) => {
                 const colors = moduleColor(mod.color);
                 return (
-                  <div key={mod.id} className="flex items-center gap-2 px-3 py-1.5 sm:px-4">
+                  <div key={mod.id} className="flex items-center gap-2 px-4 py-2">
                     <Link
                       href={`/modules/${mod.id}`}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-2 text-sm transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                      className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-1 text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                     >
                       <span
                         className={clsx("h-2 w-2 shrink-0 rounded-full", colors.dot)}
                         aria-hidden="true"
                       />
                       {mod.emoji && <span aria-hidden="true">{mod.emoji}</span>}
-                      <span className="shrink-0 font-medium text-text">{mod.code}</span>
+                      <span className="shrink-0 font-mono font-medium text-text">{mod.code}</span>
                       <span className="truncate text-xs text-text-muted">{mod.name}</span>
                     </Link>
                     <Button
@@ -236,7 +239,7 @@ export default function ModulesPage() {
                   </div>
                 );
               })}
-            </div>
+            </Card>
           )}
         </section>
       )}

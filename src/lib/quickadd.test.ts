@@ -221,7 +221,34 @@ describe("parseQuickAdd: dates", () => {
     expect(parseQuickAdd("quiz jan 15", modules, NOW).title).toBe("quiz");
     expect(parseQuickAdd("quiz 15/1", modules, NOW).title).toBe("quiz");
     expect(parseQuickAdd("quiz 1 feb", modules, NOW).due).toBe("2027-02-01T23:59:00+08:00");
-    expect(parseQuickAdd("quiz 15/1/2027", modules, NOW).due).toBe("2027-01-15T23:59:00+08:00");
+    expect(parseQuickAdd("quiz 15/1/2027", modules, NOW).due).toBe("2027-01-15T20:27:00+08:00");
+    expect(parseQuickAdd("quiz 15/1/2027", modules, NOW).allDay).toBe(false);
+    expect(parseQuickAdd("quiz 15/1/2027", modules, NOW).title).toBe("quiz");
+  });
+
+  it("treats a trailing 4-digit input as a 24h time instead of a year", () => {
+    const yearIgnored = parseQuickAdd("quiz 15 jan 2030", modules, NOW);
+    expect(yearIgnored.due).toBe("2027-01-15T20:30:00+08:00");
+    expect(yearIgnored.allDay).toBe(false);
+    expect(yearIgnored.title).toBe("quiz");
+
+    const evening = parseQuickAdd("quiz jan 15 2359", modules, NOW);
+    expect(evening.due).toBe("2027-01-15T23:59:00+08:00");
+    expect(evening.allDay).toBe(false);
+    expect(evening.title).toBe("quiz");
+
+    const morning = parseQuickAdd("quiz 15 jan, 0900", modules, NOW);
+    expect(morning.due).toBe("2027-01-15T09:00:00+08:00");
+    expect(morning.allDay).toBe(false);
+    expect(morning.title).toBe("quiz");
+
+    const slash = parseQuickAdd("quiz 15/1/2030", modules, NOW);
+    expect(slash.due).toBe("2027-01-15T20:30:00+08:00");
+    expect(slash.allDay).toBe(false);
+    expect(slash.title).toBe("quiz");
+
+    const rolledYear = parseQuickAdd("quiz 15 dec 2359", modules, new Date("2027-12-20T10:00:00+08:00"));
+    expect(rolledYear.due).toBe("2028-12-15T23:59:00+08:00");
   });
 
   it("rolls a month/day already past this year into next year", () => {

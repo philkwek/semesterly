@@ -79,6 +79,7 @@ export interface AuthContextValue {
 export const DEFAULT_SETTINGS: UserSettings = {
   activeSemesterId: null,
   theme: "system",
+  accentColor: null,
   showWeekends: true,
   notifyMinutesBefore: 60,
   canvas: { baseUrl: "https://canvas.nus.edu.sg", token: null, lastSyncAt: null, courseMap: {}, includeEvents: true },

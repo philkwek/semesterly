@@ -92,7 +92,7 @@ export function Menu({
 
   const itemClass = (item: MenuItem) =>
     clsx(
-      "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors",
+      "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-sm transition-colors",
       "focus-visible:bg-surface-2 focus-visible:outline-none",
       item.danger
         ? "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
@@ -110,7 +110,7 @@ export function Menu({
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
         className={clsx(
-          "inline-flex h-11 w-11 items-center justify-center rounded-xl text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+          "inline-flex h-11 w-11 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
           open && "bg-surface-2 text-text",
           triggerClassName,
         )}
@@ -124,8 +124,8 @@ export function Menu({
           role="menu"
           aria-orientation="vertical"
           className={clsx(
-            "absolute z-50 mt-1.5 min-w-[11rem] max-w-[min(18rem,calc(100vw-2rem))] origin-top rounded-xl border border-border bg-surface p-1 shadow-lg shadow-black/5 animate-scale-in",
-            align === "end" ? "right-0" : "left-0",
+            "absolute z-50 mt-1.5 min-w-[11rem] max-w-[min(18rem,calc(100vw-2rem))] rounded-[14px] bg-material-strong p-1 shadow-float backdrop-blur-xl backdrop-saturate-150 animate-scale-in",
+            align === "end" ? "right-0 origin-top-right" : "left-0 origin-top-left",
           )}
         >
           {items.map((item, index) => {
@@ -144,7 +144,7 @@ export function Menu({
             return (
               <div key={`${item.label}-${index}`} role="none">
                 {item.separatorBefore && index > 0 && (
-                  <div className="my-1 h-px bg-border" role="separator" />
+                  <div className="mx-2 my-1 h-[0.5px] bg-hairline" role="separator" />
                 )}
                 {item.href && !item.disabled ? (
                   <Link

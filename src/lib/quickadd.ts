@@ -166,7 +166,7 @@ function dateInFutureOrToday(
   now: Date,
   month: number,
   day: number,
-  explicitYear: number | null,
+  explicitYear: number | null = null,
 ): Date | null {
   if (explicitYear !== null) return makeDate(explicitYear, month, day);
   const thisYear = makeDate(now.getFullYear(), month, day);
@@ -210,17 +210,17 @@ function extractDate(rest: string, now: Date): DateExtraction {
     };
   }
 
-  // "15 jan" / "15 jan 2027"
+  // "15 jan" / "15 jan 2359". The year is inferred from the month/day; a
+  // trailing 4-digit token is left for findTime to parse as 24h HHMM.
   m = new RegExp(
-    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_NAMES})(?:,?\\s+(\\d{4}))?\\b\\.?`,
+    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_NAMES})(?:,?\\s+(?=\\d{4}\\b))?\\b\\.?`,
     "i",
   ).exec(text);
   if (m && m.index !== undefined) {
     const day = Number(m[1]);
     const month = monthFromName(m[2]);
-    const year = m[3] ? Number(m[3]) : null;
     if (month !== null) {
-      const date = dateInFutureOrToday(now, month, day, year);
+      const date = dateInFutureOrToday(now, month, day);
       if (date) {
         return {
           rest: removeSpan(text, m.index, m.index + m[0].length),
@@ -231,17 +231,16 @@ function extractDate(rest: string, now: Date): DateExtraction {
     }
   }
 
-  // "jan 15" / "jan 15 2027"
+  // "jan 15" / "jan 15 2359"
   m = new RegExp(
-    `\\b(${MONTH_NAMES})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b\\.?`,
+    `\\b(${MONTH_NAMES})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(?=\\d{4}\\b))?\\b\\.?`,
     "i",
   ).exec(text);
   if (m && m.index !== undefined) {
     const month = monthFromName(m[1]);
     const day = Number(m[2]);
-    const year = m[3] ? Number(m[3]) : null;
     if (month !== null) {
-      const date = dateInFutureOrToday(now, month, day, year);
+      const date = dateInFutureOrToday(now, month, day);
       if (date) {
         return {
           rest: removeSpan(text, m.index, m.index + m[0].length),
@@ -252,20 +251,21 @@ function extractDate(rest: string, now: Date): DateExtraction {
     }
   }
 
-  // "15/1" / "15/1/2027"
-  m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/.exec(text);
+  // "15/1" / "15/1/27" / "15/1/2359". A 4-digit suffix is treated as a time
+  // and left in `rest` rather than being consumed as a year.
+  m = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?\b/.exec(text);
   if (m && m.index !== undefined) {
     const day = Number(m[1]);
     const month = Number(m[2]);
-    let year: number | null = null;
-    if (m[3]) {
-      const y = Number(m[3]);
-      year = y < 100 ? 2000 + y : y;
-    }
-    const date = dateInFutureOrToday(now, month, day, year);
+    const trailing = m[3];
+    const explicitYear =
+      trailing && trailing.length === 2 ? 2000 + Number(trailing) : null;
+    const date = dateInFutureOrToday(now, month, day, explicitYear);
     if (date) {
+      const removeEnd =
+        m.index + m[0].length - (trailing && trailing.length === 4 ? 4 : 0);
       return {
-        rest: removeSpan(text, m.index, m.index + m[0].length),
+        rest: removeSpan(text, m.index, removeEnd),
         date,
         tonight: false,
       };

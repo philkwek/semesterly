@@ -100,13 +100,13 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start">
       {/* ---------- Month grid ---------- */}
-      <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="grid grid-cols-[1.4rem_repeat(7,minmax(0,1fr))] gap-px bg-border sm:grid-cols-[1.75rem_repeat(7,minmax(0,1fr))]">
+      <div className="surface-card min-w-0 overflow-hidden">
+        <div className="grid grid-cols-[1.4rem_repeat(7,minmax(0,1fr))] gap-[0.5px] bg-hairline sm:grid-cols-[1.75rem_repeat(7,minmax(0,1fr))]">
           <div className="bg-surface" aria-hidden="true" />
           {WEEKDAY_HEADERS.map((label) => (
             <div
               key={label}
-              className="bg-surface px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-text-faint sm:text-[11px]"
+              className="label-mono bg-surface px-1 py-2 text-center"
             >
               {label}
             </div>
@@ -115,7 +115,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
           {weeks.map((row) => (
             <Fragment key={row.key}>
               <div
-                className="flex items-start justify-center bg-bg-subtle pb-1 pt-2 text-[10px] font-semibold leading-none text-text-faint"
+                className="num flex items-start justify-center bg-bg-subtle pb-1 pt-2 text-[10px] font-medium leading-none text-text-faint"
                 title={row.label}
                 aria-label={row.label}
               >
@@ -145,26 +145,25 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                       itemCount > 0 ? `, ${itemCount} ${itemCount === 1 ? "item" : "items"}` : ""
                     }`}
                     className={clsx(
-                      "relative flex min-h-[5.5rem] min-w-0 flex-col gap-0.5 p-1 text-left align-top transition-colors sm:min-h-[7rem] sm:gap-1 sm:p-1.5",
+                      "pressable relative flex min-h-[5.5rem] min-w-0 flex-col gap-0.5 p-1 text-left align-top sm:min-h-[7rem] sm:gap-1 sm:p-1.5",
                       "focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                       inMonth
                         ? "bg-surface hover:bg-surface-2/60"
                         : "bg-bg-subtle hover:bg-surface-2/80",
-                      isSelected &&
-                        "bg-accent-soft/60 shadow-[inset_0_0_0_1.5px_var(--accent)] hover:bg-accent-soft/60",
+                      isSelected && "bg-surface-2 hover:bg-surface-2",
                     )}
                   >
                     <span className="flex items-center">
                       <span
                         className={clsx(
-                          "flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums sm:h-6 sm:min-w-6 sm:text-xs",
+                          "num flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-semibold sm:h-6 sm:min-w-6 sm:text-xs",
                           isToday
                             ? "bg-accent text-accent-fg"
-                            : inMonth
-                              ? isSelected
-                                ? "text-accent"
-                                : "text-text"
-                              : "text-text-faint",
+                            : isSelected
+                              ? "bg-ink text-ink-fg"
+                              : inMonth
+                                ? "text-text"
+                                : "text-text-faint",
                         )}
                       >
                         {day.getDate()}
@@ -179,7 +178,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                           key={item.id}
                           title={item.title}
                           className={clsx(
-                            "flex w-full min-w-0 items-center justify-center gap-1 rounded-md px-0.5 py-0.5 text-left text-[10px] leading-tight sm:justify-start sm:px-1 sm:text-[11px]",
+                            "flex w-full min-w-0 items-center justify-center gap-1 rounded-[8px] px-0.5 py-0.5 text-left text-[10px] leading-tight sm:justify-start sm:px-1 sm:text-[11px]",
                             c ? clsx(c.soft, c.text) : "bg-surface-2 text-text-muted",
                             item.done
                               ? "line-through opacity-45"
@@ -191,7 +190,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                           <span
                             className={clsx(
                               "h-1.5 w-1.5 shrink-0 rounded-full",
-                              c ? c.dot : item.kind === "class" ? "bg-text-faint" : "bg-accent",
+                              c ? c.dot : item.kind === "class" ? "bg-text-faint" : "bg-text-muted",
                             )}
                             aria-hidden="true"
                           />
@@ -205,7 +204,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                     })}
 
                     {extra > 0 && (
-                      <span className="px-0.5 text-[10px] font-medium leading-tight text-text-faint sm:px-1">
+                      <span className="num px-0.5 text-[10px] font-medium leading-tight text-text-faint sm:px-1">
                         +{extra} more
                       </span>
                     )}
@@ -220,27 +219,28 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
       {/* ---------- Selected day panel ---------- */}
       <aside className="min-w-0 xl:sticky xl:top-6">
         <Card bare className="overflow-hidden">
-          <div className="flex items-start justify-between gap-2 border-b border-border px-4 py-3">
+          <div className="flex items-start justify-between gap-2 border-b-[0.5px] border-hairline px-4 py-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h2 className="truncate text-sm font-semibold tracking-tight text-text">
+                <h2 className="truncate font-display text-[15px] text-text">
                   {calendarDayDiff(now, selectedDate) === 0
                     ? "Today"
                     : format(selectedDate, "EEEE")}
                 </h2>
                 {selectedWeekText && (
-                  <Badge tone="neutral" className="hidden sm:inline-flex">
+                  <Badge tone="neutral" className="num hidden sm:inline-flex">
                     {selectedWeekText}
                   </Badge>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-xs text-text-muted">
+              <p className="num mt-0.5 truncate text-xs text-text-muted">
                 {format(selectedDate, "d MMMM yyyy")}
                 {selectedWeekText ? ` · ${selectedWeekText}` : ""}
               </p>
             </div>
             <Button
-              size="sm"
+              size="md"
+              className="px-4"
               onClick={() => openQuickAdd({ due: selectedIso })}
               leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
             >
@@ -256,7 +256,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
               className="py-8"
             />
           ) : (
-            <div className="flex flex-col px-1 py-1 sm:px-2">
+            <div className="divide-hairline flex flex-col px-1 py-1 sm:px-2">
               {panelItems.map((item) =>
                 item.kind === "task" && item.task ? (
                   <TaskRow

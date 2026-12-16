@@ -17,6 +17,7 @@ import {
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   Menu,
   useToast,
@@ -164,8 +165,8 @@ export function TimetableTab({
 
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-[13px] text-text-muted">
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+        <p className="label-mono">
           {slots.length === 0
             ? "No classes yet"
             : `${slots.length} weekly class${slots.length === 1 ? "" : "es"}`}
@@ -194,7 +195,7 @@ export function TimetableTab({
           }
         />
       ) : (
-        <div className="flex flex-col gap-3">
+        <Card bare className="divide-hairline overflow-hidden">
           {slots.map((slot) => {
             const suggestion = suggestionForSlot(slot);
             const template = suggestion ? templateById(suggestion.templateId) : undefined;
@@ -226,28 +227,29 @@ export function TimetableTab({
             ];
 
             return (
-              <div
-                key={slot.id}
-                className="rounded-2xl border border-border bg-surface p-3.5 sm:p-4"
-              >
+              <div key={slot.id} className="px-4 py-3 sm:px-5 sm:py-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="text-sm font-semibold tracking-tight text-text">
+                      <h3 className="font-display text-[15px] text-text">
                         {slot.lessonType}
                       </h3>
-                      {slot.classNo && <Badge tone="neutral">Class {slot.classNo}</Badge>}
+                      {slot.classNo && (
+                        <Badge tone="neutral">
+                          Class <span className="num">{slot.classNo}</span>
+                        </Badge>
+                      )}
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="num inline-flex items-center gap-1.5">
                         <CalendarDays
                           className="h-3.5 w-3.5 shrink-0 text-text-faint"
                           aria-hidden="true"
                         />
                         {WEEKDAY_SHORT[slot.day]}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <span className="num inline-flex items-center gap-1.5">
                         <Clock
                           className="h-3.5 w-3.5 shrink-0 text-text-faint"
                           aria-hidden="true"
@@ -265,7 +267,7 @@ export function TimetableTab({
                       )}
                     </div>
 
-                    <p className="mt-1 text-xs text-text-faint">{formatWeeks(slot.weeks)}</p>
+                    <p className="num mt-1 text-xs text-text-faint">{formatWeeks(slot.weeks)}</p>
                   </div>
 
                   <Menu
@@ -282,13 +284,13 @@ export function TimetableTab({
                       <button
                         type="button"
                         onClick={onViewAutomations}
-                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-accent transition-colors hover:text-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                        className="pressable mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full text-xs font-medium text-success focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         Automation added
                       </button>
                     ) : (
-                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-success">
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         Automation added
                       </p>
@@ -301,13 +303,13 @@ export function TimetableTab({
                         void handleCreateFromSlot(slot, suggestion.label, built);
                       }}
                       className={clsx(
-                        "mt-3 flex w-full items-center gap-2 rounded-xl border border-dashed border-border bg-surface-2/40 px-3 py-2.5 text-left text-[13px] font-medium leading-snug text-text-muted transition-colors",
-                        "hover:border-accent/40 hover:bg-accent-soft hover:text-accent",
+                        "pressable mt-3 flex min-h-11 w-full items-center gap-2 rounded-[10px] bg-surface-2 px-3 py-2.5 text-left text-[13px] font-medium leading-snug text-text-muted",
+                        "hover:bg-border/50 hover:text-text",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                         "disabled:cursor-not-allowed disabled:opacity-60",
                       )}
                     >
-                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-text-faint" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         {busy ? "Adding…" : suggestion.label}
                       </span>
@@ -318,7 +320,7 @@ export function TimetableTab({
               </div>
             );
           })}
-        </div>
+        </Card>
       )}
 
       <SlotEditor

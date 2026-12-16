@@ -18,7 +18,7 @@ function initialsOf(name: string | null, email: string | null): string {
 
 function Anchor({ children }: { children: ReactNode }) {
   return (
-    <code className="rounded bg-surface-2 px-1 py-0.5 text-[11px] font-medium text-text">
+    <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-text">
       {children}
     </code>
   );
@@ -72,29 +72,31 @@ export function AccountSection() {
       icon={UserRound}
     >
       {auth.mode === "local" ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-3">
+        <>
+          <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
             <span
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface-2 text-text-muted"
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
               aria-hidden="true"
             >
               <HardDrive className="h-4 w-4" strokeWidth={1.9} />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-text">This browser only</p>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+              <p className="text-[15px] font-medium text-text">This browser only</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
                 {"Data is saved in this browser only. Add Firebase config to sync across your phone and laptop."}
               </p>
             </div>
           </div>
-          <Notice tone="info">
-            Add the <Anchor>NEXT_PUBLIC_FIREBASE_*</Anchor> environment variables
-            from <Anchor>README.md</Anchor> and restart the app to enable Google
-            sign-in and cloud sync.
-          </Notice>
-        </div>
+          <div className="px-4 py-4 sm:px-5">
+            <Notice tone="info">
+              Add the <Anchor>NEXT_PUBLIC_FIREBASE_*</Anchor> environment variables
+              from <Anchor>README.md</Anchor> and restart the app to enable Google
+              sign-in and cloud sync.
+            </Notice>
+          </div>
+        </>
       ) : auth.loading ? (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
           <Skeleton circle className="h-10 w-10" />
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-36" />
@@ -103,7 +105,7 @@ export function AccountSection() {
           <Skeleton className="h-9 w-24" />
         </div>
       ) : auth.user ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {auth.user.photoURL ? (
               // eslint-disable-next-line @next/next/no-img-element -- Google avatar URL, no image loader needed.
@@ -111,22 +113,22 @@ export function AccountSection() {
                 src={auth.user.photoURL}
                 alt=""
                 referrerPolicy="no-referrer"
-                className="h-10 w-10 shrink-0 rounded-full border border-border object-cover"
+                className="h-10 w-10 shrink-0 rounded-full border-[0.5px] border-hairline object-cover"
               />
             ) : (
               <span
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-accent-soft text-sm font-semibold text-accent"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[0.5px] border-hairline bg-surface-2 font-display text-sm text-text-muted"
                 aria-hidden="true"
               >
                 {initialsOf(auth.user.displayName, auth.user.email)}
               </span>
             )}
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-text">
+              <p className="truncate text-[15px] font-medium text-text">
                 {auth.user.displayName || "Signed in"}
               </p>
               {auth.user.email && (
-                <p className="truncate text-[13px] text-text-muted">
+                <p className="truncate font-mono text-xs text-text-muted">
                   {auth.user.email}
                 </p>
               )}
@@ -143,7 +145,7 @@ export function AccountSection() {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 px-4 py-4 sm:px-5">
           <p className="text-[13px] leading-relaxed text-text-muted">
             Sign in to sync your semesters, modules and tasks across devices.
           </p>

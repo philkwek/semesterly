@@ -31,12 +31,12 @@ export function TodayOnboarding() {
     <Card className="mx-auto max-w-2xl p-6 sm:p-8">
       <div className="flex flex-col items-center text-center">
         <span
-          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent"
+          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-2 text-text-muted"
           aria-hidden="true"
         >
           <Sparkles className="h-5 w-5" strokeWidth={1.9} />
         </span>
-        <h2 className="mt-4 text-xl font-semibold tracking-tight text-text">
+        <h2 className="mt-4 font-display text-[17px] text-text">
           Set up your semester
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-text-muted">
@@ -45,16 +45,13 @@ export function TodayOnboarding() {
         </p>
       </div>
 
-      <ul className="mt-6 flex flex-col gap-2.5">
+      <ul className="surface-card mt-6 divide-hairline overflow-hidden">
         {FEATURES.map((feature) => {
           const Icon = feature.icon;
           return (
-            <li
-              key={feature.title}
-              className="flex items-start gap-3 rounded-xl border border-border bg-surface-2/40 px-3.5 py-3"
-            >
+            <li key={feature.title} className="flex items-start gap-3 px-4 py-3">
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-text-muted ring-1 ring-border"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
                 aria-hidden="true"
               >
                 <Icon className="h-4 w-4" strokeWidth={1.9} />
@@ -73,7 +70,7 @@ export function TodayOnboarding() {
       <div className="mt-6 flex justify-center">
         <Link
           href="/settings?setup=1"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-medium text-accent-fg shadow-sm shadow-accent/10 transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          className="pressable inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ink px-5 text-[15px] font-medium text-ink-fg transition-colors hover:bg-ink/88 active:bg-ink/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         >
           Set up your semester
           <ArrowRight className="h-4 w-4" aria-hidden="true" />

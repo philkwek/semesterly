@@ -27,8 +27,8 @@ const QUICK_ACTIONS: QuickAction[] = [
 ];
 
 const QUICK_BUTTON =
-  "inline-flex h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text-muted transition-colors " +
-  "hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 " +
+  "pressable inline-flex h-11 shrink-0 items-center rounded-full bg-surface-2 px-3 text-xs font-medium text-text-muted sm:h-9 " +
+  "hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 " +
   "disabled:cursor-not-allowed disabled:opacity-40";
 
 /**
@@ -71,13 +71,13 @@ export function WeekPicker({
             {action.label}
           </button>
         ))}
-        <span className="ml-auto text-[11px] tabular-nums text-text-faint">
+        <span className="num ml-auto text-[11px] text-text-faint">
           {selectedCount} of {all.length} selected
         </span>
       </div>
 
       <div
-        className="grid grid-cols-7 gap-1.5"
+        className="grid grid-cols-5 gap-1.5 sm:grid-cols-7"
         role="group"
         aria-label="Teaching weeks"
       >
@@ -92,12 +92,12 @@ export function WeekPicker({
               disabled={disabled}
               onClick={() => toggle(week)}
               className={clsx(
-                "h-9 rounded-lg border text-xs font-medium tabular-nums transition-colors",
+                "num pressable h-11 rounded-full text-xs font-medium",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 "disabled:cursor-not-allowed disabled:opacity-40",
                 active
-                  ? "border-accent/40 bg-accent-soft text-accent"
-                  : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
+                  ? "bg-ink text-ink-fg"
+                  : "bg-surface-2 text-text-muted hover:text-text",
               )}
             >
               {week}

@@ -73,9 +73,11 @@ function TasksSkeleton({ subtitle }: { subtitle?: string }) {
           <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
         </div>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="surface-card divide-hairline overflow-hidden">
         {Array.from({ length: 5 }).map((_, index) => (
-          <Skeleton key={index} className="h-[60px] w-full rounded-2xl" />
+          <div key={index} className="px-4 py-3">
+            <Skeleton className="h-9 w-full" />
+          </div>
         ))}
       </div>
     </>

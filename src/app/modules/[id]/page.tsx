@@ -215,7 +215,7 @@ export default function ModuleDetailPage() {
     <>
       <Link
         href="/modules"
-        className="mb-3 hidden items-center gap-1.5 rounded-sm text-[13px] text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:inline-flex"
+        className="pressable mb-3 hidden items-center gap-1.5 rounded-sm text-[13px] text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:inline-flex"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         All modules
@@ -225,7 +225,7 @@ export default function ModuleDetailPage() {
         title={
           <span className="flex min-w-0 items-center gap-2">
             <span
-              className={clsx("h-3 w-3 shrink-0 rounded-full", colors.dot)}
+              className={clsx("h-2.5 w-2.5 shrink-0 rounded-full", colors.dot)}
               aria-hidden="true"
             />
             {mod.emoji && (
@@ -241,7 +241,7 @@ export default function ModuleDetailPage() {
             )}
           </span>
         }
-        subtitle={mod.name}
+        subtitle={<span className="font-sans tracking-normal">{mod.name}</span>}
         actions={
           <>
             <Button
@@ -263,18 +263,22 @@ export default function ModuleDetailPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        {credits !== null && <Badge tone="neutral">{credits} credits</Badge>}
+        {credits !== null && (
+          <Badge tone="neutral">
+            <span className="num">{credits}</span> credits
+          </Badge>
+        )}
         <Badge tone="neutral">
-          {openCount} open task{openCount === 1 ? "" : "s"}
+          <span className="num">{openCount}</span> open task{openCount === 1 ? "" : "s"}
         </Badge>
         <Badge tone="neutral">
-          {moduleSlots.length} class{moduleSlots.length === 1 ? "" : "es"}
+          <span className="num">{moduleSlots.length}</span> class{moduleSlots.length === 1 ? "" : "es"}
         </Badge>
         <Badge tone="neutral">
-          {moduleRules.length} automation{moduleRules.length === 1 ? "" : "s"}
+          <span className="num">{moduleRules.length}</span> automation{moduleRules.length === 1 ? "" : "s"}
         </Badge>
         {mod.archived && (
-          <Badge tone="warning" className="sm:hidden">
+          <Badge tone="neutral" className="sm:hidden">
             Archived
           </Badge>
         )}
@@ -292,9 +296,14 @@ export default function ModuleDetailPage() {
         <section>
           <div className="mb-3 flex items-center justify-between gap-3">
             <p className="text-[13px] text-text-muted">
-              {moduleTasks.length === 0
-                ? "No tasks yet"
-                : `${openCount} open · ${doneCount} done`}
+              {moduleTasks.length === 0 ? (
+                "No tasks yet"
+              ) : (
+                <>
+                  <span className="num">{openCount}</span> open ·{" "}
+                  <span className="num">{doneCount}</span> done
+                </>
+              )}
             </p>
             <Button
               size="sm"
@@ -373,10 +382,10 @@ export default function ModuleDetailPage() {
         {confirm === "delete" ? (
           <p className="text-sm leading-relaxed text-text-muted">
             This permanently deletes{" "}
-            <span className="font-medium text-text">{mod.code}</span> together with its{" "}
-            {moduleTasks.length} task{moduleTasks.length === 1 ? "" : "s"},{" "}
-            {moduleRules.length} automation{moduleRules.length === 1 ? "" : "s"} and{" "}
-            {moduleSlots.length} class slot{moduleSlots.length === 1 ? "" : "s"}. This cannot be
+            <span className="font-mono font-medium text-text">{mod.code}</span> together with its{" "}
+            <span className="num">{moduleTasks.length}</span> task{moduleTasks.length === 1 ? "" : "s"},{" "}
+            <span className="num">{moduleRules.length}</span> automation{moduleRules.length === 1 ? "" : "s"} and{" "}
+            <span className="num">{moduleSlots.length}</span> class slot{moduleSlots.length === 1 ? "" : "s"}. This cannot be
             undone.
           </p>
         ) : (

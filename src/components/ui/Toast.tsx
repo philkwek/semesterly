@@ -85,7 +85,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={item.id}
             role="status"
             className={clsx(
-              "pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-border bg-surface py-2.5 pl-4 pr-2 text-text shadow-lg shadow-black/10 animate-toast-in sm:w-auto sm:min-w-[18rem]",
+              "pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-[16px] bg-material-strong py-2 pl-4 pr-1.5 text-text shadow-float backdrop-blur-xl backdrop-saturate-150 animate-toast-in sm:w-auto sm:min-w-[18rem]",
             )}
           >
             <div className="min-w-0 flex-1 py-0.5">
@@ -101,7 +101,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   item.action?.onClick();
                   dismiss(item.id);
                 }}
-                className="shrink-0 rounded-lg px-2.5 py-2 text-sm font-medium text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               >
                 {item.action.label}
               </button>
@@ -110,7 +110,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => dismiss(item.id)}
               aria-label="Dismiss notification"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

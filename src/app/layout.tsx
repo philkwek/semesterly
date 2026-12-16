@@ -1,15 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/data/provider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { QuickAddProvider } from "@/components/shell/QuickAddContext";
 import { AppShell } from "@/components/shell/AppShell";
 import { AppRuntime } from "@/components/shell/AppRuntime";
+import { ACCENT_CSS_STORAGE_KEY, ACCENT_STYLE_ID } from "@/lib/accent";
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-sans",
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -30,19 +38,20 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },
+    // Graphite --bg tokens as hex (light oklch(97.2% 0.004 85), dark oklch(16.5% 0.004 85)).
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0e0c" },
   ],
 };
 
-// Runs before first paint so the correct theme is applied without a flash.
+// Runs before first paint so the correct theme and accent are applied without a flash.
 // Reads localStorage "semesterly:theme" ("light" | "dark" | "system") and falls
-// back to prefers-color-scheme.
-const themeScript = `(function(){try{var t=localStorage.getItem("semesterly:theme");var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t!=="light"&&m);var d=document.documentElement;d.setAttribute("data-theme",dark?"dark":"light");d.style.colorScheme=dark?"dark":"light";}catch(e){}})();`;
+// back to prefers-color-scheme; injects the cached accent CSS (see src/lib/accent.ts).
+const themeScript = `(function(){try{var t=localStorage.getItem("semesterly:theme");var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t!=="light"&&m);var d=document.documentElement;d.setAttribute("data-theme",dark?"dark":"light");d.style.colorScheme=dark?"dark":"light";var a=localStorage.getItem("${ACCENT_CSS_STORAGE_KEY}");if(a){var s=document.createElement("style");s.id="${ACCENT_STYLE_ID}";s.textContent=a;document.head.appendChild(s);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} h-full`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${jetbrains.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

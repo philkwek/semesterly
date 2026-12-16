@@ -128,73 +128,71 @@ export function DataSection() {
       description="Backup, restore and reset your Semesterly data."
       icon={Database}
     >
-      <div className="flex flex-col divide-y divide-border">
-        <div className="flex flex-col gap-3 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-text">Export backup</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
-              Download all semesters, modules, tasks, automations, timetable
-              slots and settings as a JSON file.
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="self-start sm:self-auto"
-            leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-            loading={exporting}
-            onClick={handleExport}
-          >
-            Export backup
-          </Button>
+      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium text-text">Export backup</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+            Download all semesters, modules, tasks, automations, timetable
+            slots and settings as a JSON file.
+          </p>
         </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start sm:self-auto"
+          leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+          loading={exporting}
+          onClick={handleExport}
+        >
+          Export backup
+        </Button>
+      </div>
 
-        <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-text">Import backup</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
-              Replace everything with a backup file exported from Semesterly.
-            </p>
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={handleFileChange}
-            aria-label="Choose backup file"
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            className="self-start sm:self-auto"
-            leftIcon={<Upload className="h-4 w-4" aria-hidden="true" />}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Import backup
-          </Button>
+      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium text-text">Import backup</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+            Replace everything with a backup file exported from Semesterly.
+          </p>
         </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={handleFileChange}
+          aria-label="Choose backup file"
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start sm:self-auto"
+          leftIcon={<Upload className="h-4 w-4" aria-hidden="true" />}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          Import backup
+        </Button>
+      </div>
 
-        <div className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-text">Delete semester</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
-              {semester
-                ? `Permanently remove “${semester.name}” and its modules, tasks, automations and timetable.`
-                : "There is no semester to delete."}
-            </p>
-          </div>
-          <Button
-            variant="danger"
-            size="sm"
-            className="self-start sm:self-auto"
-            leftIcon={<Trash className="h-4 w-4" aria-hidden="true" />}
-            disabled={!semester}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete semester
-          </Button>
+      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium text-text">Delete semester</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+            {semester
+              ? `Permanently remove “${semester.name}” and its modules, tasks, automations and timetable.`
+              : "There is no semester to delete."}
+          </p>
         </div>
+        <Button
+          variant="danger"
+          size="sm"
+          className="self-start sm:self-auto"
+          leftIcon={<Trash className="h-4 w-4" aria-hidden="true" />}
+          disabled={!semester}
+          onClick={() => setDeleteOpen(true)}
+        >
+          Delete semester
+        </Button>
       </div>
 
       <Sheet
