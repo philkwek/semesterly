@@ -72,10 +72,12 @@ export function Menu({
       if (!triggerEl || !menuEl) return;
 
       const triggerRect = triggerEl.getBoundingClientRect();
-      const menuRect = menuEl.getBoundingClientRect();
+      // Layout size, not getBoundingClientRect: the open animation scales the
+      // menu down, which would make it measure smaller and overflow the edge.
+      const menuRect = { width: menuEl.offsetWidth, height: menuEl.offsetHeight };
       const margin = 8;
       const gap = 6;
-      const viewportWidth = window.innerWidth;
+      const viewportWidth = document.documentElement.clientWidth;
       const viewportHeight = window.innerHeight;
 
       const preferredLeft =

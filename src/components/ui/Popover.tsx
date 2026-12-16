@@ -69,11 +69,12 @@ export function Popover({
         popoverEl.style.width = "";
       }
 
-      const popoverRect = popoverEl.getBoundingClientRect();
-      const viewportWidth = window.innerWidth;
+      // offsetWidth/Height ignore transforms, so the open animation's scale
+      // can't make the popover look smaller than it is and slip past the edge.
+      const viewportWidth = document.documentElement.clientWidth;
       const viewportHeight = window.innerHeight;
-      const width = popoverRect.width;
-      const height = popoverRect.height;
+      const width = popoverEl.offsetWidth;
+      const height = popoverEl.offsetHeight;
 
       const preferredLeft =
         align === "end" ? anchorRect.right - width : anchorRect.left;
