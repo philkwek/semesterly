@@ -3,7 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { AppProviders } from "@/data/provider";
-import { ToastProvider } from "@/components/ui/Toast";
+import { MotionProvider, ToastProvider } from "@/components/ui";
 import { QuickAddProvider } from "@/components/shell/QuickAddContext";
 import { AppShell } from "@/components/shell/AppShell";
 import { AppRuntime } from "@/components/shell/AppRuntime";
@@ -65,15 +65,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: zoomGuardScript }} />
       </head>
       <body className="min-h-full bg-bg font-sans text-text antialiased">
-        <AppProviders>
-          <ToastProvider>
-            <QuickAddProvider>
-              <AppRuntime>
-                <AppShell>{children}</AppShell>
-              </AppRuntime>
-            </QuickAddProvider>
-          </ToastProvider>
-        </AppProviders>
+        <MotionProvider>
+          <AppProviders>
+            <ToastProvider>
+              <QuickAddProvider>
+                <AppRuntime>
+                  <AppShell>{children}</AppShell>
+                </AppRuntime>
+              </QuickAddProvider>
+            </ToastProvider>
+          </AppProviders>
+        </MotionProvider>
         <Analytics />
       </body>
     </html>

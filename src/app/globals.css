@@ -176,6 +176,7 @@
     font-feature-settings: "cv11", "ss01";
     letter-spacing: -0.006em;
     -webkit-tap-highlight-color: transparent;
+    transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out);
   }
 
   ::selection {
@@ -386,9 +387,9 @@
   }
 }
 
-/* Press feedback: instant on pointer-down. */
+/* Press feedback: instant on pointer-down, smooth spring-like release. */
 @utility pressable {
-  transition: transform 120ms cubic-bezier(0.32, 0.72, 0, 1), background-color 150ms, color 150ms, box-shadow 150ms;
+  transition: transform 100ms cubic-bezier(0.32, 0.72, 0, 1), background-color 150ms, color 150ms, box-shadow 150ms;
   &:active:not(:disabled) {
     transform: scale(0.97);
   }
@@ -409,6 +410,11 @@
   :root {
     --material: var(--bg);
     --material-strong: var(--surface);
+  }
+
+  .material {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 

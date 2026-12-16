@@ -37,3 +37,9 @@ export type { SkeletonProps, SkeletonTextProps } from "./Skeleton";
 
 export { ProgressRing } from "./ProgressRing";
 export type { ProgressRingProps } from "./ProgressRing";
+
+export { MotionProvider } from "./MotionProvider";
+export type { MotionProviderProps } from "./MotionProvider";
+
+export { Collapse } from "./Collapse";
+export type { CollapseProps } from "./Collapse";
