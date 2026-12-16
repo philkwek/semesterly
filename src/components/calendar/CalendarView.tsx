@@ -159,7 +159,7 @@ export function CalendarView() {
     subtitle = [weekText, semester?.name].filter(Boolean).join(" · ") || undefined;
   } else {
     title = "Agenda";
-    subtitle = `${formatRangeHeading(selectedDate, addDays(selectedDate, AGENDA_RANGE_DAYS - 1))} · Next 30 days`;
+    subtitle = `Next 30 days until ${format(addDays(selectedDate, AGENDA_RANGE_DAYS - 1), "d MMM")}`;
   }
 
   const prevLabel =
