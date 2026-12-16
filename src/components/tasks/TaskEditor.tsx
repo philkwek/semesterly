@@ -576,7 +576,6 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
                     size="sm"
                     checked={subtask.done}
                     onChange={(checked) => toggleSubtask(subtask.id, checked)}
-                    color={activeModule?.color ?? "indigo"}
                     ariaLabel={
                       subtask.done
                         ? `Mark "${subtask.title}" as not done`

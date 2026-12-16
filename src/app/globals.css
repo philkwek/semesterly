@@ -164,6 +164,12 @@
     scroll-behavior: smooth;
   }
 
+  /* Native controls (checkbox, radio, range, date picker) and the text caret follow the accent. */
+  html {
+    accent-color: var(--accent);
+    caret-color: var(--accent);
+  }
+
   body {
     background-color: var(--bg);
     color: var(--text);

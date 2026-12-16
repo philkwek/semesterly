@@ -113,7 +113,6 @@ export function TaskRow({
         onChange={() => {
           void toggleDone(task);
         }}
-        color={module?.color ?? "indigo"}
         size={compact ? "sm" : "md"}
         ariaLabel={isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
       />
