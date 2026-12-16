@@ -212,7 +212,10 @@
   input[type="week"] {
     -webkit-appearance: none;
     appearance: none;
-    display: block;
+    /* Flex keeps the native shadow-DOM value centred vertically inside the
+       fixed-height box instead of pinned to the top. */
+    display: flex;
+    align-items: center;
     min-width: 0;
     max-width: 100%;
   }
