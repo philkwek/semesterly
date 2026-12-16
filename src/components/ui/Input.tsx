@@ -5,7 +5,8 @@ import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 
 const FIELD_BASE =
-  "w-full rounded-[11px] border border-border bg-surface text-[15px] text-text placeholder:text-text-faint transition-[border-color,box-shadow] duration-150 sm:text-sm " +
+  // 16px on mobile prevents iOS Safari from auto-zooming on focus.
+  "w-full rounded-[11px] border border-border bg-surface text-base text-text placeholder:text-text-faint transition-[border-color,box-shadow] duration-150 sm:text-sm " +
   "hover:border-border-strong focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 " +
   "disabled:cursor-not-allowed disabled:opacity-50 " +
   "aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/20";
