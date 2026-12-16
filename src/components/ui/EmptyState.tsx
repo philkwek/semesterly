@@ -29,7 +29,9 @@ export function EmptyState({ icon: Icon, title, description, action, className }
       {description && (
         <p className="mt-2 max-w-xs text-sm leading-relaxed text-text-muted">{description}</p>
       )}
-      {action && <div className="mt-5 flex items-center gap-2">{action}</div>}
+      {action && (
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{action}</div>
+      )}
     </div>
   );
 }

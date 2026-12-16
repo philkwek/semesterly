@@ -117,7 +117,7 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
         </div>
       </div>
 
-      <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-1 flex flex-wrap items-center gap-1.5 px-1 py-0.5">
         <button
           type="button"
           aria-pressed={value.moduleIds.length === 0}

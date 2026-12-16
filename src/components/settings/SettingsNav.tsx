@@ -46,7 +46,7 @@ export function SettingsNav() {
   return (
     <nav
       aria-label="Settings sections"
-      className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0"
+      className="grid max-w-full grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0"
     >
       {LINKS.map((link) => {
         const Icon = link.icon;
@@ -58,7 +58,7 @@ export function SettingsNav() {
             aria-current={isActive ? "location" : undefined}
             onClick={() => setActive(link.id)}
             className={clsx(
-              "pressable inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)] lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-xl lg:px-3 lg:text-sm",
+              "pressable inline-flex h-11 w-full min-w-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)] lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-xl lg:px-3 lg:text-sm",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               isActive
                 ? "bg-surface text-text shadow-card"

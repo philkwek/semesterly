@@ -53,13 +53,21 @@ export function Tabs<T extends string = string>({
             className={clsx(
               "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-              size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-3 text-[13px] sm:h-9",
+              size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-2 text-[13px] sm:h-9 sm:px-3",
               active
                 ? "bg-surface text-text shadow-[0_0_0_0.5px_var(--hairline),0_2px_6px_oklch(0%_0_0/0.08)]"
                 : "text-text-muted hover:text-text",
             )}
           >
-            {Icon && <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+            {Icon && (
+              <Icon
+                className={clsx(
+                  "h-3.5 w-3.5 shrink-0",
+                  size === "md" && "hidden sm:block",
+                )}
+                aria-hidden="true"
+              />
+            )}
             <span>{option.label}</span>
             {typeof option.count === "number" && (
               <span
