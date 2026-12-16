@@ -100,7 +100,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 ring-1 ring-hairline text-text-muted"
               aria-hidden="true"
             >
               <Sparkles className="h-4 w-4" strokeWidth={1.9} />
@@ -152,7 +152,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
             </ol>
           </div>
           <div
-            className="h-1 w-full overflow-hidden rounded-full bg-surface-2"
+            className="h-1 w-full overflow-hidden rounded-full bg-track"
             aria-hidden="true"
           >
             <motion.div

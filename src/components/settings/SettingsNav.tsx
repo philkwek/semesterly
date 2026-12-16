@@ -51,7 +51,7 @@ export function SettingsNav() {
     <LayoutGroup id="settings-nav">
       <nav
         aria-label="Settings sections"
-        className="grid max-w-full grid-cols-2 gap-1 rounded-2xl bg-surface-2 p-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0"
+        className="grid max-w-full grid-cols-2 gap-1 rounded-2xl bg-track p-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0"
       >
         {LINKS.map((link) => {
           const Icon = link.icon;

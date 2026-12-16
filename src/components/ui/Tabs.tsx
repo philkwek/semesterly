@@ -43,7 +43,7 @@ export function Tabs<T extends string = string>({
         role="tablist"
         aria-label={ariaLabel}
         className={clsx(
-          "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[11px] bg-surface-2 p-[3px]",
+          "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[11px] bg-track p-[3px]",
           className,
         )}
       >
