@@ -4,7 +4,7 @@
 // no writes and a sent reminder stays marked as sent until its fire time moves.
 
 import type { Module, Task } from "@/lib/types";
-import { formatDue } from "@/lib/dates";
+import { formatDueNotification } from "@/lib/dates";
 
 export interface ReminderDoc {
   taskId: string;
@@ -56,7 +56,7 @@ export function computeReminders(
       title,
       // Relative to when the push arrives (not sync time), so the text is right
       // on delivery and stays stable across syncs (no needless rewrites).
-      body: `Due ${formatDue(t.due, new Date(fireAt))}`,
+      body: formatDueNotification(t.due, new Date(fireAt)),
       url: "/tasks",
       tag: `${t.id}@${t.due}`,
       fireAt,

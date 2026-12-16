@@ -142,7 +142,7 @@ export default function ModulesPage() {
         <EmptyState
           icon={Layers}
           title={archivedModules.length > 0 ? "No active modules" : "No modules yet"}
-          description="Import your timetable from NUSMods, or add modules manually to organise tasks, deadlines and reminders by course."
+          description="Import your timetable from NUSMods or add modules manually."
           action={
             <>
               <Button
@@ -178,7 +178,7 @@ export default function ModulesPage() {
             Weekly automations
           </span>
           <span className="mt-0.5 block text-[13px] leading-relaxed text-text-muted">
-            Turn lectures, tutorials and readings into tasks for every teaching week — no more
+            Turn lectures, tutorials and readings into weekly tasks automatically — no more
             adding them by hand.
           </span>
         </span>

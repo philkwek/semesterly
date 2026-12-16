@@ -45,7 +45,7 @@ export function ClassesCard() {
           <SectionEmpty
             icon={Coffee}
             title="No classes today 🎉"
-            description="Enjoy the free day — or get ahead on a task."
+            description="Enjoy the free day :)"
             className="pb-7 pt-4"
           />
         ) : (

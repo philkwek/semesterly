@@ -396,7 +396,7 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
 
       {items.length === 0 && (
         <p className="mt-3 text-center text-xs text-text-muted">
-          Nothing scheduled in these days — a clear stretch. Use the + button to add a task.
+          Nothing scheduled. Use the + button to add a task.
         </p>
       )}
     </div>

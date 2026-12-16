@@ -156,7 +156,7 @@ export function NotificationsSection() {
       if (result === "granted") {
         toast({
           title: "Notifications enabled",
-          description: "You will get deadline reminders while Semesterly is open.",
+          description: "You'll get reminders while Semesterly is open.",
         });
       } else if (result === "denied") {
         toast({
@@ -165,7 +165,10 @@ export function NotificationsSection() {
         });
       }
     } catch {
-      toast({ title: "Could not request notification permission" });
+      toast({
+        title: "Could not request notification permission",
+        description: "Your browser didn't show the permission prompt. Please try again.",
+      });
     } finally {
       setRequesting(false);
     }
@@ -222,7 +225,7 @@ export function NotificationsSection() {
         setStatus("off");
         toast({
           title: "Push notifications off",
-          description: "This device will no longer get push reminders.",
+          description: "This device won't get deadline reminders while Semesterly is closed.",
         });
       } catch (error) {
         toast({
@@ -262,7 +265,7 @@ export function NotificationsSection() {
 
       if (response.status === 503) {
         toast({
-          title: "Push isn't configured on this server yet.",
+          title: "Push notifications aren't available yet.",
           description: payload?.error,
         });
         return;
@@ -276,8 +279,8 @@ export function NotificationsSection() {
       }
       if (response.status === 404) {
         toast({
-          title: "No push subscription found",
-          description: payload?.error ?? "Turn push notifications off and on again.",
+          title: "This device isn't connected for push notifications",
+          description: payload?.error ?? "Turn push notifications off, then on again.",
         });
         return;
       }
@@ -302,9 +305,9 @@ export function NotificationsSection() {
               : `Delivered to ${sent} ${sent === 1 ? "device" : "devices"}.`,
         });
       } else {
-        let description = "No devices are subscribed yet.";
-        if (gone > 0) description = "This subscription expired. Turn push off and on again.";
-        else if (failed > 0) description = "The push service rejected the notification. Please try again.";
+        let description = "Turn on push notifications for this device first.";
+        if (gone > 0) description = "There was an error with enabling push notifications. Turn it off, then on again.";
+        else if (failed > 0) description = "The notification couldn't be delivered. Please try again.";
         toast({ title: "No test notification sent", description });
       }
     } catch (error) {
@@ -321,14 +324,14 @@ export function NotificationsSection() {
     <SettingsSection
       id="notifications"
       title="Notifications"
-      description="Deadline reminders, push and in-tab notifications."
+      description="Deadline reminders and push notifications."
       icon={BellRing}
     >
       <div className="px-4 py-4 sm:px-5">
         <Field
           label="Notify me before deadlines"
           htmlFor="notify-before"
-          hint="Reminders are sent as push notifications to devices you turn on, or as browser notifications while the app is open. Choose Off to disable."
+          hint="Get reminders on devices with push notifications turned on, or in this browser while Semesterly is open. Choose Off to disable."
         >
           <Select
             id="notify-before"
@@ -356,14 +359,14 @@ export function NotificationsSection() {
                   "This browser doesn't support push notifications. Reminders still work while Semesterly is open."}
                 {status === "needs-install" &&
                   "Add Semesterly to your Home Screen to get reminders on iPhone: tap Share, then Add to Home Screen, then open it from the icon."}
-                {status === "signed-out" && "Sign in to sync reminders to your devices."}
-                {status === "unconfigured" && "Push isn't configured on this server yet."}
+                {status === "signed-out" && "Sign in to get reminders on this device."}
+                {status === "unconfigured" && "Push notifications aren't available yet."}
                 {status === "denied" &&
-                  "Notifications are blocked for this site. Allow them in your browser settings to turn push reminders back on."}
+                  "Notifications are blocked. Allow them in your browser settings to turn push reminders back on."}
                 {status === "off" &&
                   "Get deadline reminders on this device even when Semesterly is closed."}
                 {status === "on" &&
-                  "This device gets deadline reminders even when Semesterly is closed."}
+                  "Deadline reminders are on for this device."}
               </p>
             </div>
             {status === "off" && <Badge tone="neutral">Off</Badge>}
@@ -422,7 +425,7 @@ export function NotificationsSection() {
                 Browser notifications
               </p>
               <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-                Deadline reminders appear while Semesterly is open in a tab.
+                Reminders show while Semesterly is open in this browser.
               </p>
             </div>
             {permission === "granted" ? (
@@ -451,7 +454,7 @@ export function NotificationsSection() {
           )}
           {permission === "granted" && settings.notifyMinutesBefore > 0 && (
             <p className="text-xs leading-relaxed text-text-muted">
-              Notifications are allowed. You will be reminded before deadlines.
+              Browser notifications are on.
             </p>
           )}
           {permission === "denied" && (

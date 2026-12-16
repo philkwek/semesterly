@@ -353,7 +353,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
         <div className="flex flex-col gap-1.5">
           <Input
             aria-label="Title"
-            placeholder="What needs doing?"
+            placeholder="What needs to be done?"
             value={title}
             onChange={(event) => {
               setTitle(event.target.value);

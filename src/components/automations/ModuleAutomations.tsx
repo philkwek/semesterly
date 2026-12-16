@@ -70,7 +70,7 @@ export function ModuleAutomations({ module, tasks, rules }: ModuleAutomationsPro
         <EmptyState
           icon={Repeat}
           title={`No automations for ${module.code} yet`}
-          description="Automate weekly lecture recordings, tutorial prep and problem sets — tasks appear for every teaching week automatically."
+          description="Automate weekly recordings, tutorial prep and problem sets across every teaching week."
           action={
             <Button onClick={openNew} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
               Add automation

@@ -17,7 +17,7 @@ const FEATURES: Feature[] = [
   {
     icon: Cloud,
     title: "Canvas sync",
-    description: "Keep assignments and deadlines from your Canvas courses in one place.",
+    description: "Import assignments and deadlines from your Canvas modules.",
   },
   {
     icon: Repeat,
@@ -40,8 +40,8 @@ export function TodayOnboarding() {
           Set up your semester
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-text-muted">
-          Tell Semesterly which semester you are in and it will turn your timetable,
-          deadlines and weekly work into one calm daily view.
+          Tell Semesterly which semester you're in and it will combine your timetable,
+          deadlines and weekly work in one place.
         </p>
       </div>
 

@@ -249,7 +249,7 @@ function TasksView() {
 
   const emptyTitle = hasActiveFilters ? "No tasks match" : "No tasks yet";
   const emptyDescription = hasActiveFilters
-    ? "Try a different search, or clear the filters to see everything."
+    ? "Try another search or clear the filters."
     : "Add your first task — press N on desktop or tap the + button.";
 
   return (

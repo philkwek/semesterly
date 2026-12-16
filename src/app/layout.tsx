@@ -25,7 +25,7 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Semesterly",
-  description: "Your semester, sorted.",
+  description: "Keeping up with school made easy.",
   applicationName: "Semesterly",
   appleWebApp: {
     capable: true,

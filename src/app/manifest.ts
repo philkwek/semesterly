@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Semesterly",
     short_name: "Semesterly",
-    description: "Your semester, sorted.",
+    description: "Keeping up with school made easy.",
     start_url: "/",
     scope: "/",
     display: "standalone",

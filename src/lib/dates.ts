@@ -115,6 +115,25 @@ function pad2Time(hours: number, minutes: number): string {
  * "Today 23:59", "Tomorrow 10:00", "Fri 23:59" (within 6 days),
  * "15 Jan 23:59" otherwise; past dues become "Yesterday" / "3d overdue".
  */
+/**
+ * Sentence-style due label for notification bodies:
+ * "Due today at 23:59", "Due tomorrow at 10:00", "Due Fri at 23:59",
+ * "Due 15 Jan at 23:59".
+ */
+export function formatDueNotification(due: ISODateTime, now: Date): string {
+  const dueDate = new Date(due);
+  const time = pad2Time(dueDate.getHours(), dueDate.getMinutes());
+  const diff = calendarDayDiff(now, dueDate);
+
+  if (diff < 0) {
+    return diff === -1 ? "Due yesterday" : `Due ${-diff}d overdue`;
+  }
+  if (diff === 0) return `Due today at ${time}`;
+  if (diff === 1) return `Due tomorrow at ${time}`;
+  if (diff <= 6) return `Due ${WEEKDAYS_SHORT[dueDate.getDay()]} at ${time}`;
+  return `Due ${formatShortDate(dueDate)} at ${time}`;
+}
+
 export function formatDue(due: ISODateTime, now: Date): string {
   const dueDate = new Date(due);
   const time = pad2Time(dueDate.getHours(), dueDate.getMinutes());

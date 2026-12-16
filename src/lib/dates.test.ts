@@ -4,6 +4,7 @@ import {
   calendarDayDiff,
   combineDateTime,
   formatDue,
+  formatDueNotification,
   isoWeekday,
   parseISODate,
   relativeBucket,
@@ -113,6 +114,46 @@ describe("formatDue", () => {
 
   it("uses Today for earlier today", () => {
     expect(formatDue(combineDateTime("2027-01-12", "08:00"), now)).toBe("Today 08:00");
+  });
+});
+
+describe("formatDueNotification", () => {
+  const now = at("2027-01-12T10:00:00+08:00"); // Tuesday
+
+  it("formats today and tomorrow as a sentence", () => {
+    expect(formatDueNotification(combineDateTime("2027-01-12", "23:59"), now)).toBe(
+      "Due today at 23:59",
+    );
+    expect(formatDueNotification(combineDateTime("2027-01-13", "10:00"), now)).toBe(
+      "Due tomorrow at 10:00",
+    );
+  });
+
+  it("formats weekday labels within 6 days", () => {
+    expect(formatDueNotification(combineDateTime("2027-01-15", "23:59"), now)).toBe(
+      "Due Fri at 23:59",
+    );
+    expect(formatDueNotification(combineDateTime("2027-01-18", "09:00"), now)).toBe(
+      "Due Mon at 09:00",
+    );
+  });
+
+  it("formats absolute dates beyond 6 days", () => {
+    expect(formatDueNotification(combineDateTime("2027-01-19", "23:59"), now)).toBe(
+      "Due 19 Jan at 23:59",
+    );
+    expect(formatDueNotification(combineDateTime("2027-12-05", "08:00"), now)).toBe(
+      "Due 5 Dec at 08:00",
+    );
+  });
+
+  it("formats past dues", () => {
+    expect(formatDueNotification(combineDateTime("2027-01-11", "23:59"), now)).toBe(
+      "Due yesterday",
+    );
+    expect(formatDueNotification(combineDateTime("2027-01-09", "23:59"), now)).toBe(
+      "Due 3d overdue",
+    );
   });
 });
 

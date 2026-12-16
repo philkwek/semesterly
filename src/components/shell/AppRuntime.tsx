@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useAuth, useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { materializeAll } from "@/lib/recurrence";
-import { formatDue } from "@/lib/dates";
+import { formatDueNotification } from "@/lib/dates";
 import {
   PUSH_DEVICE_KEY,
   isPushSupported,
@@ -115,7 +115,7 @@ function DeadlineNotifier() {
       changed = true;
       const mod = moduleById(t.moduleId);
       new Notification(mod ? `${mod.code} · ${t.title}` : t.title, {
-        body: `Due ${formatDue(t.due, now)}`,
+        body: formatDueNotification(t.due, now),
         tag: key,
         icon: "/icons/icon-192.png",
       });

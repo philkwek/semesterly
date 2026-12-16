@@ -19,7 +19,7 @@ function SettingsSkeleton() {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Semester, sync, appearance and backup."
+        subtitle="Semester, sync, notifications, appearance and backup."
       />
       <div className="mb-4 lg:hidden">
         <Skeleton className="h-12 w-full rounded-full" />
@@ -74,7 +74,7 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Semester, sync, appearance and backup."
+        subtitle="Semester, sync, notifications, appearance and backup."
       />
 
       {showWizard && (

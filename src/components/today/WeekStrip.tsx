@@ -138,7 +138,7 @@ export function WeekStrip() {
 
         {total === 0 && (
           <p className="border-t-[0.5px] border-hairline px-4 py-2.5 text-center text-xs text-text-muted sm:px-5">
-            No deadlines this week — a good time to get ahead.
+            No deadlines this week.
           </p>
         )}
       </Card>

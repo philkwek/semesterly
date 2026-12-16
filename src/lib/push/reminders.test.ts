@@ -48,7 +48,7 @@ function makeReminder(overrides: Partial<ReminderDoc> = {}): ReminderDoc {
   return {
     taskId: "t1",
     title: "CS2040S · Problem Set 1",
-    body: "Due Today 14:00",
+    body: "Due today at 14:00",
     url: "/tasks",
     tag: "t1@2027-01-15T14:00:00+08:00",
     fireAt: at("2027-01-15T13:30:00+08:00").getTime(),
@@ -72,7 +72,7 @@ describe("computeReminders", () => {
       {
         taskId: "t1",
         title: "CS2040S · Problem Set 1",
-        body: "Due Today 14:00",
+        body: "Due today at 14:00",
         url: "/tasks",
         tag: "t1@2027-01-15T14:00:00+08:00",
         fireAt: at("2027-01-15T13:30:00+08:00").getTime(),
@@ -141,10 +141,10 @@ describe("computeReminders", () => {
     ];
     // 30 min lead: each push fires on the due day, so it reads "Today".
     const result = computeReminders(tasks, [makeModule()], 30, NOW);
-    expect(result.map((r) => r.body)).toEqual(["Due Today 23:59", "Due Today 10:00"]);
+    expect(result.map((r) => r.body)).toEqual(["Due today at 23:59", "Due today at 10:00"]);
     // 2-day lead: the fire time is two days before, so it reads as a weekday.
     const early = computeReminders(tasks.slice(1), [makeModule()], 2 * 24 * 60, NOW);
-    expect(early[0].body).toBe("Due Mon 10:00");
+    expect(early[0].body).toBe("Due Mon at 10:00");
   });
 
   it("produces the same body regardless of when the sync runs", () => {
@@ -186,7 +186,7 @@ describe("diffReminders", () => {
 
   it("upserts when only text changes, preserving sent/sentAt", () => {
     const desired = [
-      makeReminder({ taskId: "t1", title: "CS2040S · Problem Set 1 (edited)", body: "Due Today 14:00" }),
+      makeReminder({ taskId: "t1", title: "CS2040S · Problem Set 1 (edited)", body: "Due today at 14:00" }),
     ];
     const existing = [
       makeReminder({ taskId: "t1", sent: true, sentAt: 1_700_000_000_000 }),
@@ -206,7 +206,7 @@ describe("diffReminders", () => {
     const base = makeReminder({ taskId: "t1" });
     const sent = makeReminder({ taskId: "t1", sent: true, sentAt: 42 });
     for (const patch of [
-      { body: "Due Today 15:00" },
+      { body: "Due today at 15:00" },
       { url: "/tasks/t1" },
       { tag: "new-tag" },
       { due: "2027-01-15T14:00:00+08:00 " },

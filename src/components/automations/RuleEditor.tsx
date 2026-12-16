@@ -464,7 +464,7 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
                   Custom
                 </span>
                 <span className="mt-0.5 block text-xs leading-snug text-text-muted">
-                  Start from scratch and write your own title template and schedule.
+                  Write your own task title and schedule.
                 </span>
               </span>
               {templateId === null && (

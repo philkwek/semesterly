@@ -318,7 +318,7 @@ export default function ModuleDetailPage() {
             tasks={moduleTasks}
             groupBy="week"
             emptyTitle={`No tasks for ${mod.code} yet`}
-            emptyDescription="Add a deadline or let an automation handle the weekly work."
+            emptyDescription="Add a task or set up an automation for weekly work."
           />
         </section>
       )}

@@ -187,7 +187,7 @@ export function TimetableTab({
         <EmptyState
           icon={CalendarClock}
           title="No classes yet"
-          description="Add your weekly lectures and tutorials to keep your timetable here — we’ll suggest a one-tap reminder for each one."
+          description="Add your weekly classes to see them here. We'll suggest a reminder for each one."
           action={
             <Button onClick={openAdd} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
               Add class slot

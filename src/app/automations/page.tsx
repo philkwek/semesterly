@@ -144,8 +144,7 @@ export default function AutomationsPage() {
       <Card className="mb-5 flex items-start gap-2.5">
         <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
         <p className="text-[13px] leading-relaxed text-text-muted">
-          Automations create a task for every teaching week, so you never have to add weekly work
-          by hand.
+          Automations create a task for every teaching week.
         </p>
       </Card>
 
@@ -153,7 +152,7 @@ export default function AutomationsPage() {
         <EmptyState
           icon={Repeat}
           title="No automations yet"
-          description="Turn weekly lectures, tutorials and readings into tasks automatically — pick a template and we’ll add them for every teaching week."
+          description="Pick a template to add weekly lectures, tutorials and readings for every teaching week."
           action={
             <>
               <Button onClick={openNew} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>

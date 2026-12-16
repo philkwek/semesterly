@@ -33,7 +33,7 @@ interface TaskSectionCardProps {
   moduleById: (id: string | null | undefined) => Module | null;
   emptyIcon: LucideIcon;
   emptyTitle: string;
-  emptyDescription: string;
+  emptyDescription?: string;
   onOpenTask: (task: Task) => void;
 }
 
@@ -133,7 +133,7 @@ export function TaskSections({ onOpenTask }: TaskSectionsProps) {
           title="Overdue"
           icon={AlertTriangle}
           tone="danger"
-          description="Catch these up first"
+          description="Do these first"
           tasks={overdue}
           moduleById={moduleById}
           emptyIcon={CircleCheck}
@@ -150,7 +150,6 @@ export function TaskSections({ onOpenTask }: TaskSectionsProps) {
         moduleById={moduleById}
         emptyIcon={CircleCheck}
         emptyTitle="Nothing due today"
-        emptyDescription="A clear day — check what is coming up next."
         onOpenTask={onOpenTask}
       />
 

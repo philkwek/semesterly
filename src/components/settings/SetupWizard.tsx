@@ -105,7 +105,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 Set up Semesterly
               </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
-                Three quick steps — you can change everything later in Settings.
+                Three quick steps, you can still make changes later in Settings.
               </p>
             </div>
           </div>
@@ -158,8 +158,8 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
           {step === 1 && (
             <div className="flex flex-col gap-4">
               <p className="text-[13px] leading-relaxed text-text-muted">
-                First, pick your school and the Monday teaching week 1 starts.
-                We prefilled the likely semester for today.
+                First, pick your school and the Monday where teaching week 1 starts.
+                We've guessed your semester for today.
               </p>
               <SemesterForm
                 value={form}
