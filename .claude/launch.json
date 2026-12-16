@@ -1,6 +1,42 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "semesterly", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "-p", "3123"], "port": 3123 }
+    {
+      "name": "semesterly",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3123"
+      ],
+      "port": 3123
+    },
+    {
+      "name": "semesterly-prod",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start",
+        "--",
+        "-p",
+        "3124"
+      ],
+      "port": 3124
+    },
+    {
+      "name": "semesterly-local",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "NEXT_PUBLIC_FIREBASE_API_KEY=",
+        "npx",
+        "next",
+        "dev",
+        "-p",
+        "3125"
+      ],
+      "port": 3125
+    }
   ]
 }
