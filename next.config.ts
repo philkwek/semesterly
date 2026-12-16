@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
   // Version-skew protection: a client from an older deploy does a full reload instead
   // of a client navigation that would request chunks that no longer exist.
   ...(buildId ? { deploymentId: buildId } : {}),
+  experimental: {
+    // Every page is a static client page, so a prefetched route stays valid until the
+    // next deploy. The default 5 min meant an app left open re-fetched every tab.
+    staleTimes: { static: 60 * 60 },
+  },
   turbopack: {
     rules: {
       "*.css": {
