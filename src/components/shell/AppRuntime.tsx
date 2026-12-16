@@ -7,6 +7,7 @@ import { materializeAll } from "@/lib/recurrence";
 import { formatDue } from "@/lib/dates";
 import { ShellInfoProvider } from "./ShellInfoContext";
 import { QuickAddSheet } from "@/components/tasks/QuickAddSheet";
+import { UpdatePrompt } from "./UpdatePrompt";
 import { useAutoCanvasSync } from "@/hooks/useCanvasSync";
 
 /**
@@ -24,6 +25,7 @@ export function AppRuntime({ children }: { children: ReactNode }) {
       <CanvasAutoSync />
       {children}
       <QuickAddSheet />
+      <UpdatePrompt />
     </ShellInfoProvider>
   );
 }
