@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { BellRing, Monitor, Moon, Palette, Sun } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BellRing, Check, Monitor, Moon, Palette, Pipette, Sun } from "lucide-react";
 import clsx from "clsx";
 import { useData } from "@/data/provider";
 import {
@@ -12,6 +12,7 @@ import {
   Select,
   useToast,
 } from "@/components/ui";
+import { ACCENT_PRESETS, applyAccent, hexToOklch, normalizeAccent } from "@/lib/accent";
 import { SettingsSection } from "./SettingsSection";
 
 type ThemeOption = "system" | "light" | "dark";
@@ -75,6 +76,48 @@ export function AppearanceSection() {
     });
   }
 
+  // ----- accent -----
+  const accent = normalizeAccent(settings.accentColor);
+  const isCustomAccent = accent !== null && !ACCENT_PRESETS.some((p) => p.value === accent);
+  const saveTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    },
+    [],
+  );
+
+  function saveAccent(next: string | null) {
+    data.updateSettings({ accentColor: next }).catch((error: unknown) => {
+      applyAccent(settings.accentColor);
+      toast({
+        title: "Could not save accent colour",
+        description:
+          error instanceof Error && error.message ? error.message : "Please try again.",
+      });
+    });
+  }
+
+  function handleAccentPreset(next: string | null) {
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    applyAccent(next);
+    saveAccent(next);
+  }
+
+  // The native colour picker fires on every drag step: preview instantly,
+  // save once the user settles.
+  function handleAccentCustom(value: string) {
+    const next = normalizeAccent(value);
+    if (!next) return;
+    applyAccent(next);
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
+      saveAccent(next);
+    }, 400);
+  }
+
   function handleShowWeekends(next: boolean) {
     data.updateSettings({ showWeekends: next }).catch((error: unknown) => {
       toast({
@@ -126,7 +169,7 @@ export function AppearanceSection() {
     <SettingsSection
       id="appearance"
       title="Appearance"
-      description="Theme, week view and deadline reminders."
+      description="Theme, accent colour, week view and deadline reminders."
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
@@ -166,6 +209,84 @@ export function AppearanceSection() {
               );
             })}
           </div>
+        </Field>
+      </div>
+
+      <div className="px-4 py-4 sm:px-5">
+        <Field
+          label="Accent colour"
+          hint="Marks today, the current week, progress and selection. Saved to your account."
+        >
+          <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2.5">
+            {ACCENT_PRESETS.map((preset) => {
+              const active = accent === preset.value;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  aria-label={preset.value === null ? `${preset.label} (default)` : preset.label}
+                  title={preset.label}
+                  onClick={() => handleAccentPreset(preset.value)}
+                  className={clsx(
+                    "relative flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-90",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={clsx(
+                      "flex h-8 w-8 items-center justify-center rounded-full shadow-[inset_0_0_0_0.5px_var(--hairline)] transition-shadow",
+                      active && "ring-2 ring-text ring-offset-2 ring-offset-surface",
+                    )}
+                    style={{ backgroundColor: preset.swatch }}
+                  >
+                    {active && (
+                      <Check className={clsx("h-4 w-4", checkTone(preset.swatch))} strokeWidth={3} />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+
+            <label
+              title="Custom colour"
+              className={clsx(
+                "relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-90",
+                "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-text has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-surface",
+              )}
+            >
+              <input
+                type="color"
+                value={accent ?? ACCENT_PRESETS[0].swatch}
+                onChange={(e) => handleAccentCustom(e.target.value)}
+                aria-label="Custom accent colour"
+                role="radio"
+                aria-checked={isCustomAccent}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+              <span
+                aria-hidden="true"
+                className={clsx(
+                  "pointer-events-none flex h-8 w-8 items-center justify-center rounded-full",
+                  isCustomAccent
+                    ? "ring-2 ring-text ring-offset-2 ring-offset-surface"
+                    : "bg-surface-2 text-text-muted shadow-[inset_0_0_0_0.5px_var(--hairline)]",
+                )}
+                style={isCustomAccent && accent ? { backgroundColor: accent } : undefined}
+              >
+                {isCustomAccent ? (
+                  <Check className={clsx("h-4 w-4", checkTone(accent))} strokeWidth={3} />
+                ) : (
+                  <Pipette className="h-4 w-4" />
+                )}
+              </span>
+            </label>
+          </div>
+          {isCustomAccent && accent && (
+            <p className="num mt-1 text-xs text-text-muted">Custom · {accent.toUpperCase()}</p>
+          )}
         </Field>
       </div>
 
@@ -257,6 +378,11 @@ export function AppearanceSection() {
       </div>
     </SettingsSection>
   );
+}
+
+/** Check mark colour that stays visible on a given swatch. */
+function checkTone(hex: string): string {
+  return hexToOklch(hex).l > 0.75 ? "text-black/75" : "text-white";
 }
 
 export default AppearanceSection;

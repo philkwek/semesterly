@@ -253,6 +253,15 @@ describe("LocalBackend", () => {
     expect(fresh.settings.showWeekends).toBe(DEFAULT_SETTINGS.showWeekends);
   });
 
+  it("putSettings persists the accent colour", async () => {
+    const backend = new LocalBackend();
+    await backend.putSettings({ ...DEFAULT_SETTINGS, accentColor: "#0a84ff" });
+    expect(readFresh().settings.accentColor).toBe("#0a84ff");
+
+    await backend.putSettings({ ...DEFAULT_SETTINGS, accentColor: null });
+    expect(readFresh().settings.accentColor).toBeNull();
+  });
+
   it("deep-merges the canvas settings of a partial/legacy stored blob over defaults", () => {
     storage.setItem(
       STORAGE_KEY,

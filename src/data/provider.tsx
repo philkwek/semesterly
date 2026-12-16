@@ -44,6 +44,7 @@ import {
   excludeAutomationOccurrence,
   type CascadeIds,
 } from "./cascade";
+import { applyAccent } from "@/lib/accent";
 
 // ---------- helpers (module scope, pure) ----------
 
@@ -615,6 +616,17 @@ export function AppProviders({ children }: { children: ReactNode }) {
     () => ({ ...snapshot, ...actions }),
     [snapshot, actions],
   );
+
+  // ----- accent -----
+  // Wait for real settings so the cached pre-paint accent is not reset to the
+  // default while the store is still loading.
+  const accentColor = snapshot.settings.accentColor;
+  const dataReady = snapshot.ready;
+
+  useEffect(() => {
+    if (!dataReady) return;
+    applyAccent(accentColor);
+  }, [accentColor, dataReady]);
 
   // ----- theme -----
   const theme = snapshot.settings.theme;

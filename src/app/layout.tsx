@@ -6,6 +6,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { QuickAddProvider } from "@/components/shell/QuickAddContext";
 import { AppShell } from "@/components/shell/AppShell";
 import { AppRuntime } from "@/components/shell/AppRuntime";
+import { ACCENT_CSS_STORAGE_KEY, ACCENT_STYLE_ID } from "@/lib/accent";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -42,10 +43,10 @@ export const viewport: Viewport = {
   ],
 };
 
-// Runs before first paint so the correct theme is applied without a flash.
+// Runs before first paint so the correct theme and accent are applied without a flash.
 // Reads localStorage "semesterly:theme" ("light" | "dark" | "system") and falls
-// back to prefers-color-scheme.
-const themeScript = `(function(){try{var t=localStorage.getItem("semesterly:theme");var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t!=="light"&&m);var d=document.documentElement;d.setAttribute("data-theme",dark?"dark":"light");d.style.colorScheme=dark?"dark":"light";}catch(e){}})();`;
+// back to prefers-color-scheme; injects the cached accent CSS (see src/lib/accent.ts).
+const themeScript = `(function(){try{var t=localStorage.getItem("semesterly:theme");var m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;var dark=t==="dark"||(t!=="light"&&m);var d=document.documentElement;d.setAttribute("data-theme",dark?"dark":"light");d.style.colorScheme=dark?"dark":"light";var a=localStorage.getItem("${ACCENT_CSS_STORAGE_KEY}");if(a){var s=document.createElement("style");s.id="${ACCENT_STYLE_ID}";s.textContent=a;document.head.appendChild(s);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
