@@ -10,6 +10,7 @@ import { SemesterSection } from "@/components/settings/SemesterSection";
 import { NusmodsSection } from "@/components/settings/NusmodsSection";
 import { CanvasSection } from "@/components/settings/CanvasSection";
 import { AppearanceSection } from "@/components/settings/AppearanceSection";
+import { NotificationsSection } from "@/components/settings/NotificationsSection";
 import { DataSection } from "@/components/settings/DataSection";
 import { SetupWizard } from "@/components/settings/SetupWizard";
 
@@ -100,6 +101,7 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
           <NusmodsSection />
           <CanvasSection />
           <AppearanceSection />
+          <NotificationsSection />
           <DataSection />
         </div>
       </div>

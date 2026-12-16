@@ -1,10 +1,24 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { useData } from "@/data/provider";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useAuth, useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { materializeAll } from "@/lib/recurrence";
 import { formatDue } from "@/lib/dates";
+import {
+  PUSH_DEVICE_KEY,
+  isPushSupported,
+  registerServiceWorker,
+} from "@/lib/push/client";
+import {
+  applyReminderDiff,
+  loadReminders,
+} from "@/data/pushStore";
+import {
+  computeReminders,
+  diffReminders,
+  type ReminderDoc,
+} from "@/lib/push/reminders";
 import { ShellInfoProvider } from "./ShellInfoContext";
 import { QuickAddSheet } from "@/components/tasks/QuickAddSheet";
 import { UpdatePrompt } from "./UpdatePrompt";
@@ -14,14 +28,24 @@ import { useAutoCanvasSync } from "@/hooks/useCanvasSync";
  * App-wide background behaviour that has no UI of its own:
  * - feeds the sidebar's semester/week label
  * - keeps automation-generated tasks in step with their rules
+ * - syncs deadline reminders for Web Push (when signed in)
  * - shows browser notifications shortly before deadlines (while the app is open)
  */
 export function AppRuntime({ children }: { children: ReactNode }) {
   const { semester, weekLabel } = useSemester();
+
+  useEffect(() => {
+    if (!isPushSupported()) return;
+    registerServiceWorker().catch((error: unknown) => {
+      console.warn("[push] service worker registration failed", error);
+    });
+  }, []);
+
   return (
     <ShellInfoProvider semesterName={semester?.name} weekLabel={weekLabel || undefined}>
       <AutomationRunner />
       <DeadlineNotifier />
+      <ReminderSync />
       <CanvasAutoSync />
       {children}
       <QuickAddSheet />
@@ -68,6 +92,12 @@ function DeadlineNotifier() {
 
   useEffect(() => {
     if (!minutes || typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      // Push already delivers on this device; skip the in-tab duplicate.
+      if (localStorage.getItem(PUSH_DEVICE_KEY) === "1") return;
+    } catch {
+      // Storage unavailable; fall through to in-tab notifications.
+    }
     if (Notification.permission !== "granted") return;
     let sent: Record<string, true> = {};
     try {
@@ -92,6 +122,96 @@ function DeadlineNotifier() {
     }
     if (changed) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(sent));
   }, [tasks, now, minutes, moduleById]);
+
+  return null;
+}
+
+/**
+ * Keeps the per-user reminder docs in Firestore in step with the user's tasks,
+ * so the push sender can deliver deadline reminders while the app is closed.
+ */
+function ReminderSync() {
+  const auth = useAuth();
+  const data = useData();
+  const uid = auth.mode === "firebase" ? auth.user?.uid ?? null : null;
+  const { ready, tasks, modules } = data;
+  const minutes = data.settings.notifyMinutesBefore;
+
+  const existingRef = useRef<ReminderDoc[] | null>(null);
+  const loadedUidRef = useRef<string | null>(null);
+  const currentUidRef = useRef<string | null>(uid);
+  const latestRef = useRef({ tasks, modules, minutes });
+  const runningRef = useRef(false);
+  const rerunRef = useRef(false);
+
+  useEffect(() => {
+    currentUidRef.current = uid;
+    latestRef.current = { tasks, modules, minutes };
+  }, [uid, tasks, modules, minutes]);
+
+  const runSync = useCallback(async () => {
+    if (runningRef.current) {
+      rerunRef.current = true;
+      return;
+    }
+    runningRef.current = true;
+    try {
+      do {
+        rerunRef.current = false;
+        const activeUid = currentUidRef.current;
+        if (!activeUid) break;
+
+        if (loadedUidRef.current !== activeUid) {
+          existingRef.current = await loadReminders(activeUid);
+          loadedUidRef.current = activeUid;
+        }
+        if (currentUidRef.current !== activeUid) {
+          rerunRef.current = true;
+          continue;
+        }
+
+        const existing = existingRef.current ?? [];
+        const latest = latestRef.current;
+        const desired = computeReminders(
+          latest.tasks,
+          latest.modules,
+          latest.minutes,
+          new Date(),
+        );
+        const diff = diffReminders(desired, existing);
+        if (diff.upsert.length === 0 && diff.remove.length === 0) continue;
+
+        await applyReminderDiff(activeUid, diff);
+
+        const removed = new Set(diff.remove);
+        const next = new Map(
+          existing
+            .filter((reminder) => !removed.has(reminder.taskId))
+            .map((reminder) => [reminder.taskId, reminder] as const),
+        );
+        for (const reminder of diff.upsert) next.set(reminder.taskId, reminder);
+        existingRef.current = Array.from(next.values());
+      } while (rerunRef.current);
+    } catch (error) {
+      console.warn("[push] reminder sync failed", error);
+    } finally {
+      runningRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!uid || !ready) return;
+    const debounce = setTimeout(() => {
+      void runSync();
+    }, 2000);
+    const interval = setInterval(() => {
+      void runSync();
+    }, 15 * 60_000);
+    return () => {
+      clearTimeout(debounce);
+      clearInterval(interval);
+    };
+  }, [uid, ready, tasks, modules, minutes, runSync]);
 
   return null;
 }

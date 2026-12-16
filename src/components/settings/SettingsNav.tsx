@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import {
+  BellRing,
   CalendarRange,
   Database,
   GraduationCap,
@@ -24,6 +25,7 @@ const LINKS: NavLink[] = [
   { id: "nusmods", label: "NUSMods", icon: CalendarRange },
   { id: "canvas", label: "Canvas", icon: RefreshCw },
   { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "notifications", label: "Notifications", icon: BellRing },
   { id: "data", label: "Data", icon: Database },
 ];
 

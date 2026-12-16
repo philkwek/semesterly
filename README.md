@@ -41,6 +41,21 @@ Restart `npm run dev`. The Account section in Settings now shows "Sign in with G
 
 > Local-mode data does not move to Firebase by itself. Use **Settings → Data → Export backup** before switching, then **Import backup** after signing in.
 
+## Push notifications (phone reminders while the app is closed)
+
+Needs Firebase mode. Full design: `docs/push-notifications-plan.md`.
+
+1. `npx web-push generate-vapid-keys`, then set in Vercel: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
+   `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` you), `CRON_SECRET` (any long random string), and
+   `FIREBASE_SERVICE_ACCOUNT_BASE64` (Firebase console → Project settings → Service accounts →
+   Generate new private key, then `base64 -i key.json | tr -d '\n'`).
+2. GitHub repo → Settings → Secrets → Actions: add `APP_URL` (e.g. `https://your-app.vercel.app`) and
+   the same `CRON_SECRET`. `.github/workflows/push-dispatch.yml` calls `/api/push/dispatch` every 10 min
+   (GitHub may run it a few minutes late).
+3. `firebase deploy --only firestore:indexes`.
+4. iPhone (iOS 16.4+): Safari → Share → Add to Home Screen, open it from the icon, then
+   Settings → Notifications → Turn on for this device → Send test notification.
+
 ## Deploy
 
 Hosted on **Vercel** ([vercel.json](vercel.json) pins serverless functions for `/api/canvas/*`, `/api/nusmods`, and `/api/version` to Singapore `sin1`):
