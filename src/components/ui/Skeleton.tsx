@@ -11,7 +11,7 @@ export function Skeleton({ className, circle, ...rest }: SkeletonProps) {
       aria-hidden="true"
       className={clsx(
         "animate-pulse bg-surface-2 motion-reduce:animate-none",
-        circle ? "rounded-full" : "rounded-lg",
+        circle ? "rounded-full" : "rounded-[8px]",
         className,
       )}
       {...rest}

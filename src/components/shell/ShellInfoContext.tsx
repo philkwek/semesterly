@@ -47,12 +47,12 @@ export function ShellWeekLabel({ className }: { className?: string }) {
   if (!semesterName && !weekLabel) return null;
 
   return (
-    <div className={clsx("rounded-xl border border-border bg-surface px-3 py-2.5", className)}>
-      {semesterName && (
-        <p className="truncate text-xs font-medium leading-snug text-text">{semesterName}</p>
-      )}
+    <div className={clsx("px-3 py-1", className)}>
       {weekLabel && (
-        <p className="mt-0.5 truncate text-xs leading-snug text-text-muted">{weekLabel}</p>
+        <p className="font-display truncate text-[15px] leading-snug text-text">{weekLabel}</p>
+      )}
+      {semesterName && (
+        <p className="num mt-0.5 truncate text-[11px] leading-snug text-text-muted">{semesterName}</p>
       )}
     </div>
   );

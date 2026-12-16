@@ -36,7 +36,7 @@ export function Tabs<T extends string = string>({
       role="tablist"
       aria-label={ariaLabel}
       className={clsx(
-        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-border bg-surface-2 p-1",
+        "inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[11px] bg-surface-2 p-[3px]",
         className,
       )}
     >
@@ -51,11 +51,11 @@ export function Tabs<T extends string = string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={clsx(
-              "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors duration-150",
+              "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
               size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-3 text-[13px] sm:h-9",
               active
-                ? "bg-surface text-text shadow-sm ring-1 ring-border"
+                ? "bg-surface text-text shadow-[0_0_0_0.5px_var(--hairline),0_2px_6px_oklch(0%_0_0/0.08)]"
                 : "text-text-muted hover:text-text",
             )}
           >
@@ -64,8 +64,8 @@ export function Tabs<T extends string = string>({
             {typeof option.count === "number" && (
               <span
                 className={clsx(
-                  "ml-0.5 rounded-full px-1.5 py-px text-[10px] font-semibold tabular-nums",
-                  active ? "bg-accent-soft text-accent" : "bg-surface text-text-muted",
+                  "num ml-0.5 text-[11px] font-medium",
+                  active ? "text-accent" : "text-text-faint",
                 )}
               >
                 {option.count}

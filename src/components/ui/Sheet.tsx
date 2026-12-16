@@ -147,7 +147,7 @@ export function Sheet({
       <div
         onClick={close}
         aria-hidden="true"
-        className="absolute inset-0 cursor-default bg-black/40 backdrop-blur-[2px] animate-fade-in"
+        className="absolute inset-0 cursor-default bg-black/30 animate-fade-in"
       />
 
       {/* Panel */}
@@ -160,8 +160,8 @@ export function Sheet({
         tabIndex={-1}
         style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
         className={clsx(
-          "relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden border border-border bg-surface text-text shadow-2xl shadow-black/20 outline-none",
-          "rounded-t-2xl animate-slide-up sm:max-w-lg sm:rounded-2xl sm:animate-scale-in",
+          "relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden bg-surface text-text shadow-float outline-none",
+          "rounded-t-[22px] animate-slide-up sm:max-w-lg sm:rounded-[20px] sm:animate-materialize",
           dragY === 0 && "sm:transition-transform",
           className,
         )}
@@ -192,14 +192,14 @@ export function Sheet({
             setDragY(0);
           }}
         >
-          <span className="h-1.5 w-10 rounded-full bg-border-strong" aria-hidden="true" />
+          <span className="h-[5px] w-9 rounded-full bg-border-strong" aria-hidden="true" />
         </div>
 
         {hasHeader && (
           <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-1 sm:pt-5">
             <div className="min-w-0">
               {title && (
-                <h2 id={titleId} className="text-base font-semibold tracking-tight text-text">
+                <h2 id={titleId} className="font-display text-[17px] text-text">
                   {title}
                 </h2>
               )}
@@ -212,7 +212,7 @@ export function Sheet({
                 type="button"
                 onClick={close}
                 aria-label="Close"
-                className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 sm:w-9"
+                className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text-muted transition-colors hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 sm:w-9"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -225,7 +225,7 @@ export function Sheet({
         </div>
 
         {footer && (
-          <div className="shrink-0 border-t border-border bg-surface px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:pb-3">
+          <div className="shrink-0 border-t-[0.5px] border-hairline bg-surface px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:pb-3">
             {footer}
           </div>
         )}

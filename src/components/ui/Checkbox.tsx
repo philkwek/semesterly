@@ -50,7 +50,7 @@ export function Checkbox({
         onChange(!checked);
       }}
       className={clsx(
-        "group relative inline-flex shrink-0 items-center justify-center rounded-full border-2 transition-all duration-150",
+        "group relative inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color,transform] duration-200 ease-[var(--ease-out)] active:scale-90",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         "disabled:cursor-not-allowed disabled:opacity-50",
         // Expand tap area without changing layout.
@@ -58,7 +58,7 @@ export function Checkbox({
         size === "sm" ? "h-5 w-5" : "h-6 w-6",
         checked
           ? clsx(c.dot, "border-transparent text-white")
-          : "border-border-strong bg-transparent text-transparent hover:border-accent hover:bg-accent-soft",
+          : "border-border-strong bg-transparent text-transparent hover:border-text-muted",
         className,
       )}
     >

@@ -4,7 +4,7 @@ import { forwardRef } from "react";
 import clsx from "clsx";
 import { LoaderCircle } from "lucide-react";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "tinted";
 export type ButtonSize = "sm" | "md" | "icon";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -18,18 +18,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary:
-    "bg-accent text-accent-fg hover:bg-accent/90 active:bg-accent/80 shadow-sm shadow-accent/10",
-  secondary:
-    "border border-border bg-surface text-text hover:bg-surface-2 active:bg-surface-2/80",
-  ghost: "text-text-muted hover:bg-surface-2 hover:text-text active:bg-surface-2/80",
+  primary: "bg-ink text-ink-fg hover:bg-ink/88 active:bg-ink/80",
+  secondary: "bg-surface text-text shadow-card hover:bg-surface-2 active:bg-surface-2",
+  ghost: "text-text-muted hover:bg-surface-2 hover:text-text active:bg-surface-2",
   danger: "bg-danger text-white hover:bg-danger/90 active:bg-danger/80",
+  tinted: "bg-accent-soft text-accent hover:bg-accent/15 active:bg-accent/20",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-9 gap-1.5 rounded-lg px-3 text-[13px]",
-  md: "h-11 gap-2 rounded-xl px-4 text-sm",
-  icon: "h-11 w-11 rounded-xl",
+  sm: "h-9 gap-1.5 rounded-full px-3.5 text-[13px]",
+  md: "h-11 gap-2 rounded-full px-5 text-[15px]",
+  icon: "h-11 w-11 rounded-full",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -54,7 +53,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={clsx(
-        "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-colors duration-150",
+        "pressable inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         "disabled:pointer-events-none disabled:opacity-50",
         VARIANT_CLASSES[variant],

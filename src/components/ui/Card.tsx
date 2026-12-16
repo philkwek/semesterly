@@ -18,10 +18,10 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
     <div
       ref={ref}
       className={clsx(
-        "rounded-xl border border-border bg-surface",
+        "surface-card",
         !bare && "p-4 sm:p-5",
         interactive &&
-          "transition-colors duration-150 hover:border-border-strong hover:bg-surface-2/40 focus-within:border-border-strong",
+          "transition-[box-shadow,background-color] duration-150 hover:shadow-float focus-within:shadow-float",
         className,
       )}
       {...rest}
@@ -42,7 +42,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement> & { as?: "h2" | "h3" | "h4" | "p" }) {
   return (
     <Tag
-      className={clsx("text-sm font-semibold tracking-tight text-text", className)}
+      className={clsx("font-display text-[15px] text-text", className)}
       {...rest}
     />
   );
@@ -59,7 +59,7 @@ export function CardContent({ className, ...rest }: React.HTMLAttributes<HTMLDiv
 export function CardFooter({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={clsx("mt-4 flex items-center justify-end gap-2 border-t border-border pt-3", className)}
+      className={clsx("mt-4 flex items-center justify-end gap-2 border-t-[0.5px] border-hairline pt-3", className)}
       {...rest}
     />
   );

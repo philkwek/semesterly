@@ -5,8 +5,8 @@ import clsx from "clsx";
 import { ChevronDown } from "lucide-react";
 
 const FIELD_BASE =
-  "w-full rounded-xl border border-border bg-surface text-sm text-text placeholder:text-text-faint transition-colors duration-150 " +
-  "hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 " +
+  "w-full rounded-[11px] border border-border bg-surface text-[15px] text-text placeholder:text-text-faint transition-[border-color,box-shadow] duration-150 sm:text-sm " +
+  "hover:border-border-strong focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 " +
   "disabled:cursor-not-allowed disabled:opacity-50 " +
   "aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/20";
 
@@ -84,7 +84,7 @@ export function Label({ className, required, optional, children, ...rest }: Labe
   return (
     <label
       className={clsx(
-        "flex items-center gap-1.5 text-sm font-medium leading-none text-text",
+        "flex items-center gap-1.5 text-[13px] font-medium leading-none text-text",
         className,
       )}
       {...rest}
@@ -95,7 +95,11 @@ export function Label({ className, required, optional, children, ...rest }: Labe
           *
         </span>
       )}
-      {optional && !required && <span className="text-xs font-normal text-text-faint">Optional</span>}
+      {optional && !required && (
+        <span className="font-mono text-[10px] font-normal uppercase tracking-[0.06em] text-text-faint">
+          Optional
+        </span>
+      )}
     </label>
   );
 }
