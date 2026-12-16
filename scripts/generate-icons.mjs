@@ -1,5 +1,5 @@
 // Generates every app icon from one design: the Graphite brand mark
-// (a graphite ink tile with a signal-orange cursor bar, as in the sidebar).
+// (a graphite ink tile with a slate-blue cursor bar, as in the sidebar).
 //
 //   node scripts/generate-icons.mjs
 //
@@ -21,7 +21,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 // Graphite tokens (see src/app/globals.css / design.md), as sRGB hex.
 const INK = "#1a1814"; // --ink, oklch(21% 0.008 85)
-const SIGNAL = "#f58028"; // dark-mode accent, oklch(72% 0.17 52) — reads best on ink
+const ACCENT = "#6ca0f6"; // dark-mode accent, oklch(72% 0.135 254) — reads best on ink
 
 /**
  * @param {object} o
@@ -39,7 +39,7 @@ function markSvg({ radius, pad, barW, barH }) {
   const y = S - Math.round(S * pad) - h;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S} ${S}">
   <rect width="${S}" height="${S}" rx="${r}" fill="${INK}"/>
-  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.round(h / 2)}" fill="${SIGNAL}"/>
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.round(h / 2)}" fill="${ACCENT}"/>
 </svg>
 `;
 }
