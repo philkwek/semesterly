@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/ui";
+import { SPRING_MOMENTUM, SPRING_SNAPPY } from "@/lib/motion";
 import { CURRENT_BUILD_ID, isNewerBuild } from "@/lib/updateCheck";
 
 const INITIAL_CHECK_DELAY_MS = 10_000;
@@ -71,29 +73,35 @@ export function UpdatePrompt() {
     };
   }, [newer, dismissed]);
 
-  if (!newer || dismissed) return null;
-
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="material pointer-events-auto fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 flex max-w-[calc(100vw-6.5rem)] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-text shadow-float motion-safe:animate-materialize lg:bottom-6 lg:left-60 lg:right-0 lg:mx-auto lg:w-fit lg:max-w-none"
-    >
-      <span className="label-mono whitespace-nowrap">
-        New version<span className="hidden sm:inline"> available</span>
-      </span>
-      <Button variant="primary" size="sm" onClick={() => window.location.reload()}>
-        Update
-      </Button>
-      <button
-        type="button"
-        onClick={() => setDismissed(true)}
-        aria-label="Dismiss"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-      >
-        <X className="h-4 w-4" aria-hidden="true" />
-      </button>
-    </div>
+    <AnimatePresence>
+      {newer && !dismissed && (
+        <motion.div
+          role="status"
+          aria-live="polite"
+          initial={{ opacity: 0, y: 16, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 12, scale: 0.94, transition: SPRING_SNAPPY }}
+          transition={SPRING_MOMENTUM}
+          className="material pointer-events-auto fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 flex max-w-[calc(100vw-6.5rem)] items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5 text-text shadow-float lg:bottom-6 lg:left-60 lg:right-0 lg:mx-auto lg:w-fit lg:max-w-none"
+        >
+          <span className="label-mono whitespace-nowrap">
+            New version<span className="hidden sm:inline"> available</span>
+          </span>
+          <Button variant="primary" size="sm" onClick={() => window.location.reload()}>
+            Update
+          </Button>
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            aria-label="Dismiss"
+            className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 

@@ -14,7 +14,9 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
+import { LayoutGroup, motion } from "motion/react";
 import { Button } from "@/components/ui/Button";
+import { SPRING_DEFAULT, SPRING_TACTILE } from "@/lib/motion";
 import { useQuickAdd } from "./QuickAddContext";
 import { ShellWeekLabel } from "./ShellInfoContext";
 
@@ -179,34 +181,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Button>
         </div>
 
-        <nav aria-label="Primary" className="mt-6 flex flex-col gap-0.5">
-          {NAV_ITEMS.map((item) => {
-            const active = isActivePath(highlightedPath, item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                {...navHandlers(item.href)}
-                className={clsx(
-                  "flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition-[background-color,color] duration-150",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                  active
-                    ? "bg-surface font-medium text-text shadow-card"
-                    : "text-text-muted hover:bg-surface-2/70 hover:text-text",
-                )}
-              >
-                <Icon
-                  className={clsx("h-[17px] w-[17px] shrink-0", active && "text-accent")}
-                  strokeWidth={active ? 2.1 : 1.8}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <LayoutGroup id="desktop-sidebar-nav">
+          <nav aria-label="Primary" className="mt-6 flex flex-col gap-0.5">
+            {NAV_ITEMS.map((item) => {
+              const active = isActivePath(highlightedPath, item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  {...navHandlers(item.href)}
+                  className={clsx(
+                    "relative flex h-9 items-center gap-2.5 rounded-[10px] px-3 text-[14px] transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98]",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    active
+                      ? "font-medium text-text"
+                      : "text-text-muted hover:bg-surface-2/70 hover:text-text",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="desktop-nav-active"
+                      transition={SPRING_DEFAULT}
+                      className="pointer-events-none absolute inset-0 rounded-[10px] bg-surface shadow-card"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon
+                    className={clsx("relative z-10 h-[17px] w-[17px] shrink-0", active && "text-accent")}
+                    strokeWidth={active ? 2.1 : 1.8}
+                    aria-hidden="true"
+                  />
+                  <span className="relative z-10 truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </LayoutGroup>
 
         <div className="mt-auto border-t-[0.5px] border-hairline pt-4 empty:hidden">
           <ShellWeekLabel />
@@ -219,55 +231,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           id="main-content"
           className="mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-0 sm:px-6 sm:pt-8 lg:max-w-6xl lg:px-10 lg:pb-16 lg:pt-12"
         >
-          {children}
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0.65, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.32, 0.72, 0, 1] }}
+          >
+            {children}
+          </motion.div>
         </main>
       </div>
 
       {/* ---------- Mobile floating "+" ---------- */}
-      <button
+      <motion.button
         type="button"
         onClick={() => openQuickAdd()}
         aria-label="New task"
+        whileTap={{ scale: 0.88 }}
+        transition={SPRING_TACTILE}
         className={clsx(
           "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full",
-          "bg-ink text-ink-fg shadow-float transition-transform duration-150 ease-[var(--ease-out)] active:scale-90",
+          "bg-ink text-ink-fg shadow-float",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg lg:hidden",
         )}
       >
         <Plus className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
-      </button>
+      </motion.button>
 
       {/* ---------- Mobile bottom tab bar ---------- */}
       <nav
         aria-label="Primary"
         className="material fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-hairline pb-safe lg:hidden"
       >
-        <div className="grid h-16 grid-cols-5">
-          {MOBILE_NAV_ITEMS.map((item) => {
-            const active = isActivePath(highlightedPath, item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                {...navHandlers(item.href)}
-                className={clsx(
-                  "group flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10px] font-medium leading-none transition-colors duration-150",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                  active ? "text-accent" : "text-text-faint active:text-text",
-                )}
-              >
-                <Icon
-                  className="h-5 w-5 motion-safe:transition-transform motion-safe:duration-100 motion-safe:group-active:scale-90"
-                  strokeWidth={active ? 2.2 : 1.8}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+        <LayoutGroup id="mobile-tab-bar">
+          <div className="grid h-16 grid-cols-5">
+            {MOBILE_NAV_ITEMS.map((item) => {
+              const active = isActivePath(highlightedPath, item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  {...navHandlers(item.href)}
+                  className={clsx(
+                    "group relative flex min-h-[44px] flex-col items-center justify-center gap-1 text-[10px] font-medium leading-none transition-colors duration-150",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    active ? "text-accent" : "text-text-faint active:text-text",
+                  )}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-nav-active"
+                      transition={SPRING_DEFAULT}
+                      className="pointer-events-none absolute top-0 h-[2px] w-7 rounded-full bg-accent"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <motion.span
+                    animate={{ scale: active ? 1.08 : 1 }}
+                    whileTap={{ scale: 0.86 }}
+                    transition={SPRING_TACTILE}
+                    className="inline-flex"
+                  >
+                    <Icon
+                      className="h-5 w-5"
+                      strokeWidth={active ? 2.2 : 1.8}
+                      aria-hidden="true"
+                    />
+                  </motion.span>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </LayoutGroup>
       </nav>
     </div>
   );
