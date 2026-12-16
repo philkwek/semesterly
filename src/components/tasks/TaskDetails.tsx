@@ -34,14 +34,6 @@ function viewFlagClass(priority: Priority): string {
   return "opacity-50";
 }
 
-function hostLabel(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
-}
-
 function dueLabel(task: Task, now: Date): string | null {
   if (!task.due) return null;
   const parsed = new Date(task.due);
@@ -107,9 +99,7 @@ export function TaskDetails({
   const priorityMeta = PRIORITY_META[task.priority];
 
   const due = dueLabel(task, now);
-  const weight = task.gradeWeight != null ? `${task.gradeWeight}% of final grade` : null;
-  const url = task.url?.trim() ?? "";
-  const hasDetails = Boolean(mod) || due !== null || weight !== null || url !== "";
+  const hasDetails = Boolean(mod) || due !== null;
   const hasNotes = task.notes.trim() !== "";
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
 
@@ -176,26 +166,6 @@ export function TaskDetails({
             <div className="flex flex-col gap-1">
               <span className="label-mono">Due</span>
               <p className="break-words text-sm leading-relaxed text-text">{due}</p>
-            </div>
-          )}
-          {weight !== null && (
-            <div className="flex flex-col gap-1">
-              <span className="label-mono">Grade weight</span>
-              <p className="break-words text-sm leading-relaxed text-text">{weight}</p>
-            </div>
-          )}
-          {url !== "" && (
-            <div className="flex flex-col gap-1">
-              <span className="label-mono">Link</span>
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pressable inline-flex min-h-[44px] items-center gap-1.5 self-start rounded-sm text-sm font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-              >
-                <span className="break-all">{hostLabel(url)}</span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              </a>
             </div>
           )}
         </div>

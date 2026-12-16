@@ -1,8 +1,26 @@
 export { Button } from "./Button";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button";
 
-export { Input, Textarea, Select, Label, Field } from "./Input";
-export type { InputProps, TextareaProps, SelectProps, LabelProps, FieldProps } from "./Input";
+export { Input, Textarea, Label, Field } from "./Input";
+export type { InputProps, TextareaProps, LabelProps, FieldProps } from "./Input";
+
+export { Popover } from "./Popover";
+export type { PopoverProps } from "./Popover";
+
+export { Select } from "./Select";
+export type { SelectProps, SelectOption } from "./Select";
+
+export { DatePicker } from "./DatePicker";
+export type { DatePickerProps } from "./DatePicker";
+
+export { TimePicker } from "./TimePicker";
+export type { TimePickerProps } from "./TimePicker";
+
+export { NumberInput } from "./NumberInput";
+export type { NumberInputProps } from "./NumberInput";
+
+export { Switch } from "./Switch";
+export type { SwitchProps } from "./Switch";
 
 export { Badge, ModuleBadge } from "./Badge";
 export type { BadgeProps, BadgeTone, ModuleBadgeProps } from "./Badge";

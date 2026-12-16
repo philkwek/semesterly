@@ -9,7 +9,6 @@ import {
   Cloud,
   Copy,
   Ellipsis,
-  ExternalLink,
   Flag,
   ListChecks,
   Repeat,
@@ -203,31 +202,12 @@ export const TaskRow = memo(function TaskRow({
             </span>
           )}
 
-          {task.gradeWeight != null && (
-            <span className="num" title="Grade weight">
-              {task.gradeWeight}%
+          {task.source === "canvas" && (
+            <span title="Synced from Canvas" className="inline-flex items-center text-text-faint">
+              <Cloud className="h-3 w-3" aria-hidden="true" />
+              <span className="sr-only">Synced from Canvas</span>
             </span>
           )}
-
-          {task.source === "canvas" &&
-            (task.url ? (
-              <a
-                href={task.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(event) => event.stopPropagation()}
-                aria-label="Open in Canvas"
-                title="Open in Canvas"
-                className="inline-flex items-center rounded-sm text-text-faint transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-              >
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-            ) : (
-              <span title="Synced from Canvas" className="inline-flex items-center text-text-faint">
-                <Cloud className="h-3 w-3" aria-hidden="true" />
-                <span className="sr-only">Synced from Canvas</span>
-              </span>
-            ))}
 
           {task.source === "automation" && (
             <span title="Created by automation" className="inline-flex items-center text-text-faint">

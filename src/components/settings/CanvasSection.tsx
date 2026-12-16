@@ -385,20 +385,19 @@ export function CanvasPanel() {
                     </div>
                     <Select
                       value={value}
-                      onChange={(e) =>
-                        handleCourseChange(course.id, e.target.value)
-                      }
-                      aria-label={`Module for ${course.name}`}
+                      onChange={(next) => handleCourseChange(course.id, next)}
+                      options={[
+                        { value: "", label: "Not linked" },
+                        ...modules.map((mod) => ({
+                          value: mod.id,
+                          label: `${mod.code} — ${mod.name}`,
+                        })),
+                        { value: IGNORE_COURSE, label: "Ignore course" },
+                      ]}
+                      ariaLabel={`Module for ${course.name}`}
+                      searchable
                       className="text-[13px]"
-                    >
-                      <option value="">Not linked</option>
-                      {modules.map((mod) => (
-                        <option key={mod.id} value={mod.id}>
-                          {mod.code} — {mod.name}
-                        </option>
-                      ))}
-                      <option value={IGNORE_COURSE}>Ignore course</option>
-                    </Select>
+                    />
                   </li>
                 );
               })}

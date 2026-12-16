@@ -118,14 +118,11 @@ export interface Task {
   allDay: boolean;
   /** Optional start (for events/exams with a range). */
   start?: ISODateTime | null;
-  /** % of final grade, e.g. 15. */
-  gradeWeight?: number | null;
   /** Local date the user pinned this to "Today's focus". Pin is active only when equal to today. */
   focusDate?: ISODate | null;
   /** Per-task reminder override. Absent or null = follow the task type's default reminders. */
   reminder?: TaskReminder | null;
   subtasks: Subtask[];
-  url?: string | null;
   source: TaskSource;
   /** Stable key from the source, used for idempotent sync. e.g. "canvas:assignment:123", "rule:<ruleId>:w3:d1". */
   sourceRef?: string | null;

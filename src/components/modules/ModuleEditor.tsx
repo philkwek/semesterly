@@ -7,6 +7,7 @@ import {
   Button,
   Field,
   Input,
+  NumberInput,
   Sheet,
   useToast,
 } from "@/components/ui";
@@ -249,16 +250,14 @@ function ModuleEditorInner({ open, onClose, module }: ModuleEditorProps) {
             optional
             error={attempted ? creditsError : undefined}
           >
-            <Input
+            <NumberInput
               id={`${idPrefix}-credits`}
-              type="number"
-              inputMode="decimal"
               min={0}
-              step="any"
-              value={credits}
-              onChange={(event) => setCredits(event.target.value)}
+              value={credits.trim() === "" ? null : Number(credits)}
+              onChange={(next) => setCredits(next === null ? "" : String(next))}
               placeholder="4"
               invalid={attempted && Boolean(creditsError)}
+              allowDecimal
               className="num"
             />
           </Field>

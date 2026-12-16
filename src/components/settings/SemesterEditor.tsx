@@ -21,8 +21,10 @@ import { useData } from "@/data/provider";
 import {
   Button,
   Checkbox,
+  DatePicker,
   Field,
   Input,
+  NumberInput,
   Select,
   useToast,
 } from "@/components/ui";
@@ -299,16 +301,12 @@ export function SemesterForm({
           <Select
             id={`${idPrefix}-school`}
             value={value.school}
-            onChange={(e) =>
-              onChange(applySchoolPreset(value, e.target.value as School))
-            }
-          >
-            {SCHOOL_OPTIONS.map((school) => (
-              <option key={school} value={school}>
-                {school}
-              </option>
-            ))}
-          </Select>
+            onChange={(school) => onChange(applySchoolPreset(value, school))}
+            options={SCHOOL_OPTIONS.map((school) => ({
+              value: school,
+              label: school,
+            }))}
+          />
         </Field>
 
         <Field
@@ -337,13 +335,10 @@ export function SemesterForm({
         }
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-          <Input
+          <DatePicker
             id={`${idPrefix}-start`}
-            type="date"
             value={value.startDate}
-            onChange={(e) =>
-              onChange({ ...value, startDate: e.target.value })
-            }
+            onChange={(next) => onChange({ ...value, startDate: next })}
             invalid={Boolean(errors.startDate)}
             className="min-w-0 sm:flex-1"
           />
@@ -389,19 +384,17 @@ export function SemesterForm({
             <Select
               id={`${idPrefix}-semester-no`}
               value={String(value.semesterNo)}
-              onChange={(e) =>
+              onChange={(next) =>
                 onChange({
                   ...value,
-                  semesterNo: Number(e.target.value) as 1 | 2 | 3 | 4,
+                  semesterNo: Number(next) as 1 | 2 | 3 | 4,
                 })
               }
-            >
-              {SEMESTER_NO_OPTIONS.map((option) => (
-                <option key={option.value} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+              options={SEMESTER_NO_OPTIONS.map((option) => ({
+                value: String(option.value),
+                label: option.label,
+              }))}
+            />
           </Field>
         </div>
       )}
@@ -414,16 +407,13 @@ export function SemesterForm({
               htmlFor={`${idPrefix}-teaching-weeks`}
               error={errors.teachingWeeks}
             >
-              <Input
+              <NumberInput
                 id={`${idPrefix}-teaching-weeks`}
-                type="number"
                 min={1}
                 max={30}
-                inputMode="numeric"
                 value={value.teachingWeeks}
-                onChange={(e) => {
-                  const nextWeeks = e.target.value === "" ? 0 : Number(e.target.value);
-                  const safeWeeks = Number.isFinite(nextWeeks) ? nextWeeks : 0;
+                onChange={(next) => {
+                  const safeWeeks = next === null ? 0 : next;
                   const maxRecess = Math.max(0, safeWeeks - 1);
                   onChange({
                     ...value,
@@ -447,21 +437,19 @@ export function SemesterForm({
               <Select
                 id={`${idPrefix}-recess`}
                 value={String(value.recessAfterWeek)}
-                onChange={(e) =>
+                onChange={(next) =>
                   onChange({
                     ...value,
-                    recessAfterWeek: Number(e.target.value),
+                    recessAfterWeek: Number(next),
                   })
                 }
-              >
-                {Array.from(recessChoices)
+                options={Array.from(recessChoices)
                   .sort((a, b) => a - b)
-                  .map((week) => (
-                    <option key={week} value={String(week)}>
-                      {week === 0 ? "No recess" : `After week ${week}`}
-                    </option>
-                  ))}
-              </Select>
+                  .map((week) => ({
+                    value: String(week),
+                    label: week === 0 ? "No recess" : `After week ${week}`,
+                  }))}
+              />
             </Field>
 
             <Field
@@ -469,18 +457,15 @@ export function SemesterForm({
               htmlFor={`${idPrefix}-exam-weeks`}
               error={errors.examWeeks}
             >
-              <Input
+              <NumberInput
                 id={`${idPrefix}-exam-weeks`}
-                type="number"
                 min={0}
                 max={12}
-                inputMode="numeric"
                 value={value.examWeeks}
-                onChange={(e) => {
-                  const next = e.target.value === "" ? 0 : Number(e.target.value);
+                onChange={(next) => {
                   onChange({
                     ...value,
-                    examWeeks: Number.isFinite(next) ? next : 0,
+                    examWeeks: next === null ? 0 : next,
                   });
                 }}
                 invalid={Boolean(errors.examWeeks)}

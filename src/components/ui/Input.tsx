@@ -2,9 +2,8 @@
 
 import { forwardRef, useId } from "react";
 import clsx from "clsx";
-import { ChevronDown } from "lucide-react";
 
-const FIELD_BASE =
+export const FIELD_BASE =
   // 16px on mobile prevents iOS Safari from auto-zooming on focus.
   "w-full rounded-[11px] border border-border bg-surface text-base text-text placeholder:text-text-faint transition-[border-color,box-shadow] duration-150 sm:text-sm " +
   "hover:border-border-strong focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/15 " +
@@ -45,34 +44,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
       className={clsx(FIELD_BASE, "min-h-[88px] resize-y px-3.5 py-2.5 leading-relaxed", className)}
       {...rest}
     />
-  );
-});
-
-export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
-  invalid?: boolean;
-  /** Wrapper class for the relative positioning container. */
-  wrapperClassName?: string;
-}
-
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { className, wrapperClassName, invalid, children, ...rest },
-  ref,
-) {
-  return (
-    <div className={clsx("relative", wrapperClassName)}>
-      <select
-        ref={ref}
-        aria-invalid={invalid || undefined}
-        className={clsx(FIELD_BASE, "h-11 cursor-pointer appearance-none truncate pl-3.5 pr-9", className)}
-        {...rest}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
-        aria-hidden="true"
-      />
-    </div>
   );
 });
 

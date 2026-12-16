@@ -8,6 +8,7 @@ import {
   Input,
   Select,
   Sheet,
+  TimePicker,
   useToast,
 } from "@/components/ui";
 import { WeekPicker } from "@/components/automations/WeekPicker";
@@ -181,14 +182,12 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
             <Select
               id={`${idPrefix}-type`}
               value={lessonType}
-              onChange={(event) => setLessonType(event.target.value as LessonType)}
-            >
-              {LESSON_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </Select>
+              onChange={(next) => setLessonType(next)}
+              options={LESSON_TYPES.map((type) => ({
+                value: type,
+                label: type,
+              }))}
+            />
           </Field>
 
           <Field label="Class no." htmlFor={`${idPrefix}-class`} optional>
@@ -208,24 +207,22 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
             <Select
               id={`${idPrefix}-day`}
               value={String(day)}
-              onChange={(event) => setDay(Number(event.target.value) as Weekday)}
+              onChange={(next) => setDay(Number(next) as Weekday)}
+              options={WEEKDAY_ORDER.map((weekday) => ({
+                value: String(weekday),
+                label: WEEKDAY_LONG[weekday],
+              }))}
               className="num"
-            >
-              {WEEKDAY_ORDER.map((weekday) => (
-                <option key={weekday} value={weekday}>
-                  {WEEKDAY_LONG[weekday]}
-                </option>
-              ))}
-            </Select>
+            />
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Starts" htmlFor={`${idPrefix}-start`}>
-              <Input
+              <TimePicker
                 id={`${idPrefix}-start`}
-                type="time"
                 value={start}
-                onChange={(event) => setStart(event.target.value)}
+                onChange={(next) => setStart(next)}
+                step={30}
                 invalid={attempted && Boolean(timeError)}
                 className="num"
               />
@@ -235,11 +232,11 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
               htmlFor={`${idPrefix}-end`}
               error={attempted ? timeError : undefined}
             >
-              <Input
+              <TimePicker
                 id={`${idPrefix}-end`}
-                type="time"
                 value={end}
-                onChange={(event) => setEnd(event.target.value)}
+                onChange={(next) => setEnd(next)}
+                step={30}
                 invalid={attempted && Boolean(timeError)}
                 className="num"
               />

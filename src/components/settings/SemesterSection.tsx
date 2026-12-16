@@ -109,14 +109,12 @@ export function SemesterSection() {
                 <Select
                   id="active-semester"
                   value={activeId}
-                  onChange={(e) => handleActiveChange(e.target.value)}
-                >
-                  {data.semesters.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={handleActiveChange}
+                  options={data.semesters.map((s) => ({
+                    value: s.id,
+                    label: s.name,
+                  }))}
+                />
               </Field>
             </div>
           )}

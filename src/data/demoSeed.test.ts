@@ -36,6 +36,9 @@ describe("buildDemoData", () => {
     expect(data.tasks.some((t) => t.focusDate === "2026-12-16")).toBe(true);
     expect(data.tasks.some((t) => t.source === "automation")).toBe(true);
     expect(data.tasks.some((t) => t.source === "canvas")).toBe(true);
+    for (const task of data.tasks) {
+      expect(task).not.toHaveProperty("url");
+    }
   });
 
   it("seeded automation tasks are stable under the runtime materialiser", () => {

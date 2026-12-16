@@ -3,26 +3,31 @@
 import { useEffect, useId, useState } from "react";
 import clsx from "clsx";
 import {
-  CalendarOff,
+  BookOpen,
+  CalendarDays,
+  CircleDot,
   Flag,
   Pencil,
   Plus,
   Sun,
+  Tag,
   Trash2,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Button,
   Checkbox,
+  DatePicker,
   Field,
   Input,
-  Label,
   Select,
   Sheet,
-  Tabs,
+  Switch,
   Textarea,
+  TimePicker,
 } from "@/components/ui";
-import type { TabOption } from "@/components/ui";
+import type { SelectOption } from "@/components/ui";
 import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
@@ -49,51 +54,41 @@ import { useTaskActions } from "./useTaskActions";
 const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
 const PRIORITIES: Priority[] = [1, 2, 3, 4];
 
-const STATUS_OPTIONS: TabOption<TaskStatus>[] = [
+const STATUS_OPTIONS: SelectOption<TaskStatus>[] = [
   { value: "todo", label: "Not done" },
-  { value: "doing", label: "In-progress" },
+  { value: "doing", label: "In progress" },
   { value: "done", label: "Done" },
 ];
 
-const PILL_BASE =
-  "pressable inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ease-[var(--ease-out)] " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 " +
-  "disabled:cursor-not-allowed disabled:opacity-40";
+const KIND_OPTIONS: SelectOption<TaskKind>[] = TASK_KINDS.map((taskKind) => {
+  const meta = KIND_META[taskKind];
+  const Icon = meta.icon;
+  return {
+    value: taskKind,
+    label: meta.label,
+    icon: <Icon className="h-3.5 w-3.5" aria-hidden="true" />,
+  };
+});
 
-const CHIP_BASE =
-  "pressable inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ease-[var(--ease-out)] " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9";
-
-const CHIP_ACTIVE = "border-transparent bg-ink text-ink-fg";
-const CHIP_IDLE =
-  "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
-
-function pillClass(active: boolean): string {
-  return active ? CHIP_ACTIVE : CHIP_IDLE;
-}
-
-function chipClass(active: boolean): string {
-  return active ? CHIP_ACTIVE : CHIP_IDLE;
-}
-
-function priorityChipClass(priority: Priority, selected: boolean): string {
-  if (!selected) {
-    return CHIP_IDLE;
-  }
-  if (priority === 1) {
-    return "border-danger/30 bg-danger-soft text-danger";
-  }
-  if (priority === 2) {
-    return "border-warning/30 bg-warning-soft text-warning";
-  }
-  return CHIP_ACTIVE;
-}
+type PriorityValue = "1" | "2" | "3" | "4";
 
 function flagClass(priority: Priority): string {
   if (priority === 1) return "text-danger";
   if (priority === 2) return "text-warning";
   return "opacity-50";
 }
+
+const PRIORITY_OPTIONS: SelectOption<PriorityValue>[] = PRIORITIES.map((priority) => ({
+  value: String(priority) as PriorityValue,
+  label: PRIORITY_META[priority].label,
+  icon: (
+    <Flag
+      className={clsx("h-3.5 w-3.5", flagClass(priority))}
+      fill="currentColor"
+      aria-hidden="true"
+    />
+  ),
+}));
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -111,6 +106,28 @@ function parseDueValue(due: string | null | undefined): { date: string; time: st
   };
 }
 
+const GHOST_CONTROL_CLASS = "h-11 min-w-0 max-w-full sm:h-9";
+
+interface PropertyRowProps {
+  icon: LucideIcon;
+  label: string;
+  children: React.ReactNode;
+}
+
+function PropertyRow({ icon: Icon, label, children }: PropertyRowProps) {
+  return (
+    <div className="flex min-h-[44px] items-center gap-3 px-4 py-2">
+      <div className="flex w-[7rem] shrink-0 items-center gap-2 text-[13px] text-text-muted">
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </div>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export interface TaskPrefill {
   title?: string;
   moduleId?: ID | null;
@@ -120,8 +137,6 @@ export interface TaskPrefill {
   allDay?: boolean;
   status?: TaskStatus;
   notes?: string;
-  url?: string | null;
-  gradeWeight?: number | null;
   focusDate?: ISODate | null;
   subtasks?: Subtask[];
   start?: ISODateTime | null;
@@ -284,6 +299,13 @@ function TaskEditSheet({
   const today = toISODate(now);
 
   const initialDue = parseDueValue(task ? task.due : prefill?.due ?? null);
+  const initialAllDay = (() => {
+    if (initialDue.date === "") return false;
+    if (task) return task.allDay;
+    if (prefill?.allDay !== undefined) return prefill.allDay;
+    if (prefill?.due && /^\d{4}-\d{2}-\d{2}$/.test(prefill.due)) return true;
+    return false;
+  })();
   const initialModuleId: ID | null = task ? task.moduleId : prefill?.moduleId ?? null;
   const initialFocus = (task ? task.focusDate : prefill?.focusDate) ?? null;
 
@@ -296,22 +318,7 @@ function TaskEditSheet({
   const [priority, setPriority] = useState<Priority>(task?.priority ?? prefill?.priority ?? 3);
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? prefill?.status ?? "todo");
   const [dueDate, setDueDate] = useState(initialDue.date);
-  const [dueTime, setDueTime] = useState(initialDue.time);
-  const [allDay, setAllDay] = useState<boolean>(() => {
-    if (initialDue.date === "") return false;
-    if (task) return task.allDay;
-    if (prefill?.allDay !== undefined) return prefill.allDay;
-    if (prefill?.due && /^\d{4}-\d{2}-\d{2}$/.test(prefill.due)) return true;
-    return false;
-  });
-  const [gradeWeight, setGradeWeight] = useState(
-    task?.gradeWeight != null
-      ? String(task.gradeWeight)
-      : prefill?.gradeWeight != null
-        ? String(prefill.gradeWeight)
-        : "",
-  );
-  const [url, setUrl] = useState(task?.url ?? prefill?.url ?? "");
+  const [dueTime, setDueTime] = useState(initialAllDay ? "" : initialDue.time);
   const [notes, setNotes] = useState(task?.notes ?? prefill?.notes ?? "");
   const [subtasks, setSubtasks] = useState<Subtask[]>(() =>
     (task?.subtasks ?? prefill?.subtasks ?? []).map((subtask) => ({ ...subtask })),
@@ -329,12 +336,20 @@ function TaskEditSheet({
       ? [...modules, activeModule]
       : modules;
 
+  const moduleSelectOptions: SelectOption<string>[] = [
+    { value: "", label: "No module" },
+    ...moduleOptions.map((mod) => ({
+      value: mod.id,
+      label: `${mod.code} — ${mod.name}`,
+    })),
+  ];
+
   const titleInvalid = showTitleError && title.trim() === "";
   const canSave = title.trim() !== "" && Boolean(semester) && !saving;
   const reminderDue =
     dueDate === ""
       ? null
-      : combineDateTime(dueDate, allDay || dueTime === "" ? "23:59" : dueTime);
+      : combineDateTime(dueDate, dueTime === "" ? "23:59" : dueTime);
 
   const addSubtask = () => {
     const text = subtaskInput.trim();
@@ -359,16 +374,9 @@ function TaskEditSheet({
       return;
     }
 
-    const weightNumber = gradeWeight.trim() === "" ? null : Number(gradeWeight);
-    const weight =
-      weightNumber !== null && Number.isFinite(weightNumber)
-        ? Math.min(100, Math.max(0, weightNumber))
-        : null;
-
     const noDate = dueDate === "";
-    const effectiveAllDay = noDate ? false : allDay || dueTime === "";
+    const effectiveAllDay = noDate ? false : dueTime === "";
     const due = noDate ? null : combineDateTime(dueDate, effectiveAllDay ? "23:59" : dueTime);
-    const cleanUrl = url.trim() === "" ? null : url.trim();
     const cleanSubtasks = subtasks
       .map((subtask) => ({ ...subtask, title: subtask.title.trim() }))
       .filter((subtask) => subtask.title.length > 0);
@@ -386,11 +394,9 @@ function TaskEditSheet({
           priority,
           due,
           allDay: effectiveAllDay,
-          gradeWeight: weight,
           focusDate,
           reminder: savedReminder,
           subtasks: cleanSubtasks,
-          url: cleanUrl,
           notes,
         });
       } else {
@@ -406,11 +412,9 @@ function TaskEditSheet({
           due,
           allDay: effectiveAllDay,
           start: prefill?.start ?? null,
-          gradeWeight: weight,
           focusDate,
           reminder: savedReminder,
           subtasks: cleanSubtasks,
-          url: cleanUrl,
           source: "manual",
           sourceRef: null,
           completedAt: status === "done" ? new Date().toISOString() : null,
@@ -509,71 +513,89 @@ function TaskEditSheet({
 
         {task && <TaskSourceNotices task={task} automationRule={automationRule} />}
 
-        <div className="surface-card flex flex-col gap-4 p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-            <Field label="Module" htmlFor={`${idPrefix}-module`}>
-              <Select
-                id={`${idPrefix}-module`}
-                value={moduleId ?? ""}
-                onChange={(event) => setModuleId(event.target.value || null)}
-              >
-                <option value="">No module</option>
-                {moduleOptions.map((mod) => (
-                  <option key={mod.id} value={mod.id}>
-                    {mod.code} — {mod.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+        <div className="surface-card divide-hairline">
+          <PropertyRow icon={BookOpen} label="Module">
+            <Select<string>
+              id={`${idPrefix}-module`}
+              ariaLabel="Module"
+              variant="ghost"
+              searchable
+              className={GHOST_CONTROL_CLASS}
+              value={moduleId ?? ""}
+              onChange={(value) => setModuleId(value || null)}
+              options={moduleSelectOptions}
+            />
+          </PropertyRow>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${idPrefix}-date`} optional>
-                Due
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id={`${idPrefix}-date`}
-                  type="date"
-                  value={dueDate}
-                  onChange={(event) => setDueDate(event.target.value)}
-                  className="min-w-0 flex-1"
-                  aria-label="Due date"
-                />
-                <div className="w-28 shrink-0 sm:w-[7.5rem]">
-                  <Input
-                    type="time"
-                    value={dueTime}
-                    onChange={(event) => setDueTime(event.target.value)}
-                    disabled={dueDate === "" || allDay}
-                    aria-label="Due time"
-                  />
-                </div>
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={dueDate === ""}
-                  onClick={() => {
-                    setDueDate("");
-                    setAllDay(false);
-                  }}
-                  className={clsx(PILL_BASE, pillClass(dueDate === ""))}
-                >
-                  <CalendarOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  No date
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={allDay}
-                  disabled={dueDate === ""}
-                  onClick={() => setAllDay((value) => !value)}
-                  className={clsx(PILL_BASE, pillClass(allDay))}
-                >
-                  All day
-                </button>
-              </div>
-            </div>
-          </div>
+          <PropertyRow icon={CalendarDays} label="Due">
+            <DatePicker
+              ariaLabel="Due date"
+              variant="ghost"
+              clearable
+              placeholder="No date"
+              className={GHOST_CONTROL_CLASS}
+              value={dueDate}
+              onChange={(value) => {
+                setDueDate(value);
+                if (value === "") setDueTime("");
+              }}
+            />
+            {dueDate !== "" && (
+              <TimePicker
+                ariaLabel="Due time"
+                variant="ghost"
+                emptyLabel="All day"
+                step={30}
+                className={GHOST_CONTROL_CLASS}
+                value={dueTime}
+                onChange={setDueTime}
+              />
+            )}
+          </PropertyRow>
+
+          <PropertyRow icon={Tag} label="Type">
+            <Select<TaskKind>
+              ariaLabel="Task type"
+              variant="ghost"
+              searchable
+              className={GHOST_CONTROL_CLASS}
+              value={kind}
+              onChange={setKind}
+              options={KIND_OPTIONS}
+            />
+          </PropertyRow>
+
+          <PropertyRow icon={Flag} label="Priority">
+            <Select<PriorityValue>
+              ariaLabel="Priority"
+              variant="ghost"
+              searchable={false}
+              className={GHOST_CONTROL_CLASS}
+              value={String(priority) as PriorityValue}
+              onChange={(value) => setPriority(Number(value) as Priority)}
+              options={PRIORITY_OPTIONS}
+            />
+          </PropertyRow>
+
+          <PropertyRow icon={CircleDot} label="Status">
+            <Select<TaskStatus>
+              ariaLabel="Status"
+              variant="ghost"
+              searchable={false}
+              className={GHOST_CONTROL_CLASS}
+              value={status}
+              onChange={setStatus}
+              options={STATUS_OPTIONS}
+            />
+          </PropertyRow>
+
+          <PropertyRow icon={Sun} label="Focus today">
+            <Switch
+              ariaLabel="Focus today"
+              checked={focusToday}
+              onChange={setFocusToday}
+            />
+          </PropertyRow>
 
           <TaskReminderField
             id={`${idPrefix}-reminder`}
@@ -583,126 +605,14 @@ function TaskEditSheet({
             due={reminderDue}
             now={now}
           />
-
-          <div className="flex flex-col gap-2">
-            <span className="label-mono">Type</span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Task type">
-              {TASK_KINDS.map((taskKind) => {
-                const meta = KIND_META[taskKind];
-                const Icon = meta.icon;
-                const selected = kind === taskKind;
-                return (
-                  <button
-                    key={taskKind}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setKind(taskKind)}
-                    className={clsx(CHIP_BASE, chipClass(selected))}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {meta.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className="label-mono">Priority</span>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Priority">
-              {PRIORITIES.map((p) => {
-                const selected = priority === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setPriority(p)}
-                    className={clsx(CHIP_BASE, "px-3", priorityChipClass(p, selected))}
-                  >
-                    <Flag
-                      className={clsx("h-3.5 w-3.5 shrink-0", flagClass(p))}
-                      fill="currentColor"
-                      aria-hidden="true"
-                    />
-                    {PRIORITY_META[p].label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
-        <div className="surface-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-          <div className="flex flex-col gap-2">
-            <span className="label-mono">Status</span>
-            <Tabs<TaskStatus>
-              className="[&_button]:h-11 sm:[&_button]:h-9"
-              options={STATUS_OPTIONS}
-              value={status}
-              onChange={setStatus}
-              ariaLabel="Status"
-            />
-          </div>
-          <button
-            type="button"
-            aria-pressed={focusToday}
-            onClick={() => setFocusToday((value) => !value)}
-            className={clsx(
-              "pressable inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ease-[var(--ease-out)] sm:h-9",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-              pillClass(focusToday),
-            )}
-          >
-            <Sun className={clsx("h-4 w-4", focusToday && "fill-current")} aria-hidden="true" />
-            Focus today
-          </button>
-        </div>
-
-        <div className="surface-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
-          <Field label="Grade weight" htmlFor={`${idPrefix}-weight`} optional hint="% of final grade">
-            <div className="relative">
-              <Input
-                id={`${idPrefix}-weight`}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="any"
-                placeholder="e.g. 15"
-                value={gradeWeight}
-                onChange={(event) => setGradeWeight(event.target.value)}
-                className="pr-8"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-text-faint">
-                %
-              </span>
-            </div>
-          </Field>
-
-          <Field label="Link" htmlFor={`${idPrefix}-url`} optional>
-            <Input
-              id={`${idPrefix}-url`}
-              type="url"
-              inputMode="url"
-              placeholder="https://…"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          </Field>
-        </div>
-
-        <div className="surface-card">
-          <div className="px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
-            <span className="label-mono">Subtasks</span>
-          </div>
+        <div className="flex flex-col gap-2">
+          <span className="label-mono">Subtasks</span>
           {subtasks.length > 0 && (
-            <ul className="divide-hairline border-t-[0.5px] border-hairline">
+            <ul className="divide-hairline">
               {subtasks.map((subtask) => (
-                <li
-                  key={subtask.id}
-                  className="flex min-h-[44px] items-center gap-2 px-4 py-1 sm:px-5"
-                >
+                <li key={subtask.id} className="flex min-h-[44px] items-center gap-2 py-1">
                   <Checkbox
                     size="sm"
                     checked={subtask.done}
@@ -733,9 +643,7 @@ function TaskEditSheet({
               ))}
             </ul>
           )}
-          <div
-            className="flex items-center gap-2 border-t-[0.5px] border-hairline px-4 py-3 sm:px-5"
-          >
+          <div className="flex items-center gap-2">
             <Input
               className="min-w-0 flex-1"
               value={subtaskInput}
@@ -751,14 +659,14 @@ function TaskEditSheet({
               aria-label="New subtask"
             />
             <Button
-              variant="secondary"
-              size="md"
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
               onClick={addSubtask}
               disabled={subtaskInput.trim() === ""}
+              aria-label="Add subtask"
               leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            >
-              Add
-            </Button>
+            />
           </div>
         </div>
 

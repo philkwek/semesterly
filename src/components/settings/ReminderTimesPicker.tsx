@@ -3,7 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { Plus, X } from "lucide-react";
-import { Button, Collapse, Input, Select } from "@/components/ui";
+import { Button, Collapse, NumberInput, Select } from "@/components/ui";
 import { KIND_META } from "@/lib/colors";
 import {
   MAX_REMINDERS,
@@ -39,6 +39,12 @@ const ADD_BUTTON =
 const REMOVE_CHIP =
   "pressable inline-flex h-11 items-center gap-1.5 rounded-full border border-border bg-surface pl-3 pr-2 text-[13px] font-medium text-text transition-colors ease-[var(--ease-out)] " +
   "hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9";
+
+const UNIT_OPTIONS: { value: ReminderUnit; label: string }[] = [
+  { value: "minutes", label: "Minutes" },
+  { value: "hours", label: "Hours" },
+  { value: "days", label: "Days" },
+];
 
 export interface ReminderTimesPickerProps {
   reminders: ReminderByKind;
@@ -226,35 +232,31 @@ function ReminderKindRow({ kind, offsets, onUpdate }: ReminderKindRowProps) {
             <Collapse open={customOpen}>
               <form onSubmit={handleCustomSubmit} className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
+                  <NumberInput
                     min={1}
                     step={1}
-                    value={customAmount}
-                    onChange={(event) => {
-                      setCustomAmount(event.target.value);
+                    value={customAmount.trim() === "" ? null : Number(customAmount)}
+                    onChange={(next) => {
+                      setCustomAmount(next === null ? "" : String(next));
                       if (error) setError(null);
                     }}
                     placeholder="e.g. 2"
-                    aria-label={`Custom reminder amount for ${label}`}
+                    ariaLabel={`Custom reminder amount for ${label}`}
                     invalid={error !== null}
                     className="h-11 w-20 sm:h-9"
                   />
-                  <Select
-                    value={customUnit}
-                    onChange={(event) => {
-                      setCustomUnit(event.target.value as ReminderUnit);
-                      if (error) setError(null);
-                    }}
-                    aria-label={`Custom reminder unit for ${label}`}
-                    wrapperClassName="w-[7.5rem]"
-                    className="h-11 sm:h-9"
-                  >
-                    <option value="minutes">Minutes</option>
-                    <option value="hours">Hours</option>
-                    <option value="days">Days</option>
-                  </Select>
+                  <div className="w-[7.5rem]">
+                    <Select
+                      value={customUnit}
+                      onChange={(next) => {
+                        setCustomUnit(next);
+                        if (error) setError(null);
+                      }}
+                      options={UNIT_OPTIONS}
+                      ariaLabel={`Custom reminder unit for ${label}`}
+                      className="h-11 sm:h-9"
+                    />
+                  </div>
                   <Button
                     type="submit"
                     variant="secondary"

@@ -125,10 +125,8 @@ interface TaskSeed {
   due: ISODateTime | null;
   allDay: boolean;
   start?: ISODateTime | null;
-  gradeWeight?: number | null;
   focusDate?: string | null;
   subtasks?: Subtask[];
-  url?: string | null;
   source: Task["source"];
   sourceRef?: string | null;
   completedAt?: ISODateTime | null;
@@ -260,10 +258,8 @@ export function buildDemoData(now: Date = new Date()): BackendData {
       due: seed.due,
       allDay: seed.allDay,
       start: seed.start ?? null,
-      gradeWeight: seed.gradeWeight ?? null,
       focusDate: seed.focusDate ?? null,
       subtasks: seed.subtasks ?? [],
-      url: seed.url ?? null,
       source: seed.source,
       sourceRef: seed.sourceRef ?? null,
       createdAt: stamp,
@@ -330,13 +326,11 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 1,
     due: dt(-2),
     allDay: true,
-    gradeWeight: 10,
     subtasks: [
       subtask("demo-st-ip-1", "Read v1.3 requirements", true),
       subtask("demo-st-ip-2", "Implement deadlines + find-free-time", false),
       subtask("demo-st-ip-3", "Submit JAR and PR link", false),
     ],
-    url: "https://canvas.nus.edu.sg/courses/1002/assignments/5001",
     source: "canvas",
     sourceRef: "canvas:assignment:5001",
   });
@@ -350,7 +344,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 2,
     due: dt(-1),
     allDay: true,
-    gradeWeight: 5,
     subtasks: [
       subtask("demo-st-ps3-1", "Q1–Q3", true),
       subtask("demo-st-ps3-2", "Q4–Q6", false),
@@ -369,14 +362,12 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 1,
     due: dt(0),
     allDay: true,
-    gradeWeight: 8,
     focusDate: todayIso,
     subtasks: [
       subtask("demo-st-ps4-1", "Q1: Stack with two queues", true),
       subtask("demo-st-ps4-2", "Q2: Hash table collisions", false),
       subtask("demo-st-ps4-3", "Write up complexity analysis", false),
     ],
-    url: "https://canvas.nus.edu.sg/courses/1001/assignments/5003",
     source: "manual",
   });
   addTask({
@@ -390,7 +381,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     due: dt(0, "17:00"),
     allDay: false,
     focusDate: todayIso,
-    url: "https://canvas.nus.edu.sg/courses/1004/assignments/5004",
     source: "canvas",
     sourceRef: "canvas:assignment:5004",
   });
@@ -430,7 +420,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 1,
     due: dt(2, "10:00"),
     allDay: false,
-    gradeWeight: 15,
     source: "manual",
   });
   addTask({
@@ -455,7 +444,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 3,
     due: dt(4),
     allDay: true,
-    gradeWeight: 10,
     source: "manual",
   });
   addTask({
@@ -468,13 +456,11 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 2,
     due: dt(5),
     allDay: true,
-    gradeWeight: 20,
     subtasks: [
       subtask("demo-st-proj-1", "Agree on research question", true),
       subtask("demo-st-proj-2", "Find a suitable dataset", false),
       subtask("demo-st-proj-3", "Draft the proposal", false),
     ],
-    url: "https://canvas.nus.edu.sg/courses/1004/assignments/5005",
     source: "canvas",
     sourceRef: "canvas:assignment:5005",
   });
@@ -488,7 +474,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 2,
     due: dt(6),
     allDay: true,
-    gradeWeight: 5,
     source: "manual",
   });
   addTask({
@@ -501,7 +486,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 2,
     due: dt(7, "10:00"),
     allDay: false,
-    gradeWeight: 10,
     source: "manual",
   });
 
@@ -516,8 +500,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 2,
     due: dt(9, "17:00"),
     allDay: false,
-    gradeWeight: 15,
-    url: "https://canvas.nus.edu.sg/courses/1004/assignments/5006",
     source: "canvas",
     sourceRef: "canvas:assignment:5006",
   });
@@ -532,7 +514,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     due: dt(10, "20:00"),
     start: dt(10, "18:00"),
     allDay: false,
-    gradeWeight: 25,
     source: "manual",
   });
   addTask({
@@ -545,7 +526,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 3,
     due: dt(11),
     allDay: true,
-    gradeWeight: 15,
     source: "manual",
   });
   addTask({
@@ -559,7 +539,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     due: dt(12, "12:00"),
     start: dt(12, "09:00"),
     allDay: false,
-    gradeWeight: 30,
     source: "manual",
   });
 
@@ -574,7 +553,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 1,
     due: dt(-7),
     allDay: true,
-    gradeWeight: 8,
     completedAt: dt(-8, "18:00"),
     source: "manual",
   });
@@ -601,7 +579,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     priority: 2,
     due: dt(-8),
     allDay: true,
-    gradeWeight: 5,
     completedAt: dt(-9, "21:00"),
     source: "manual",
   });

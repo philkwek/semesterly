@@ -11,6 +11,7 @@ import {
   Select,
   Sheet,
   Textarea,
+  TimePicker,
   useToast,
 } from "@/components/ui";
 import type { NewRule } from "@/data/contract";
@@ -486,15 +487,16 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
               <Select
                 id={`${idPrefix}-module`}
                 value={moduleId ?? ""}
-                onChange={(event) => handleModuleChange(event.target.value || null)}
-              >
-                <option value="">No module</option>
-                {moduleOptions.map((mod) => (
-                  <option key={mod.id} value={mod.id}>
-                    {mod.code} — {mod.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(next) => handleModuleChange(next || null)}
+                options={[
+                  { value: "", label: "No module" },
+                  ...moduleOptions.map((mod) => ({
+                    value: mod.id,
+                    label: `${mod.code} — ${mod.name}`,
+                  })),
+                ]}
+                searchable
+              />
             </Field>
 
             <Field
@@ -512,18 +514,16 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
               <Select
                 id={`${idPrefix}-slot`}
                 value={activeSlot ? activeSlot.id : ""}
-                onChange={(event) => handleSlotChange(event.target.value || null)}
+                onChange={(next) => handleSlotChange(next || null)}
                 disabled={!moduleId || moduleSlots.length === 0}
-              >
-                <option value="">None</option>
-                {moduleSlots.map((slot) => (
-                  <option key={slot.id} value={slot.id}>
-                    {slot.lessonType}
-                    {slot.classNo ? ` (${slot.classNo})` : ""} · {WEEKDAY_SHORT[slot.day]}{" "}
-                    {slot.start}–{slot.end}
-                  </option>
-                ))}
-              </Select>
+                options={[
+                  { value: "", label: "None" },
+                  ...moduleSlots.map((slot) => ({
+                    value: slot.id,
+                    label: `${slot.lessonType}${slot.classNo ? ` (${slot.classNo})` : ""} · ${WEEKDAY_SHORT[slot.day]} ${slot.start}–${slot.end}`,
+                  })),
+                ]}
+              />
             </Field>
           </Card>
         </section>
@@ -653,39 +653,34 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <Field label="Due time" htmlFor={`${idPrefix}-time`}>
-                <Input
+                <TimePicker
                   id={`${idPrefix}-time`}
-                  type="time"
                   value={dueTime}
-                  onChange={(event) => setDueTime(event.target.value)}
-                  className="num"
+                  onChange={(next) => setDueTime(next)}
+                  step={15}
                 />
               </Field>
               <Field label="Task type" htmlFor={`${idPrefix}-kind`}>
                 <Select
                   id={`${idPrefix}-kind`}
                   value={kind}
-                  onChange={(event) => setKind(event.target.value as TaskKind)}
-                >
-                  {TASK_KINDS.map((taskKind) => (
-                    <option key={taskKind} value={taskKind}>
-                      {KIND_META[taskKind].label}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(next) => setKind(next)}
+                  options={TASK_KINDS.map((taskKind) => ({
+                    value: taskKind,
+                    label: KIND_META[taskKind].label,
+                  }))}
+                />
               </Field>
               <Field label="Priority" htmlFor={`${idPrefix}-priority`} className="col-span-2 sm:col-span-1">
                 <Select
                   id={`${idPrefix}-priority`}
                   value={String(priority)}
-                  onChange={(event) => setPriority(Number(event.target.value) as Priority)}
-                >
-                  {PRIORITIES.map((p) => (
-                    <option key={p} value={p}>
-                      {PRIORITY_META[p].label}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(next) => setPriority(Number(next) as Priority)}
+                  options={PRIORITIES.map((p) => ({
+                    value: String(p),
+                    label: PRIORITY_META[p].label,
+                  }))}
+                />
               </Field>
             </div>
 

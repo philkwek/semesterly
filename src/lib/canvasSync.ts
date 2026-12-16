@@ -73,10 +73,6 @@ export interface MergeCanvasResult {
   stats: CanvasMergeStats;
 }
 
-function normaliseUrl(url: string | null | undefined): string | null {
-  return url ? url : null;
-}
-
 /**
  * Merges Canvas assignments (and optionally calendar events) into tasks.
  * Existing tasks are matched by sourceRef and keep user-controlled fields
@@ -113,7 +109,6 @@ export function mergeCanvas(
     const moduleId = moduleForCourse(assignment.courseId);
     const title = assignment.name;
     const due = assignment.dueAt ?? null;
-    const url = normaliseUrl(assignment.htmlUrl);
 
     if (!prev) {
       const submitted = assignment.submitted;
@@ -129,7 +124,6 @@ export function mergeCanvas(
         due,
         allDay: false,
         subtasks: [],
-        url,
         source: "canvas",
         sourceRef: ref,
         createdAt: nowIso,
@@ -151,10 +145,6 @@ export function mergeCanvas(
     }
     if ((prev.due ?? null) !== due) {
       next.due = due;
-      changed = true;
-    }
-    if ((prev.url ?? null) !== url) {
-      next.url = url;
       changed = true;
     }
     if ((prev.moduleId ?? null) !== moduleId) {
@@ -187,7 +177,6 @@ export function mergeCanvas(
       const due = event.endAt ?? event.startAt;
       const start = event.startAt;
       const allDay = event.allDay;
-      const url = normaliseUrl(event.htmlUrl);
 
       if (!prev) {
         const task: Task = {
@@ -203,7 +192,6 @@ export function mergeCanvas(
           allDay,
           start,
           subtasks: [],
-          url,
           source: "canvas",
           sourceRef: ref,
           createdAt: nowIso,
@@ -232,10 +220,6 @@ export function mergeCanvas(
       }
       if (prev.allDay !== allDay) {
         next.allDay = allDay;
-        changed = true;
-      }
-      if ((prev.url ?? null) !== url) {
-        next.url = url;
         changed = true;
       }
       if ((prev.moduleId ?? null) !== moduleId) {

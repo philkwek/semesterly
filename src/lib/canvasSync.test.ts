@@ -236,7 +236,6 @@ describe("mergeCanvas: creating tasks", () => {
       priority: 3,
       due: "2027-01-20T15:59:00.000Z",
       allDay: false,
-      url: "https://canvas.nus.edu.sg/courses/101/assignments/1001",
       source: "canvas",
       sourceRef: "canvas:assignment:1001",
       createdAt: NOW_ISO,
@@ -282,7 +281,6 @@ describe("mergeCanvas: creating tasks", () => {
       status: "todo",
       priority: 3,
       notes: "",
-      url: "https://canvas.nus.edu.sg/courses/101/calendar_events/evt-1",
       createdAt: NOW_ISO,
       updatedAt: NOW_ISO,
     });
@@ -407,11 +405,26 @@ describe("mergeCanvas: idempotency and preserving user fields", () => {
     expect(updated.updatedAt).toBe(NOW_ISO);
     expect(updated.title).toBe("Problem Set 1 (Revised)");
     expect(updated.due).toBe("2027-01-22T15:59:00.000Z");
-    expect(updated.url).toBe("https://canvas.nus.edu.sg/courses/101/assignments/1001?rev=2");
+    expect(updated).not.toHaveProperty("url");
     expect(updated.moduleId).toBe("mod-override");
     expect(updated.kind).toBe("assignment");
     expect(updated.sourceRef).toBe("canvas:assignment:1001");
     expect(updated.semesterId).toBe("sem-1");
+  });
+});
+
+describe("mergeCanvas: Canvas htmlUrl is not stored on tasks", () => {
+  it("ignores htmlUrl-only changes without creating updates", () => {
+    const first = mergeCanvas(makeResponse(), baseCtx());
+    const changed: CanvasAssignmentDTO = {
+      ...assignments[0],
+      htmlUrl: "https://canvas.nus.edu.sg/courses/101/assignments/1001?rev=3",
+    };
+    const resp = makeResponse({ assignments: [changed], events: [] });
+    const result = mergeCanvas(resp, baseCtx(first.toUpsert));
+    expect(result.toUpsert).toEqual([]);
+    expect(result.stats).toEqual({ created: 0, updated: 0, unchanged: 1 });
+    expect(result.toUpsert.every((task) => !("url" in task))).toBe(true);
   });
 });
 
@@ -519,7 +532,7 @@ describe("mergeCanvas: events", () => {
     expect(updated.title).toBe("Midterm Review Session (Moved)");
     expect(updated.due).toBe("2027-02-02T11:00:00+08:00");
     expect(updated.start).toBe("2027-02-02T09:00:00+08:00");
-    expect(updated.url).toBe("https://canvas.nus.edu.sg/courses/101/calendar_events/evt-1?moved=1");
+    expect(updated).not.toHaveProperty("url");
     expect(updated.moduleId).toBe("mod-override");
     expect(updated.updatedAt).toBe(NOW_ISO);
   });
