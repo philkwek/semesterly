@@ -22,18 +22,20 @@ export function PageHeader({ title, subtitle, actions, className, children }: Pa
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-3 sm:items-center">
-        <div className="min-w-0">
-          <h1 className="font-display truncate text-[26px] text-text sm:text-[32px]">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:items-center">
+        <div className="min-w-0 flex-1 basis-auto">
+          <h1 className="font-display text-[26px] text-text sm:text-[32px]">
             {title}
           </h1>
           {subtitle && (
-            <p className="num mt-1 truncate text-xs text-text-muted sm:mt-1.5 sm:text-[13px]">
+            <p className="num mt-1 text-xs text-text-muted sm:mt-1.5 sm:text-[13px]">
               {subtitle}
             </p>
           )}
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
+        )}
       </div>
       {children}
     </header>

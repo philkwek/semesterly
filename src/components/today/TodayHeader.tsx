@@ -22,7 +22,7 @@ export function TodayHeader() {
       subtitle={subtitle}
       actions={
         semester?.name ? (
-          <Badge tone="neutral" className="max-w-[10.5rem] sm:max-w-none">
+          <Badge tone="neutral" className="max-w-[calc(100vw-2rem)] sm:max-w-none">
             <span className="truncate">{semester.name}</span>
           </Badge>
         ) : undefined
