@@ -4,6 +4,20 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { X } from "lucide-react";
+import {
+  AnimatePresence,
+  animate,
+  motion,
+  useMotionValue,
+  useTransform,
+} from "motion/react";
+import {
+  FADE_FAST,
+  SPRING_DEFAULT,
+  SPRING_SHEET,
+  project,
+  rubberband,
+} from "@/lib/motion";
 
 export interface SheetProps {
   open: boolean;
@@ -41,10 +55,32 @@ function useMounted(): boolean {
   );
 }
 
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return () => {};
+      }
+      const mql = window.matchMedia("(min-width: 640px)");
+      mql.addEventListener("change", onStoreChange);
+      return () => mql.removeEventListener("change", onStoreChange);
+    },
+    () =>
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(min-width: 640px)").matches
+        : false,
+    () => false,
+  );
+}
+
+interface PointerSample {
+  y: number;
+  t: number;
+}
+
 /**
- * Responsive modal: bottom sheet with drag handle on mobile (<640px),
- * centered dialog on desktop. Escape / backdrop closes, focus is trapped,
- * background scroll is locked.
+ * Responsive modal: iOS-physics bottom sheet with 1:1 pointer-events drag-to-dismiss,
+ * rubber-banding, and velocity handoff on mobile (<640px); centered materialize dialog on desktop.
  */
 export function Sheet({
   open,
@@ -58,6 +94,7 @@ export function Sheet({
   ariaLabel,
 }: SheetProps) {
   const mounted = useMounted();
+  const isDesktop = useIsDesktop();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -66,13 +103,28 @@ export function Sheet({
     onCloseRef.current = onClose;
   });
 
-  // Drag-to-dismiss (mobile handle only).
-  const dragStartY = useRef<number | null>(null);
-  const [dragY, setDragY] = useState(0);
+  // 1:1 Pointer Events drag-to-dismiss state (mobile).
+  const dragY = useMotionValue(0);
+  const backdropScaleOpacity = useTransform(dragY, [0, 320], [1, 0.15]);
+  const dragSessionRef = useRef<{
+    pointerId: number;
+    startClientY: number;
+    startDragY: number;
+    samples: PointerSample[];
+  } | null>(null);
+  const [dismissedByDrag, setDismissedByDrag] = useState(false);
 
   const close = useCallback(() => {
     onCloseRef.current();
   }, []);
+
+  // Reset drag offset whenever the sheet opens.
+  useEffect(() => {
+    if (open) {
+      dragY.stop();
+      dragY.set(0);
+    }
+  }, [open, dragY]);
 
   // Escape, focus trap and body scroll lock.
   useEffect(() => {
@@ -137,100 +189,203 @@ export function Sheet({
     };
   }, [open, mounted]);
 
-  if (!mounted || !open) return null;
+  const handleDragPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isDesktop) return;
+    // Ignore clicks on interactive controls (e.g. Close button) inside the header.
+    if (
+      e.target instanceof Element &&
+      e.target.closest("button, a, input, select, textarea, [role='button']")
+    ) {
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // Interruptible: stop any in-flight spring and continue from the live presentation value.
+    dragY.stop();
+    const now = performance.now();
+    dragSessionRef.current = {
+      pointerId: e.pointerId,
+      startClientY: e.clientY,
+      startDragY: dragY.get(),
+      samples: [{ y: e.clientY, t: now }],
+    };
+  };
+
+  const handleDragPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const session = dragSessionRef.current;
+    if (!session || session.pointerId !== e.pointerId) return;
+
+    const now = performance.now();
+    session.samples.push({ y: e.clientY, t: now });
+    // Keep a rolling 100ms window for release velocity.
+    while (session.samples.length > 2 && now - session.samples[0].t > 100) {
+      session.samples.shift();
+    }
+
+    const rawY = session.startDragY + (e.clientY - session.startClientY);
+    if (rawY >= 0) {
+      dragY.set(rawY);
+    } else {
+      // Soft rubber-band resistance when pulling upward past the resting detent.
+      dragY.set(rubberband(rawY, 180, 0.55));
+    }
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const session = dragSessionRef.current;
+    if (!session || session.pointerId !== e.pointerId) return;
+    dragSessionRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const currentY = dragY.get();
+    const samples = session.samples;
+    let velocity = 0;
+    if (samples.length >= 2) {
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const dt = (last.t - first.t) / 1000;
+      if (dt > 0.004) {
+        velocity = (last.y - first.y) / dt;
+      }
+    }
+
+    const panelHeight = panelRef.current?.offsetHeight ?? 400;
+    const projectedY = currentY + project(velocity, 0.992);
+    const shouldDismiss =
+      currentY > 12 &&
+      (projectedY > Math.min(panelHeight * 0.42, 160) || velocity > 650);
+
+    if (shouldDismiss) {
+      setDismissedByDrag(true);
+      animate(dragY, panelHeight + 48, {
+        type: "spring",
+        visualDuration: 0.26,
+        bounce: 0,
+        velocity,
+      });
+      close();
+    } else {
+      animate(dragY, 0, {
+        ...SPRING_SHEET,
+        velocity,
+      });
+    }
+  };
+
+  if (!mounted) return null;
 
   const hasHeader = Boolean(title || description || !hideClose);
 
   const dialog = (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-      {/* Backdrop */}
-      <div
-        onClick={close}
-        aria-hidden="true"
-        className="absolute inset-0 cursor-default bg-black/30 animate-fade-in"
-      />
+    <AnimatePresence onExitComplete={() => setDismissedByDrag(false)}>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+          {/* Backdrop */}
+          <motion.div
+            onClick={close}
+            aria-hidden="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={FADE_FAST}
+            style={!isDesktop ? { opacity: backdropScaleOpacity } : undefined}
+            className="absolute inset-0 cursor-default bg-black/30"
+          />
 
-      {/* Panel */}
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-        aria-label={!title ? (ariaLabel ?? "Dialog") : undefined}
-        tabIndex={-1}
-        style={dragY > 0 ? { transform: `translateY(${dragY}px)` } : undefined}
-        className={clsx(
-          "relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden bg-surface text-text shadow-float outline-none",
-          "rounded-t-[22px] animate-slide-up sm:max-w-lg sm:rounded-[20px] sm:animate-materialize",
-          dragY === 0 && "sm:transition-transform",
-          className,
-        )}
-      >
-        {/* Drag handle (mobile only) */}
-        <div
-          className="flex shrink-0 touch-none justify-center pb-1 pt-2.5 sm:hidden"
-          onTouchStart={(e) => {
-            dragStartY.current = e.touches[0]?.clientY ?? null;
-          }}
-          onTouchMove={(e) => {
-            if (dragStartY.current == null) return;
-            const y = e.touches[0]?.clientY ?? dragStartY.current;
-            setDragY(Math.max(0, y - dragStartY.current));
-          }}
-          onTouchEnd={() => {
-            if (dragY > 90) {
-              dragStartY.current = null;
-              setDragY(0);
-              close();
-            } else {
-              dragStartY.current = null;
-              setDragY(0);
+          {/* Outer transition wrapper (handles symmetric enter/exit without conflicting with dragY) */}
+          <motion.div
+            initial={
+              isDesktop
+                ? { opacity: 0, scale: 0.95, filter: "blur(6px)" }
+                : { y: "100%" }
             }
-          }}
-          onTouchCancel={() => {
-            dragStartY.current = null;
-            setDragY(0);
-          }}
-        >
-          <span className="h-[5px] w-9 rounded-full bg-border-strong" aria-hidden="true" />
-        </div>
-
-        {hasHeader && (
-          <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-1 sm:pt-5">
-            <div className="min-w-0">
-              {title && (
-                <h2 id={titleId} className="font-display text-[17px] text-text">
-                  {title}
-                </h2>
+            animate={
+              isDesktop
+                ? { opacity: 1, scale: 1, filter: "blur(0px)" }
+                : { y: 0 }
+            }
+            exit={
+              isDesktop
+                ? { opacity: 0, scale: 0.96, filter: "blur(4px)", transition: { duration: 0.16, ease: [0.32, 0.72, 0, 1] } }
+                : dismissedByDrag
+                  ? { opacity: 0, transition: { duration: 0.22 } }
+                  : { y: "100%", transition: { duration: 0.26, ease: [0.32, 0.72, 0, 1] } }
+            }
+            transition={isDesktop ? SPRING_DEFAULT : SPRING_SHEET}
+            className="relative z-10 flex w-full justify-center sm:max-w-lg"
+          >
+            {/* Panel */}
+            <motion.div
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={title ? titleId : undefined}
+              aria-label={!title ? (ariaLabel ?? "Dialog") : undefined}
+              tabIndex={-1}
+              style={!isDesktop ? { y: dragY } : undefined}
+              className={clsx(
+                "relative flex max-h-[90dvh] w-full flex-col overflow-hidden bg-surface text-text shadow-float outline-none",
+                "rounded-t-[22px] sm:rounded-[20px]",
+                className,
               )}
-              {description && (
-                <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">{description}</p>
-              )}
-            </div>
-            {!hideClose && (
-              <button
-                type="button"
-                onClick={close}
-                aria-label="Close"
-                className="-mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text-muted transition-colors hover:text-text active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 sm:w-9"
+            >
+              {/* Drag handle (mobile only) */}
+              <div
+                className="flex shrink-0 touch-none justify-center pb-1 pt-2.5 sm:hidden"
+                onPointerDown={handleDragPointerDown}
+                onPointerMove={handleDragPointerMove}
+                onPointerUp={finishDrag}
+                onPointerCancel={finishDrag}
               >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        )}
+                <span className="h-[5px] w-9 rounded-full bg-border-strong" aria-hidden="true" />
+              </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
-          {children}
+              {hasHeader && (
+                <div
+                  onPointerDown={handleDragPointerDown}
+                  onPointerMove={handleDragPointerMove}
+                  onPointerUp={finishDrag}
+                  onPointerCancel={finishDrag}
+                  className="flex shrink-0 touch-none items-start justify-between gap-3 px-5 pb-3 pt-1 sm:touch-auto sm:pt-5"
+                >
+                  <div className="min-w-0">
+                    {title && (
+                      <h2 id={titleId} className="font-display text-[17px] text-text">
+                        {title}
+                      </h2>
+                    )}
+                    {description && (
+                      <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">{description}</p>
+                    )}
+                  </div>
+                  {!hideClose && (
+                    <button
+                      type="button"
+                      onClick={close}
+                      aria-label="Close"
+                      className="pressable -mr-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9 sm:w-9"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
+                {children}
+              </div>
+
+              {footer && (
+                <div className="shrink-0 border-t-[0.5px] border-hairline bg-surface px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:pb-3">
+                  {footer}
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
         </div>
-
-        {footer && (
-          <div className="shrink-0 border-t-[0.5px] border-hairline bg-surface px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:pb-3">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 
   return createPortal(dialog, document.body);

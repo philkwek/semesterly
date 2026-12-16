@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import clsx from "clsx";
 import type { LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { SPRING_SNAPPY } from "@/lib/motion";
 
 export interface MenuItem {
   label: string;
@@ -36,8 +38,8 @@ interface MenuPosition {
 
 /**
  * Minimal dropdown menu: trigger button + items, closes on outside click / Escape.
- * The popup is portalled to the document body with fixed positioning so it is
- * never clipped by an overflow-hidden card or row.
+ * The popup is portalled to the document body with fixed positioning and scales
+ * symmetrically from its trigger anchor.
  */
 export function Menu({
   trigger,
@@ -54,8 +56,8 @@ export function Menu({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback((restoreFocus = false) => {
+    // Keep `position` intact so the exit animation stays anchored in place.
     setOpen(false);
-    setPosition(null);
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
 
@@ -159,13 +161,15 @@ export function Menu({
 
   const itemClass = (item: MenuItem) =>
     clsx(
-      "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-sm transition-colors",
+      "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-sm transition-[background-color,transform] duration-100 ease-[var(--ease-out)] active:scale-[0.98]",
       "focus-visible:bg-surface-2 focus-visible:outline-none",
       item.danger
         ? "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
         : "text-text hover:bg-surface-2",
       item.disabled && "pointer-events-none opacity-40",
     );
+
+  const placementOffset = position?.placement === "top" ? 6 : -6;
 
   return (
     <div ref={containerRef} className={clsx("relative inline-block", className)}>
@@ -180,7 +184,7 @@ export function Menu({
           setOpen((v) => !v);
         }}
         className={clsx(
-          "inline-flex h-11 w-11 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+          "pressable inline-flex h-11 w-11 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
           open && "bg-surface-2 text-text",
           triggerClassName,
         )}
@@ -188,76 +192,83 @@ export function Menu({
         {trigger}
       </button>
 
-      {open &&
-        typeof document !== "undefined" &&
+      {typeof document !== "undefined" &&
         createPortal(
-          <div
-            ref={menuRef}
-            role="menu"
-            aria-orientation="vertical"
-            style={{
-              top: position?.top ?? 0,
-              left: position?.left ?? 0,
-              visibility: position ? "visible" : "hidden",
-            }}
-            className={clsx(
-              "fixed z-50 min-w-[11rem] max-w-[min(18rem,calc(100vw-2rem))] rounded-[14px] bg-material-strong p-1 shadow-float backdrop-blur-xl backdrop-saturate-150 animate-scale-in",
-              position?.placement === "top"
-                ? align === "end"
-                  ? "origin-bottom-right"
-                  : "origin-bottom-left"
-                : align === "end"
-                  ? "origin-top-right"
-                  : "origin-top-left",
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                ref={menuRef}
+                role="menu"
+                aria-orientation="vertical"
+                initial={{ opacity: 0, scale: 0.92, y: placementOffset }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: placementOffset }}
+                transition={SPRING_SNAPPY}
+                style={{
+                  top: position?.top ?? 0,
+                  left: position?.left ?? 0,
+                  visibility: position ? "visible" : "hidden",
+                }}
+                className={clsx(
+                  "fixed z-50 min-w-[11rem] max-w-[min(18rem,calc(100vw-2rem))] rounded-[14px] bg-material-strong p-1 shadow-float backdrop-blur-xl backdrop-saturate-150",
+                  position?.placement === "top"
+                    ? align === "end"
+                      ? "origin-bottom-right"
+                      : "origin-bottom-left"
+                    : align === "end"
+                      ? "origin-top-right"
+                      : "origin-top-left",
+                )}
+              >
+                {items.map((item, index) => {
+                  const Icon = item.icon;
+                  const content = (
+                    <>
+                      {Icon && (
+                        <Icon
+                          className={clsx("h-4 w-4 shrink-0", item.danger ? "text-danger" : "text-text-muted")}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="truncate">{item.label}</span>
+                    </>
+                  );
+                  return (
+                    <div key={`${item.label}-${index}`} role="none">
+                      {item.separatorBefore && index > 0 && (
+                        <div className="mx-2 my-1 h-[0.5px] bg-hairline" role="separator" />
+                      )}
+                      {item.href && !item.disabled ? (
+                        <Link
+                          href={item.href}
+                          role="menuitem"
+                          className={itemClass(item)}
+                          onClick={() => close()}
+                        >
+                          {content}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-disabled={item.disabled || undefined}
+                          disabled={item.disabled}
+                          className={itemClass(item)}
+                          onClick={() => {
+                            if (item.disabled) return;
+                            close();
+                            item.onSelect?.();
+                          }}
+                        >
+                          {content}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </motion.div>
             )}
-          >
-            {items.map((item, index) => {
-              const Icon = item.icon;
-              const content = (
-                <>
-                  {Icon && (
-                    <Icon
-                      className={clsx("h-4 w-4 shrink-0", item.danger ? "text-danger" : "text-text-muted")}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="truncate">{item.label}</span>
-                </>
-              );
-              return (
-                <div key={`${item.label}-${index}`} role="none">
-                  {item.separatorBefore && index > 0 && (
-                    <div className="mx-2 my-1 h-[0.5px] bg-hairline" role="separator" />
-                  )}
-                  {item.href && !item.disabled ? (
-                    <Link
-                      href={item.href}
-                      role="menuitem"
-                      className={itemClass(item)}
-                      onClick={() => close()}
-                    >
-                      {content}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-disabled={item.disabled || undefined}
-                      disabled={item.disabled}
-                      className={itemClass(item)}
-                      onClick={() => {
-                        if (item.disabled) return;
-                        close();
-                        item.onSelect?.();
-                      }}
-                    >
-                      {content}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>,
+          </AnimatePresence>,
           document.body,
         )}
     </div>

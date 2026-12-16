@@ -10,7 +10,8 @@ import {
   useState,
 } from "react";
 import { X } from "lucide-react";
-import clsx from "clsx";
+import { AnimatePresence, motion } from "motion/react";
+import { SPRING_MOMENTUM, SPRING_SNAPPY, project } from "@/lib/motion";
 
 export interface ToastAction {
   label: string;
@@ -80,42 +81,56 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         aria-label="Notifications"
         className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:px-6"
       >
-        {toasts.map((item) => (
-          <div
-            key={item.id}
-            role="status"
-            className={clsx(
-              "pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-[16px] bg-material-strong py-2 pl-4 pr-1.5 text-text shadow-float backdrop-blur-xl backdrop-saturate-150 animate-toast-in sm:w-auto sm:min-w-[18rem]",
-            )}
-          >
-            <div className="min-w-0 flex-1 py-0.5">
-              <p className="truncate text-sm font-medium text-text">{item.title}</p>
-              {item.description && (
-                <p className="mt-0.5 text-xs leading-snug text-text-muted">{item.description}</p>
+        <AnimatePresence mode="popLayout">
+          {toasts.map((item) => (
+            <motion.div
+              key={item.id}
+              layout="position"
+              role="status"
+              initial={{ opacity: 0, y: 16, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.94, transition: SPRING_SNAPPY }}
+              transition={SPRING_MOMENTUM}
+              drag="y"
+              dragConstraints={{ top: 0 }}
+              dragElastic={{ top: 0.15, bottom: 0.6 }}
+              onDragEnd={(_, info) => {
+                const projected = info.offset.y + project(info.velocity.y, 0.99);
+                if (info.offset.y > 0 && (projected > 50 || info.velocity.y > 350)) {
+                  dismiss(item.id);
+                }
+              }}
+              className="pointer-events-auto flex w-full max-w-md touch-pan-x items-center gap-3 rounded-[16px] bg-material-strong py-2 pl-4 pr-1.5 text-text shadow-float backdrop-blur-xl backdrop-saturate-150 sm:w-auto sm:min-w-[18rem]"
+            >
+              <div className="min-w-0 flex-1 py-0.5">
+                <p className="truncate text-sm font-medium text-text">{item.title}</p>
+                {item.description && (
+                  <p className="mt-0.5 text-xs leading-snug text-text-muted">{item.description}</p>
+                )}
+              </div>
+              {item.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    item.action?.onClick();
+                    dismiss(item.id);
+                  }}
+                  className="pressable shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  {item.action.label}
+                </button>
               )}
-            </div>
-            {item.action && (
               <button
                 type="button"
-                onClick={() => {
-                  item.action?.onClick();
-                  dismiss(item.id);
-                }}
-                className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                onClick={() => dismiss(item.id)}
+                aria-label="Dismiss notification"
+                className="pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               >
-                {item.action.label}
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => dismiss(item.id)}
-              aria-label="Dismiss notification"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        ))}
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

@@ -21,7 +21,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
         "surface-card",
         !bare && "p-4 sm:p-5",
         interactive &&
-          "transition-[box-shadow,background-color] duration-150 hover:shadow-float focus-within:shadow-float",
+          "transition-[transform,box-shadow,background-color] duration-200 ease-[var(--ease-out)] hover:-translate-y-[1px] hover:shadow-float focus-within:shadow-float active:scale-[0.985]",
         className,
       )}
       {...rest}

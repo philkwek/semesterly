@@ -1,4 +1,8 @@
+"use client";
+
 import clsx from "clsx";
+import { motion } from "motion/react";
+import { SPRING_DEFAULT } from "@/lib/motion";
 
 export interface ProgressRingProps {
   /** Progress from 0 to 1 (values outside are clamped). */
@@ -60,7 +64,7 @@ export function ProgressRing({
           stroke={trackColor}
           strokeWidth={strokeWidth}
         />
-        <circle
+        <motion.circle
           cx={center}
           cy={center}
           r={radius}
@@ -69,8 +73,9 @@ export function ProgressRing({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          className="transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+          initial={false}
+          animate={{ strokeDashoffset: dashOffset }}
+          transition={SPRING_DEFAULT}
         />
       </svg>
       {hasChildren && (

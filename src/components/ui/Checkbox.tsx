@@ -2,6 +2,8 @@
 
 import clsx from "clsx";
 import { Check } from "lucide-react";
+import { motion } from "motion/react";
+import { SPRING_TACTILE } from "@/lib/motion";
 import type { ModuleColor } from "@/lib/types";
 import { moduleColor } from "@/lib/colors";
 
@@ -24,7 +26,7 @@ export interface CheckboxProps {
 }
 
 /**
- * Round "task completion" checkbox with an animated check mark.
+ * Round "task completion" checkbox with a spring-animated check mark.
  * Visual size stays compact while the hit area is expanded to ~44px.
  */
 export function Checkbox({
@@ -41,19 +43,21 @@ export function Checkbox({
   const checkedFill = color ? clsx(moduleColor(color).dot, "text-white") : "bg-accent text-accent-fg";
 
   return (
-    <button
+    <motion.button
       id={id}
       type="button"
       role="checkbox"
       aria-checked={checked}
       aria-label={ariaLabel ?? (checked ? "Mark as not done" : "Mark as done")}
       disabled={disabled}
+      whileTap={disabled ? undefined : { scale: 0.85 }}
+      transition={SPRING_TACTILE}
       onClick={(e) => {
         if (stopPropagation) e.stopPropagation();
         onChange(!checked);
       }}
       className={clsx(
-        "group relative inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color,transform] duration-200 ease-[var(--ease-out)] active:scale-90",
+        "group relative inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color] duration-200 ease-[var(--ease-out)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
         "disabled:cursor-not-allowed disabled:opacity-50",
         // Expand tap area without changing layout.
@@ -65,16 +69,23 @@ export function Checkbox({
         className,
       )}
     >
-      <Check
+      <motion.span
         aria-hidden="true"
-        strokeWidth={3.25}
-        className={clsx(
-          "transition-all duration-200 ease-out",
-          size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5",
-          checked ? "scale-100 opacity-100" : "scale-50 opacity-0",
-        )}
-      />
-    </button>
+        initial={false}
+        animate={{
+          scale: checked ? 1 : 0.45,
+          opacity: checked ? 1 : 0,
+        }}
+        transition={SPRING_TACTILE}
+        className="inline-flex items-center justify-center"
+      >
+        <Check
+          aria-hidden="true"
+          strokeWidth={3.25}
+          className={size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"}
+        />
+      </motion.span>
+    </motion.button>
   );
 }
 
