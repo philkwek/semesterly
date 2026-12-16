@@ -345,7 +345,7 @@ export function SemesterForm({
               onChange({ ...value, startDate: e.target.value })
             }
             invalid={Boolean(errors.startDate)}
-            className="min-w-0 flex-1"
+            className="min-w-0 sm:flex-1"
           />
           {snapped && !isMonday && (
             <Button

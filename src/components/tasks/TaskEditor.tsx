@@ -417,7 +417,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
                   className="min-w-0 flex-1"
                   aria-label="Due date"
                 />
-                <div className="w-[7.5rem] shrink-0">
+                <div className="w-28 shrink-0 sm:w-[7.5rem]">
                   <Input
                     type="time"
                     value={dueTime}

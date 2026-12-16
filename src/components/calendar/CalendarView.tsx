@@ -41,8 +41,9 @@ const VIEW_TABS: TabOption<CalendarViewMode>[] = [
   { value: "agenda", label: "Agenda", icon: List },
 ];
 
+// Slightly smaller on phones so the date controls fit beside the title.
 const ICON_BUTTON =
-  "pressable inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+  "pressable inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 function parseViewParam(value: string | null): CalendarViewMode | null {
   return value === "month" || value === "week" || value === "agenda" ? value : null;
@@ -154,8 +155,8 @@ export function CalendarView() {
       academic && academic.kind !== "before" && academic.kind !== "after"
         ? weekLabel(academic)
         : null;
-    title = `${range}${weekText ? ` · ${weekText}` : ""}`;
-    subtitle = semester?.name;
+    title = range;
+    subtitle = [weekText, semester?.name].filter(Boolean).join(" · ") || undefined;
   } else {
     title = "Agenda";
     subtitle = `${formatRangeHeading(selectedDate, addDays(selectedDate, AGENDA_RANGE_DAYS - 1))} · Next 30 days`;
@@ -175,8 +176,10 @@ export function CalendarView() {
       <PageHeader
         title={title}
         subtitle={subtitle}
+        inlineActions
+        titleClassName="text-[20px] text-balance min-[400px]:text-[24px]"
         actions={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -185,7 +188,12 @@ export function CalendarView() {
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-            <Button variant="secondary" size="md" className="px-4" onClick={() => goToDate(now)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="px-3 text-sm sm:h-11 sm:px-4 sm:text-[15px]"
+              onClick={() => goToDate(now)}
+            >
               Today
             </Button>
             <button

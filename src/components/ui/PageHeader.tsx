@@ -5,6 +5,13 @@ export interface PageHeaderProps {
   subtitle?: React.ReactNode;
   /** Right-aligned actions (buttons, menus, filters). */
   actions?: React.ReactNode;
+  /**
+   * Keep the actions on the title's row at every width. The title wraps inside
+   * its own column instead of pushing the actions onto a new line.
+   */
+  inlineActions?: boolean;
+  /** Extra classes for the h1, e.g. a smaller size for long titles. */
+  titleClassName?: string;
   className?: string;
   children?: React.ReactNode;
 }
@@ -13,7 +20,15 @@ export interface PageHeaderProps {
  * Page heading. Sticky with a blurred backdrop on mobile for good thumb ergonomics;
  * a plain heading block on desktop.
  */
-export function PageHeader({ title, subtitle, actions, className, children }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  inlineActions,
+  titleClassName,
+  className,
+  children,
+}: PageHeaderProps) {
   return (
     <header
       className={clsx(
@@ -22,9 +37,14 @@ export function PageHeader({ title, subtitle, actions, className, children }: Pa
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 sm:items-center">
-        <div className="min-w-0 flex-1 basis-auto">
-          <h1 className="font-display text-[26px] text-text sm:text-[32px]">
+      <div
+        className={clsx(
+          "flex justify-between gap-x-3 gap-y-2 sm:items-center",
+          inlineActions ? "flex-nowrap items-center" : "flex-wrap items-start",
+        )}
+      >
+        <div className={clsx("min-w-0 flex-1", !inlineActions && "basis-auto")}>
+          <h1 className={clsx("font-display text-[26px] text-text sm:text-[32px]", titleClassName)}>
             {title}
           </h1>
           {subtitle && (

@@ -201,6 +201,32 @@
     outline-offset: 2px;
   }
 
+  /* iOS Safari gives date/time inputs a native intrinsic width that ignores
+     their container, so they spill past card edges on narrow screens. Dropping
+     the native appearance lets them shrink like ordinary inputs; the picker
+     still opens on tap. */
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    /* Keeps an empty date input from collapsing in height on iOS. */
+    min-height: 1.5em;
+  }
+
+  input::-webkit-datetime-edit {
+    padding: 0;
+  }
+
   button,
   [role="button"] {
     cursor: pointer;

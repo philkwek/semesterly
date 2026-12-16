@@ -424,7 +424,7 @@ export function NusmodsImportPanel() {
               }
             }}
             invalid={Boolean(error)}
-            className="min-w-0 flex-1 font-mono"
+            className="min-w-0 font-mono sm:flex-1"
           />
           <Button
             variant="primary"
