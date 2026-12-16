@@ -481,7 +481,7 @@ export function NusmodsImportPanel() {
                           ariaLabel={`Include ${dto.code}`}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-mono text-sm font-medium text-text">
                               {dto.code}
                             </span>
@@ -503,7 +503,7 @@ export function NusmodsImportPanel() {
                               {dto.lessons.map((lesson, index) => (
                                 <li
                                   key={`${lesson.lessonType}-${lesson.classNo}-${lesson.day}-${lesson.start}-${index}`}
-                                  className="flex items-start gap-2.5"
+                                  className="flex items-center gap-2.5"
                                 >
                                   <Checkbox
                                     size="sm"
@@ -539,7 +539,7 @@ export function NusmodsImportPanel() {
                 })}
               </ul>
 
-              <div className="flex items-start gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+              <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
                 <Checkbox
                   checked={createAutomations}
                   onChange={setCreateAutomations}

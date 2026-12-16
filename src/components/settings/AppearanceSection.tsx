@@ -290,7 +290,7 @@ export function AppearanceSection() {
         </Field>
       </div>
 
-      <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
+      <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
           <p className="text-[15px] font-medium text-text">Show weekends</p>
           <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">

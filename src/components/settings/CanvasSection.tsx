@@ -273,7 +273,7 @@ export function CanvasPanel() {
         {"Canvas → Account → Settings → + New Access Token. The token is stored in your account and only sent to this app's server to talk to Canvas."}
       </p>
 
-      <div className="flex items-start gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+      <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
         <Checkbox
           checked={includeEvents}
           onChange={handleToggleEvents}

@@ -194,14 +194,13 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
           </div>
         }
       >
-        <div className="flex items-start gap-3 rounded-[10px] bg-surface-2 p-3">
+        <div className="flex items-center gap-3 rounded-[10px] bg-surface-2 p-3">
           <Checkbox
             checked={deleteFutureTasks}
             onChange={setDeleteFutureTasks}
             color="red"
             size="sm"
             ariaLabel="Also delete upcoming tasks created by this automation"
-            className="mt-0.5"
           />
           <button
             type="button"
