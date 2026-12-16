@@ -85,10 +85,6 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
         </div>
       )}
 
-      <div className="mb-4 lg:hidden">
-        <SettingsNav />
-      </div>
-
       <div className="lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-8">
         <aside className="hidden lg:block">
           <div className="sticky top-8">
