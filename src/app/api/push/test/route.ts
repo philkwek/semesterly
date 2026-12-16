@@ -3,6 +3,7 @@
 // signed-in user (authenticated with a Firebase ID token).
 
 import { getAdmin, isAdminConfigured } from "@/lib/server/firebaseAdmin";
+import { verifyIdToken } from "@/lib/server/firebaseIdToken";
 import type { StoredSubscription } from "@/lib/server/dispatch";
 import { isPushConfigured, sendPush } from "@/lib/server/push";
 
@@ -31,8 +32,7 @@ export async function POST(request: Request): Promise<Response> {
   let uid: string;
   try {
     admin = getAdmin();
-    const decoded = await admin.auth.verifyIdToken(match[1]);
-    uid = decoded.uid;
+    uid = await verifyIdToken(match[1]);
   } catch {
     return json({ error: "unauthorized" }, 401);
   }

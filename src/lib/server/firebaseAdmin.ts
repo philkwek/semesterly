@@ -1,6 +1,10 @@
 // Server-side Firebase Admin singleton. Nothing here touches env at module
 // load time so route handlers can be imported in tests and during builds
 // without credentials present.
+//
+// Deliberately no firebase-admin/auth: it pulls in jwks-rsa, which require()s the
+// ESM-only jose and crashes on Vercel's runtime. ID tokens are verified with
+// verifyIdToken() in ./firebaseIdToken.ts instead.
 
 import {
   cert,
@@ -10,12 +14,10 @@ import {
   type App,
   type ServiceAccount,
 } from "firebase-admin/app";
-import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 
 export interface AdminServices {
   db: Firestore;
-  auth: Auth;
 }
 
 export function isAdminConfigured(): boolean {
@@ -60,6 +62,6 @@ export function getAdmin(): AdminServices {
     app = initializeApp({ credential: cert(parseServiceAccount(raw)) });
   }
 
-  cached = { db: getFirestore(app), auth: getAuth(app) };
+  cached = { db: getFirestore(app) };
   return cached;
 }
