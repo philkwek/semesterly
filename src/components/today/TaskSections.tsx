@@ -3,10 +3,12 @@
 import { useMemo } from "react";
 import clsx from "clsx";
 import { AlertTriangle, CalendarClock, CircleCheck, Clock, type LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Badge, Card } from "@/components/ui";
 import { TaskRow } from "@/components/tasks";
 import { useSemester } from "@/hooks/useSemester";
 import { calendarDayDiff } from "@/lib/dates";
+import { SPRING_DEFAULT, SPRING_SNAPPY } from "@/lib/motion";
 import type { Module, Task } from "@/lib/types";
 import { SectionEmpty } from "./SectionEmpty";
 
@@ -78,21 +80,35 @@ function TaskSectionCard({
       </div>
 
       <Card bare className="overflow-hidden">
-        {tasks.length === 0 ? (
-          <SectionEmpty icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
-        ) : (
-          <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
-            {tasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                module={moduleById(task.moduleId)}
-                onOpen={onOpenTask}
-                compact
-              />
-            ))}
-          </div>
-        )}
+        <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
+          <AnimatePresence initial={false} mode="wait">
+            {tasks.length === 0 ? (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
+                transition={SPRING_SNAPPY}
+              >
+                <SectionEmpty icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
+              </motion.div>
+            ) : (
+              <div key="list" className="flex flex-col divide-hairline">
+                <AnimatePresence initial={false}>
+                  {tasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      module={moduleById(task.moduleId)}
+                      onOpen={onOpenTask}
+                      compact
+                    />
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+          </AnimatePresence>
+        </div>
       </Card>
     </section>
   );
@@ -128,20 +144,31 @@ export function TaskSections({ onOpenTask }: TaskSectionsProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      {overdue.length > 0 && (
-        <TaskSectionCard
-          title="Overdue"
-          icon={AlertTriangle}
-          tone="danger"
-          description="Do these first"
-          tasks={overdue}
-          moduleById={moduleById}
-          emptyIcon={CircleCheck}
-          emptyTitle="Nothing overdue"
-          emptyDescription="You are all caught up."
-          onOpenTask={onOpenTask}
-        />
-      )}
+      <AnimatePresence initial={false}>
+        {overdue.length > 0 && (
+          <motion.div
+            key="overdue-section"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={SPRING_DEFAULT}
+            className="overflow-hidden"
+          >
+            <TaskSectionCard
+              title="Overdue"
+              icon={AlertTriangle}
+              tone="danger"
+              description="Do these first"
+              tasks={overdue}
+              moduleById={moduleById}
+              emptyIcon={CircleCheck}
+              emptyTitle="Nothing overdue"
+              emptyDescription="You are all caught up."
+              onOpenTask={onOpenTask}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <TaskSectionCard
         title="Due today"

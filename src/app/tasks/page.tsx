@@ -3,7 +3,9 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button, EmptyState, PageHeader, Skeleton } from "@/components/ui";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { TaskFilters, TaskList } from "@/components/tasks";
 import type { TaskFiltersValue, TaskGroupBy, TaskStatusFilter } from "@/components/tasks";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
@@ -16,6 +18,7 @@ import type { TaskKind } from "@/lib/types";
 
 const VALID_KINDS = Object.keys(KIND_META) as TaskKind[];
 const FILTER_PARAM_NAMES = ["q", "module", "kind", "status", "group", "split"] as const;
+const GROUP_ORDER: TaskGroupBy[] = ["week", "module"];
 
 interface SearchParamsLike {
   get(name: string): string | null;
@@ -140,6 +143,7 @@ function TasksView() {
   const { openQuickAdd } = useQuickAdd();
 
   const queryKey = searchParams.toString();
+  const [transitionDir, setTransitionDir] = useState<1 | -1 | 0>(0);
   const [viewState, setViewState] = useState<FiltersViewState>(() =>
     viewStateForUrl(searchParams, queryKey),
   );
@@ -156,6 +160,13 @@ function TasksView() {
 
   const updateFilters = useCallback(
     (patch: Partial<TaskFiltersValue>) => {
+      if (patch.groupBy !== undefined && patch.groupBy !== filters.groupBy) {
+        setTransitionDir(
+          GROUP_ORDER.indexOf(patch.groupBy) > GROUP_ORDER.indexOf(filters.groupBy) ? 1 : -1,
+        );
+      } else if (patch.nested !== undefined && patch.nested !== filters.nested) {
+        setTransitionDir(0);
+      }
       const next: TaskFiltersValue = { ...filters, ...patch };
       const query = filtersToQuery(next);
       setViewState({ baseQuery: queryKey, query, filters: next, fromPrefs: false });
@@ -279,13 +290,31 @@ function TasksView() {
         modules={modules}
         counts={{ todo: todoCount, doing: doingCount, done: doneCount, all: tasks.length }}
       />
-      <TaskList
-        tasks={filtered}
-        groupBy={filters.groupBy}
-        nested={filters.nested}
-        emptyTitle={emptyTitle}
-        emptyDescription={emptyDescription}
-      />
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div
+          key={`${filters.groupBy}:${filters.nested ? "nested" : "flat"}`}
+          initial={
+            transitionDir === 0
+              ? { opacity: 0, y: 6 }
+              : { opacity: 0, x: transitionDir * 12 }
+          }
+          animate={{ opacity: 1, x: 0, y: 0 }}
+          exit={
+            transitionDir === 0
+              ? { opacity: 0, y: -4, transition: { duration: 0.12, ease: [0.32, 0.72, 0, 1] } }
+              : { opacity: 0, x: -transitionDir * 10, transition: { duration: 0.12, ease: [0.32, 0.72, 0, 1] } }
+          }
+          transition={SPRING_SNAPPY}
+        >
+          <TaskList
+            tasks={filtered}
+            groupBy={filters.groupBy}
+            nested={filters.nested}
+            emptyTitle={emptyTitle}
+            emptyDescription={emptyDescription}
+          />
+        </motion.div>
+      </AnimatePresence>
     </>
   );
 }

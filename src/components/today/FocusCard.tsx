@@ -3,7 +3,9 @@
 import { useMemo } from "react";
 import clsx from "clsx";
 import { Plus, Sun, Target } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Badge, Card } from "@/components/ui";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { TaskRow, useTaskActions } from "@/components/tasks";
 import { useSemester } from "@/hooks/useSemester";
 import { moduleColor } from "@/lib/colors";
@@ -76,30 +78,44 @@ export function FocusCard({ onOpenTask }: FocusCardProps) {
       </div>
 
       <Card bare className="overflow-hidden">
-        {focused.length === 0 ? (
-          <SectionEmpty
-            icon={Sun}
-            title="Nothing in focus yet"
-            description={
-              suggestions.length > 0
-                ? "Add a suggested task below, or pin any task from its menu."
-                : "Pin tasks you want to work on today from their menu."
-            }
-            className={clsx(suggestions.length > 0 ? "pb-4 pt-5" : "pb-7 pt-5")}
-          />
-        ) : (
-          <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
-            {focused.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                module={moduleById(task.moduleId)}
-                onOpen={onOpenTask}
-                compact
-              />
-            ))}
-          </div>
-        )}
+        <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
+          <AnimatePresence initial={false} mode="wait">
+            {focused.length === 0 ? (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
+                transition={SPRING_SNAPPY}
+              >
+                <SectionEmpty
+                  icon={Sun}
+                  title="Nothing in focus yet"
+                  description={
+                    suggestions.length > 0
+                      ? "Add a suggested task below, or pin any task from its menu."
+                      : "Pin tasks you want to work on today from their menu."
+                  }
+                  className={clsx(suggestions.length > 0 ? "pb-4 pt-5" : "pb-7 pt-5")}
+                />
+              </motion.div>
+            ) : (
+              <div key="list" className="flex flex-col divide-hairline">
+                <AnimatePresence initial={false}>
+                  {focused.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      module={moduleById(task.moduleId)}
+                      onOpen={onOpenTask}
+                      compact
+                    />
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+          </AnimatePresence>
+        </div>
 
         {suggestions.length > 0 && (
           <div className="border-t-[0.5px] border-hairline bg-bg-subtle px-4 py-3 sm:px-5">
@@ -108,36 +124,43 @@ export function FocusCard({ onOpenTask }: FocusCardProps) {
               Add to focus
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {suggestions.map((task) => {
-                const mod = moduleById(task.moduleId);
-                const dueLabel = task.due ? formatDue(task.due, now) : "";
-                return (
-                  <button
-                    key={task.id}
-                    type="button"
-                    onClick={() => {
-                      void setFocus(task, true);
-                    }}
-                    title={`Add "${task.title}" to today's focus${dueLabel ? ` · ${dueLabel}` : ""}`}
-                    className="pressable group inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs text-text-muted ring-1 ring-hairline transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:min-h-0"
-                  >
-                    <span
-                      className={clsx(
-                        "h-1.5 w-1.5 shrink-0 rounded-full",
-                        mod ? moduleColor(mod.color).dot : "bg-text-faint",
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="max-w-[11rem] truncate font-medium text-text">
-                      {task.title}
-                    </span>
-                    <Plus
-                      className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
+              <AnimatePresence mode="popLayout">
+                {suggestions.map((task) => {
+                  const mod = moduleById(task.moduleId);
+                  const dueLabel = task.due ? formatDue(task.due, now) : "";
+                  return (
+                    <motion.button
+                      key={task.id}
+                      layout="position"
+                      type="button"
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.88 }}
+                      transition={SPRING_SNAPPY}
+                      onClick={() => {
+                        void setFocus(task, true);
+                      }}
+                      title={`Add "${task.title}" to today's focus${dueLabel ? ` · ${dueLabel}` : ""}`}
+                      className="pressable group inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs text-text-muted ring-1 ring-hairline transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:min-h-0"
+                    >
+                      <span
+                        className={clsx(
+                          "h-1.5 w-1.5 shrink-0 rounded-full",
+                          mod ? moduleColor(mod.color).dot : "bg-text-faint",
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span className="max-w-[11rem] truncate font-medium text-text">
+                        {task.title}
+                      </span>
+                      <Plus
+                        className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100"
+                        aria-hidden="true"
+                      />
+                    </motion.button>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           </div>
         )}

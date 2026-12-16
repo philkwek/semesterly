@@ -2,6 +2,8 @@
 
 import { memo } from "react";
 import clsx from "clsx";
+import { motion } from "motion/react";
+import { SPRING_DEFAULT } from "@/lib/motion";
 import {
   CalendarDays,
   Cloud,
@@ -25,6 +27,7 @@ import { useTaskActions } from "./useTaskActions";
 const DAY_MS = 86_400_000;
 
 export interface TaskRowProps {
+  ref?: React.Ref<HTMLDivElement>;
   task: Task;
   module: Module | null;
   onOpen: (task: Task) => void;
@@ -39,6 +42,7 @@ export interface TaskRowProps {
  * task editor.
  */
 export const TaskRow = memo(function TaskRow({
+  ref,
   task,
   module,
   onOpen,
@@ -102,15 +106,26 @@ export const TaskRow = memo(function TaskRow({
   };
 
   return (
-    <div
-      onClick={handleRowClick}
-      className={clsx(
-        "group relative flex min-h-[44px] cursor-pointer items-center gap-2 px-4 transition-[transform,background-color] duration-150 ease-[var(--ease-out)] hover:bg-surface-2/60 sm:gap-3",
-        // Press feedback for the row itself, but not while a child control (checkbox, menu, link) is pressed.
-        "[&:active:not(:has(button:active,a:active))]:scale-[0.97]",
-        compact ? "py-2" : "py-3",
-      )}
+    <motion.div
+      ref={ref}
+      layout="position"
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: "auto" }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{
+        layout: SPRING_DEFAULT,
+        height: SPRING_DEFAULT,
+        opacity: { duration: 0.18, ease: [0.32, 0.72, 0, 1] },
+      }}
+      className="overflow-hidden"
     >
+      <div
+        onClick={handleRowClick}
+        className={clsx(
+          "group relative flex min-h-[44px] cursor-pointer items-center gap-2 px-4 transition-colors duration-150 ease-[var(--ease-out)] hover:bg-surface-2/60 active:bg-surface-2/90 sm:gap-3",
+          compact ? "py-2" : "py-3",
+        )}
+      >
       <StatusCheckbox
         status={task.status}
         onCycle={(next) => {
@@ -238,7 +253,8 @@ export const TaskRow = memo(function TaskRow({
           ariaLabel={`Actions for ${task.title}`}
         />
       </div>
-    </div>
+      </div>
+    </motion.div>
   );
 });
 

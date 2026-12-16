@@ -3,7 +3,9 @@
 import clsx from "clsx";
 import { ChevronDown, Funnel, Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Input, Menu, Tabs } from "@/components/ui";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import type { MenuItem, TabOption } from "@/components/ui";
 import { KIND_META, moduleColor } from "@/lib/colors";
 import type { ID, Module, TaskKind } from "@/lib/types";
@@ -91,16 +93,22 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
             aria-label="Search tasks"
             className="pl-9 pr-11"
           />
-          {value.search !== "" && (
-            <button
-              type="button"
-              onClick={() => onChange({ search: "" })}
-              aria-label="Clear search"
-              className="pressable absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-text-faint transition-colors ease-[var(--ease-out)] hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
+          <AnimatePresence>
+            {value.search !== "" && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.7 }}
+                transition={SPRING_SNAPPY}
+                onClick={() => onChange({ search: "" })}
+                aria-label="Clear search"
+                className="pressable absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-text-faint transition-colors ease-[var(--ease-out)] hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
 
         <div className="flex h-11 shrink-0 items-center rounded-full border border-border bg-surface pl-3">
@@ -171,9 +179,20 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
             type="button"
             aria-pressed={value.nested}
             onClick={() => onChange({ nested: !value.nested })}
-            className={clsx(CHIP_CLASS, value.nested ? CHIP_ACTIVE : CHIP_IDLE)}
+            className={clsx(CHIP_CLASS, "overflow-hidden", value.nested ? CHIP_ACTIVE : CHIP_IDLE)}
           >
-            {value.groupBy === "week" ? "Split by module" : "Split by week"}
+            <AnimatePresence initial={false} mode="popLayout">
+              <motion.span
+                key={value.groupBy}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={SPRING_SNAPPY}
+                className="inline-block"
+              >
+                {value.groupBy === "week" ? "Split by module" : "Split by week"}
+              </motion.span>
+            </AnimatePresence>
           </button>
         </div>
       </div>

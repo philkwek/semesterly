@@ -3,7 +3,9 @@
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import { ChevronRight, SquareCheck } from "lucide-react";
-import { EmptyState } from "@/components/ui";
+import { AnimatePresence, motion } from "motion/react";
+import { Collapse, EmptyState } from "@/components/ui";
+import { SPRING_DEFAULT, SPRING_SNAPPY } from "@/lib/motion";
 import { useSemester } from "@/hooks/useSemester";
 import { getAcademicWeek, weekLabel } from "@/lib/academic";
 import { moduleColor } from "@/lib/colors";
@@ -205,16 +207,6 @@ export function TaskList({
     setEditingTask(null);
   }, []);
 
-  if (tasks.length === 0) {
-    return (
-      <EmptyState
-        icon={SquareCheck}
-        title={emptyTitle ?? "No tasks yet"}
-        description={emptyDescription ?? "Add your first task to get started."}
-      />
-    );
-  }
-
   const renderHeader = (group: TaskGroup, id: string, level: 1 | 2) => {
     const isCollapsed = collapsed.has(id);
     const Heading = level === 1 ? "h2" : "h3";
@@ -233,13 +225,15 @@ export function TaskList({
           aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${group.label}`}
           className="flex min-h-[32px] w-full cursor-pointer items-center gap-1.5 rounded-md text-left transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          <ChevronRight
-            className={clsx(
-              "h-3.5 w-3.5 shrink-0 transition-transform duration-200 ease-[var(--ease-out)]",
-              !isCollapsed && "rotate-90",
-            )}
+          <motion.span
             aria-hidden="true"
-          />
+            initial={false}
+            animate={{ rotate: isCollapsed ? 0 : 90 }}
+            transition={SPRING_SNAPPY}
+            className="inline-flex shrink-0"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </motion.span>
           {group.dotClassName && (
             <span
               className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
@@ -255,40 +249,84 @@ export function TaskList({
 
   const renderRows = (rows: Task[]) => (
     <div className="surface-card divide-hairline overflow-hidden">
-      {rows.map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          module={moduleById(task.moduleId)}
-          onOpen={handleOpen}
-        />
-      ))}
+      <AnimatePresence initial={false}>
+        {rows.map((task) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            module={moduleById(task.moduleId)}
+            onOpen={handleOpen}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   );
 
   return (
     <>
-      {groups.map((group) => (
-        <section key={group.key} className="mb-6 last:mb-0">
-          {renderHeader(group, `${collapseScope}:${groupBy}:${group.key}`, 1)}
-          {!collapsed.has(`${collapseScope}:${groupBy}:${group.key}`) &&
-            (group.subgroups ? (
-              <div className="flex flex-col gap-4">
-                {group.subgroups.map((sub) => {
-                  const subId = `${collapseScope}:${groupBy}:${group.key}/${sub.key}`;
-                  return (
-                    <div key={sub.key}>
-                      {renderHeader(sub, subId, 2)}
-                      {!collapsed.has(subId) && renderRows(sub.tasks)}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              renderRows(group.tasks)
-            ))}
-        </section>
-      ))}
+      <AnimatePresence initial={false} mode="wait">
+        {tasks.length === 0 ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.12, ease: [0.32, 0.72, 0, 1] } }}
+            transition={SPRING_SNAPPY}
+          >
+            <EmptyState
+              icon={SquareCheck}
+              title={emptyTitle ?? "No tasks yet"}
+              description={emptyDescription ?? "Add your first task to get started."}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="groups"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.12, ease: [0.32, 0.72, 0, 1] } }}
+            transition={SPRING_SNAPPY}
+          >
+            <AnimatePresence initial={false}>
+              {groups.map((group) => {
+                const groupId = `${collapseScope}:${groupBy}:${group.key}`;
+                return (
+                  <motion.section
+                    key={group.key}
+                    layout="position"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.14 } }}
+                    transition={SPRING_DEFAULT}
+                    className="mb-6 last:mb-0"
+                  >
+                    {renderHeader(group, groupId, 1)}
+                    <Collapse open={!collapsed.has(groupId)}>
+                      {group.subgroups ? (
+                        <div className="flex flex-col gap-4">
+                          {group.subgroups.map((sub) => {
+                            const subId = `${groupId}/${sub.key}`;
+                            return (
+                              <div key={sub.key}>
+                                {renderHeader(sub, subId, 2)}
+                                <Collapse open={!collapsed.has(subId)}>
+                                  {renderRows(sub.tasks)}
+                                </Collapse>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        renderRows(group.tasks)
+                      )}
+                    </Collapse>
+                  </motion.section>
+                );
+              })}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <TaskEditor open={editorOpen} task={editingTask} onClose={handleClose} />
     </>

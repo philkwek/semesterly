@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { CalendarDays, Flag, Plus, SlidersHorizontal } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import {
   Badge,
   Button,
@@ -51,14 +53,15 @@ function normalizePrefillDue(due: string | undefined): { due: ISODateTime | null
  */
 export function QuickAddSheet() {
   const { open, prefill, close } = useQuickAdd();
-  if (!open) return null;
-  return <QuickAddSheetInner prefill={prefill} onClose={close} />;
+  return <QuickAddSheetInner open={open} prefill={prefill} onClose={close} />;
 }
 
 function QuickAddSheetInner({
+  open,
   prefill,
   onClose,
 }: {
+  open: boolean;
   prefill?: QuickAddPrefill;
   onClose: () => void;
 }) {
@@ -69,6 +72,17 @@ function QuickAddSheetInner({
   const [text, setText] = useState("");
   const [mode, setMode] = useState<"quick" | "full">("quick");
   const [fullPrefill, setFullPrefill] = useState<TaskPrefill | undefined>(undefined);
+  const prevOpenRef = useRef(false);
+
+  // Reset form state when opening (not on close) so the exit animation preserves content.
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      setText("");
+      setMode("quick");
+      setFullPrefill(undefined);
+    }
+    prevOpenRef.current = open;
+  }, [open]);
 
   const parsed = useMemo(() => parseQuickAdd(text, modules, now), [text, modules, now]);
   const prefillDue = useMemo(() => normalizePrefillDue(prefill?.due), [prefill?.due]);
@@ -153,12 +167,12 @@ function QuickAddSheetInner({
   };
 
   if (mode === "full") {
-    return <TaskEditor open task={null} prefill={fullPrefill} onClose={onClose} />;
+    return <TaskEditor open={open} task={null} prefill={fullPrefill} onClose={onClose} />;
   }
 
   return (
     <Sheet
-      open
+      open={open}
       onClose={onClose}
       title="Quick add"
       className="sm:max-w-lg"
@@ -230,27 +244,67 @@ function QuickAddSheetInner({
               {text.trim() ? draft.title : "New task"}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              {draftModule && <ModuleBadge module={draftModule} />}
-              <Badge tone="neutral">
-                <KindIcon className="h-3 w-3" aria-hidden="true" />
-                {kindMeta.label}
-              </Badge>
-              {draft.due && (
-                <Badge tone={dueTone}>
-                  <CalendarDays className="h-3 w-3" aria-hidden="true" />
-                  <span className="num">{formatDue(draft.due, now)}</span>
-                  {draft.allDay ? " · All day" : ""}
-                </Badge>
-              )}
-              <span
-                className={clsx(
-                  "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4",
-                  PRIORITY_META[draft.priority].className,
+              <AnimatePresence mode="popLayout">
+                {draftModule && (
+                  <motion.span
+                    key={`mod-${draftModule.id}`}
+                    layout="position"
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={SPRING_SNAPPY}
+                    className="inline-flex"
+                  >
+                    <ModuleBadge module={draftModule} />
+                  </motion.span>
                 )}
-              >
-                <Flag className="h-3 w-3" aria-hidden="true" />
-                {PRIORITY_META[draft.priority].label}
-              </span>
+                <motion.span
+                  key={`kind-${draft.kind}`}
+                  layout="position"
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  transition={SPRING_SNAPPY}
+                  className="inline-flex"
+                >
+                  <Badge tone="neutral">
+                    <KindIcon className="h-3 w-3" aria-hidden="true" />
+                    {kindMeta.label}
+                  </Badge>
+                </motion.span>
+                {draft.due && (
+                  <motion.span
+                    key={`due-${draft.due}-${draft.allDay}`}
+                    layout="position"
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={SPRING_SNAPPY}
+                    className="inline-flex"
+                  >
+                    <Badge tone={dueTone}>
+                      <CalendarDays className="h-3 w-3" aria-hidden="true" />
+                      <span className="num">{formatDue(draft.due, now)}</span>
+                      {draft.allDay ? " · All day" : ""}
+                    </Badge>
+                  </motion.span>
+                )}
+                <motion.span
+                  key={`prio-${draft.priority}`}
+                  layout="position"
+                  initial={{ opacity: 0, scale: 0.85 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  transition={SPRING_SNAPPY}
+                  className={clsx(
+                    "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4",
+                    PRIORITY_META[draft.priority].className,
+                  )}
+                >
+                  <Flag className="h-3 w-3" aria-hidden="true" />
+                  {PRIORITY_META[draft.priority].label}
+                </motion.span>
+              </AnimatePresence>
             </div>
           </div>
 
