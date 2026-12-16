@@ -111,7 +111,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
     <>
       <div
         className={clsx(
-          "flex items-start gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-4",
+          "flex items-center gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-4",
           !rule.enabled && "bg-surface-2/30",
         )}
       >
@@ -141,7 +141,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-2">
           <Switch
             checked={rule.enabled}
             onChange={(next) => {
