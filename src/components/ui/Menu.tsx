@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import clsx from "clsx";
 import type { LucideIcon } from "lucide-react";
@@ -27,8 +28,16 @@ export interface MenuProps {
   className?: string;
 }
 
+interface MenuPosition {
+  top: number;
+  left: number;
+  placement: "top" | "bottom";
+}
+
 /**
  * Minimal dropdown menu: trigger button + items, closes on outside click / Escape.
+ * The popup is portalled to the document body with fixed positioning so it is
+ * never clipped by an overflow-hidden card or row.
  */
 export function Menu({
   trigger,
@@ -39,21 +48,79 @@ export function Menu({
   className,
 }: MenuProps) {
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<MenuPosition | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback((restoreFocus = false) => {
     setOpen(false);
+    setPosition(null);
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
+
+  // Position the portalled menu next to its trigger, flipping/clamping to stay
+  // inside the viewport.
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const updatePosition = () => {
+      const triggerEl = triggerRef.current;
+      const menuEl = menuRef.current;
+      if (!triggerEl || !menuEl) return;
+
+      const triggerRect = triggerEl.getBoundingClientRect();
+      const menuRect = menuEl.getBoundingClientRect();
+      const margin = 8;
+      const gap = 6;
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+
+      const preferredLeft =
+        align === "end" ? triggerRect.right - menuRect.width : triggerRect.left;
+      const maxLeft = Math.max(margin, viewportWidth - menuRect.width - margin);
+      const left = Math.min(Math.max(preferredLeft, margin), maxLeft);
+
+      let top = triggerRect.bottom + gap;
+      let placement: MenuPosition["placement"] = "bottom";
+      if (
+        top + menuRect.height > viewportHeight - margin &&
+        triggerRect.top - gap - menuRect.height >= margin
+      ) {
+        top = triggerRect.top - gap - menuRect.height;
+        placement = "top";
+      }
+
+      setPosition((previous) =>
+        previous &&
+        previous.top === top &&
+        previous.left === left &&
+        previous.placement === placement
+          ? previous
+          : { top, left, placement },
+      );
+    };
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [align, open]);
 
   useEffect(() => {
     if (!open) return;
 
     const onPointerDown = (event: Event) => {
       const target = event.target;
-      if (target instanceof Node && containerRef.current?.contains(target)) return;
+      if (
+        target instanceof Node &&
+        (containerRef.current?.contains(target) || menuRef.current?.contains(target))
+      ) {
+        return;
+      }
       close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -108,7 +175,10 @@ export function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={ariaLabel}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) setPosition(null);
+          setOpen((v) => !v);
+        }}
         className={clsx(
           "inline-flex h-11 w-11 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
           open && "bg-surface-2 text-text",
@@ -118,64 +188,78 @@ export function Menu({
         {trigger}
       </button>
 
-      {open && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-orientation="vertical"
-          className={clsx(
-            "absolute z-50 mt-1.5 min-w-[11rem] max-w-[min(18rem,calc(100vw-2rem))] rounded-[14px] bg-material-strong p-1 shadow-float backdrop-blur-xl backdrop-saturate-150 animate-scale-in",
-            align === "end" ? "right-0 origin-top-right" : "left-0 origin-top-left",
-          )}
-        >
-          {items.map((item, index) => {
-            const Icon = item.icon;
-            const content = (
-              <>
-                {Icon && (
-                  <Icon
-                    className={clsx("h-4 w-4 shrink-0", item.danger ? "text-danger" : "text-text-muted")}
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="truncate">{item.label}</span>
-              </>
-            );
-            return (
-              <div key={`${item.label}-${index}`} role="none">
-                {item.separatorBefore && index > 0 && (
-                  <div className="mx-2 my-1 h-[0.5px] bg-hairline" role="separator" />
-                )}
-                {item.href && !item.disabled ? (
-                  <Link
-                    href={item.href}
-                    role="menuitem"
-                    className={itemClass(item)}
-                    onClick={() => close()}
-                  >
-                    {content}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-disabled={item.disabled || undefined}
-                    disabled={item.disabled}
-                    className={itemClass(item)}
-                    onClick={() => {
-                      if (item.disabled) return;
-                      close();
-                      item.onSelect?.();
-                    }}
-                  >
-                    {content}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-orientation="vertical"
+            style={{
+              top: position?.top ?? 0,
+              left: position?.left ?? 0,
+              visibility: position ? "visible" : "hidden",
+            }}
+            className={clsx(
+              "fixed z-50 min-w-[11rem] max-w-[min(18rem,calc(100vw-2rem))] rounded-[14px] bg-material-strong p-1 shadow-float backdrop-blur-xl backdrop-saturate-150 animate-scale-in",
+              position?.placement === "top"
+                ? align === "end"
+                  ? "origin-bottom-right"
+                  : "origin-bottom-left"
+                : align === "end"
+                  ? "origin-top-right"
+                  : "origin-top-left",
+            )}
+          >
+            {items.map((item, index) => {
+              const Icon = item.icon;
+              const content = (
+                <>
+                  {Icon && (
+                    <Icon
+                      className={clsx("h-4 w-4 shrink-0", item.danger ? "text-danger" : "text-text-muted")}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </>
+              );
+              return (
+                <div key={`${item.label}-${index}`} role="none">
+                  {item.separatorBefore && index > 0 && (
+                    <div className="mx-2 my-1 h-[0.5px] bg-hairline" role="separator" />
+                  )}
+                  {item.href && !item.disabled ? (
+                    <Link
+                      href={item.href}
+                      role="menuitem"
+                      className={itemClass(item)}
+                      onClick={() => close()}
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-disabled={item.disabled || undefined}
+                      disabled={item.disabled}
+                      className={itemClass(item)}
+                      onClick={() => {
+                        if (item.disabled) return;
+                        close();
+                        item.onSelect?.();
+                      }}
+                    >
+                      {content}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
