@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { AppProviders } from "@/data/provider";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -73,6 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </QuickAddProvider>
           </ToastProvider>
         </AppProviders>
+        <Analytics />
       </body>
     </html>
   );
