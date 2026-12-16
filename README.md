@@ -43,7 +43,13 @@ Restart `npm run dev`. The Account section in Settings now shows "Sign in with G
 
 ## Deploy
 
-The Canvas and NUSMods endpoints are server routes (`src/app/api/**`), so deploy somewhere that runs Next.js: **Vercel** (free) is the easiest. Import the repo, add the same `NEXT_PUBLIC_FIREBASE_*` env vars, deploy, then add the Vercel domain to Firebase's authorized domains. Firebase App Hosting also works but needs the Blaze plan.
+Hosted on **Vercel** ([vercel.json](vercel.json) pins serverless functions for `/api/canvas/*`, `/api/nusmods`, and `/api/version` to Singapore `sin1`):
+
+1. Import the repository in Vercel (Next.js 16 is auto-detected) and add the 6 `NEXT_PUBLIC_FIREBASE_*` environment variables.
+2. Pushing to `main` deploys automatically via Vercel's GitHub integration; GitHub Actions ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)) runs `typecheck`, `lint`, and `test`.
+3. Add your Vercel domain (e.g. `*.vercel.app`) under **Firebase Console → Authentication → Settings → Authorized domains**.
+
+Firebase is used only for Authentication and Cloud Firestore (the free Spark plan is sufficient).
 
 ## Canvas
 
