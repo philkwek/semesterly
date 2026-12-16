@@ -159,7 +159,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
             <div className="flex flex-col gap-4">
               <p className="text-[13px] leading-relaxed text-text-muted">
                 First, pick your school and the Monday where teaching week 1 starts.
-                We've guessed your semester for today.
+                We’ve guessed your semester for today.
               </p>
               <SemesterForm
                 value={form}

@@ -40,7 +40,7 @@ export function TodayOnboarding() {
           Set up your semester
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-text-muted">
-          Tell Semesterly which semester you're in and it will combine your timetable,
+          Tell Semesterly which semester you’re in and it will combine your timetable,
           deadlines and weekly work in one place.
         </p>
       </div>
