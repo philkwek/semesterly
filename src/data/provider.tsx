@@ -61,7 +61,7 @@ function emptySnapshot(ready: boolean): DataSnapshot {
 }
 
 /** Graphite --bg tokens as hex, for <meta name="theme-color">. Matches layout.tsx. */
-const THEME_COLOR = { light: "#f7f6f3", dark: "#0f0e0c" } as const;
+const THEME_COLOR = { light: "#efeeea", dark: "#0f0e0c" } as const;
 
 function definedProps<T extends object>(source: T): Partial<T> {
   const out: Partial<T> = {};
