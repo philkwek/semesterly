@@ -38,13 +38,13 @@ export function TodayView() {
       ) : (
         <>
           <WeekStrip />
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
-            <div className="flex flex-col gap-5">
+          <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-2 lg:items-start">
+            <div className="flex flex-col gap-8 sm:gap-10">
               <ClassesCard />
               <FocusCard onOpenTask={openTask} />
               <TaskSections onOpenTask={openTask} />
             </div>
-            <div className="flex flex-col gap-5 lg:sticky lg:top-8">
+            <div className="flex flex-col gap-8 sm:gap-10 lg:sticky lg:top-8">
               <ModuleProgress />
             </div>
           </div>
