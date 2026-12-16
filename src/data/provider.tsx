@@ -59,6 +59,9 @@ function emptySnapshot(ready: boolean): DataSnapshot {
   return { ready, ...emptyData() };
 }
 
+/** Graphite --bg tokens as hex, for <meta name="theme-color">. Matches layout.tsx. */
+const THEME_COLOR = { light: "#f7f6f3", dark: "#0f0e0c" } as const;
+
 function definedProps<T extends object>(source: T): Partial<T> {
   const out: Partial<T> = {};
   for (const key of Object.keys(source) as Array<keyof T>) {
@@ -642,6 +645,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
     const applyTheme = () => {
       const effective = theme === "system" ? (media?.matches ? "dark" : "light") : theme;
       root.dataset.theme = effective;
+      // Keep the browser / installed-app chrome in step with an explicit theme choice.
+      document
+        .querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
+        .forEach((meta) => {
+          meta.content = THEME_COLOR[effective];
+        });
     };
 
     applyTheme();
