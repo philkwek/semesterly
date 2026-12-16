@@ -377,6 +377,7 @@ export function SemesterForm({
                 onChange({ ...value, acadYear: e.target.value })
               }
               invalid={Boolean(errors.acadYear)}
+              className="num"
             />
           </Field>
 
@@ -434,6 +435,7 @@ export function SemesterForm({
                   });
                 }}
                 invalid={Boolean(errors.teachingWeeks)}
+                className="num"
               />
             </Field>
 
@@ -482,22 +484,22 @@ export function SemesterForm({
                   });
                 }}
                 invalid={Boolean(errors.examWeeks)}
+                className="num"
               />
             </Field>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl border border-border bg-bg-subtle px-3.5 py-3">
+          <div className="flex items-start gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
             <Checkbox
               checked={value.hasReadingWeek}
               onChange={(checked) =>
                 onChange({ ...value, hasReadingWeek: checked })
               }
-              color="indigo"
               ariaLabel="Include reading week"
             />
             <div className="min-w-0">
-              <p className="text-sm font-medium text-text">Reading week</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
+              <p className="text-[15px] font-medium text-text">Reading week</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
                 Add a study week after the last teaching week, before exams.
               </p>
             </div>
@@ -506,10 +508,8 @@ export function SemesterForm({
       )}
 
       {preview ? (
-        <div className="rounded-xl border border-border bg-bg-subtle px-3.5 py-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-text-faint">
-            Timeline preview
-          </p>
+        <div className="rounded-xl bg-surface-2 px-3.5 py-3">
+          <p className="label-mono">Timeline preview</p>
           <p className="mt-1 text-[13px] leading-relaxed text-text">{preview}</p>
         </div>
       ) : errors.startDate ? (
@@ -566,7 +566,7 @@ export function SemesterEditor({ semester }: SemesterEditorProps) {
         errors={errors}
         idPrefix="semester-edit"
       />
-      <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+      <div className="flex items-center justify-end gap-2 border-t-[0.5px] border-hairline pt-4">
         <Button
           type="submit"
           variant="primary"

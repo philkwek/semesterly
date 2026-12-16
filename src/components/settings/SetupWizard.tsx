@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Check, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useData } from "@/data/provider";
 import { Button, Card, useToast } from "@/components/ui";
 import type { ID } from "@/lib/types";
@@ -88,23 +88,23 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
 
   return (
     <section aria-labelledby="setup-title" className="scroll-mt-24 lg:scroll-mt-6">
-      <Card className="border-accent/30">
+      <Card>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <span
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"
+              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
               aria-hidden="true"
             >
-              <Sparkles className="h-4 w-4" />
+              <Sparkles className="h-4 w-4" strokeWidth={1.9} />
             </span>
             <div className="min-w-0">
               <h2
                 id="setup-title"
-                className="text-[15px] font-semibold tracking-tight text-text"
+                className="font-display text-[17px] text-text"
               >
                 Set up Semesterly
               </h2>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+              <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
                 Three quick steps — you can change everything later in Settings.
               </p>
             </div>
@@ -116,51 +116,43 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
           )}
         </div>
 
-        <ol className="mt-4 flex items-center gap-2" aria-label="Setup steps">
-          {STEPS.map((item, index) => {
-            const active = step === item.number;
-            const done = step > item.number;
-            return (
-              <li
-                key={item.number}
-                className="flex min-w-0 flex-1 items-center gap-2"
-              >
-                <span
-                  className={clsx(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold",
-                    active
-                      ? "border-accent bg-accent text-accent-fg"
-                      : done
-                        ? "border-accent/30 bg-accent-soft text-accent"
-                        : "border-border bg-surface-2 text-text-muted",
-                  )}
-                  aria-hidden="true"
-                >
-                  {done ? (
-                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                  ) : (
-                    item.number
-                  )}
-                </span>
-                <span
-                  aria-current={active ? "step" : undefined}
-                  className={clsx(
-                    "truncate text-xs font-medium",
-                    active ? "text-text" : "text-text-muted",
-                  )}
-                >
-                  {item.label}
-                </span>
-                {index < STEPS.length - 1 && (
-                  <span
-                    className="hidden h-px flex-1 bg-border sm:block"
-                    aria-hidden="true"
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <div className="mt-4 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="num text-xs font-medium text-text-muted">
+              Step {step} of {STEPS.length}
+            </p>
+            <ol
+              className="flex items-center gap-2.5 sm:gap-3"
+              aria-label="Setup steps"
+            >
+              {STEPS.map((item) => {
+                const active = step === item.number;
+                return (
+                  <li key={item.number} className="shrink-0">
+                    <span
+                      aria-current={active ? "step" : undefined}
+                      className={clsx(
+                        "text-xs font-medium transition-colors duration-200 ease-[var(--ease-out)]",
+                        active ? "text-text" : "text-text-faint",
+                      )}
+                    >
+                      {item.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <div
+            className="h-1 w-full overflow-hidden rounded-full bg-surface-2"
+            aria-hidden="true"
+          >
+            <div
+              className="h-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
+              style={{ transform: `scaleX(${step / STEPS.length})` }}
+            />
+          </div>
+        </div>
 
         <div className="mt-5">
           {step === 1 && (
@@ -176,7 +168,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 idPrefix="setup-semester"
                 variant="basic"
               />
-              <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+              <div className="flex items-center justify-end gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="primary"
                   loading={saving}
@@ -196,7 +188,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 NUSMods share link. You can also add modules manually later.
               </p>
               <NusmodsImportPanel />
-              <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="ghost"
                   onClick={() => setStep(1)}
@@ -224,7 +216,7 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
                 Settings.
               </p>
               <CanvasPanel />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t-[0.5px] border-hairline pt-4">
                 <Button
                   variant="ghost"
                   onClick={() => setStep(2)}

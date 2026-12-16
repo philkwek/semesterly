@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BellRing, Monitor, Moon, Palette, Sun } from "lucide-react";
+import clsx from "clsx";
 import { useData } from "@/data/provider";
 import {
   Badge,
@@ -9,9 +10,7 @@ import {
   Checkbox,
   Field,
   Select,
-  Tabs,
   useToast,
-  type TabOption,
 } from "@/components/ui";
 import { SettingsSection } from "./SettingsSection";
 
@@ -20,7 +19,11 @@ type PermissionState = NotificationPermission | "unsupported";
 
 const THEME_STORAGE_KEY = "semesterly:theme";
 
-const THEME_OPTIONS: TabOption<ThemeOption>[] = [
+const THEME_OPTIONS: Array<{
+  value: ThemeOption;
+  label: string;
+  icon: typeof Monitor;
+}> = [
   { value: "system", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
@@ -126,104 +129,130 @@ export function AppearanceSection() {
       description="Theme, week view and deadline reminders."
       icon={Palette}
     >
-      <div className="flex flex-col gap-5">
+      <div className="px-4 py-4 sm:px-5">
         <Field label="Theme" hint="System follows your device appearance.">
-          <div>
-            <Tabs<ThemeOption>
-              options={THEME_OPTIONS}
-              value={settings.theme}
-              onChange={handleTheme}
-              ariaLabel="Theme"
-            />
+          <div
+            role="tablist"
+            aria-label="Theme"
+            className="grid grid-cols-3 gap-2 sm:max-w-sm"
+          >
+            {THEME_OPTIONS.map((option) => {
+              const active = settings.theme === option.value;
+              const Icon = option.icon;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleTheme(option.value)}
+                  className={clsx(
+                    "pressable flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-[13px] font-medium transition-[color,background-color,box-shadow] duration-200 ease-[var(--ease-out)]",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    active
+                      ? "bg-surface text-text ring-2 ring-accent"
+                      : "bg-surface-2 text-text-muted ring-1 ring-hairline hover:text-text",
+                  )}
+                >
+                  <Icon
+                    className={clsx(
+                      "h-4 w-4 shrink-0",
+                      active ? "text-accent" : "text-text-muted",
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{option.label}</span>
+                </button>
+              );
+            })}
           </div>
         </Field>
+      </div>
 
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-bg-subtle px-3.5 py-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-text">Show weekends</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
-              Include Saturday and Sunday in the week view.
-            </p>
-          </div>
-          <Checkbox
-            checked={settings.showWeekends}
-            onChange={handleShowWeekends}
-            color="indigo"
-            ariaLabel="Show weekends"
-          />
+      <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium text-text">Show weekends</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+            Include Saturday and Sunday in the week view.
+          </p>
         </div>
+        <Checkbox
+          checked={settings.showWeekends}
+          onChange={handleShowWeekends}
+          ariaLabel="Show weekends"
+        />
+      </div>
 
-        <div className="flex flex-col gap-3">
-          <Field
-            label="Notify me before deadlines"
-            htmlFor="notify-before"
-            hint="Reminders are sent as browser notifications while the app is open. Choose Off to disable."
+      <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+        <Field
+          label="Notify me before deadlines"
+          htmlFor="notify-before"
+          hint="Reminders are sent as browser notifications while the app is open. Choose Off to disable."
+        >
+          <Select
+            id="notify-before"
+            value={String(settings.notifyMinutesBefore)}
+            onChange={(e) => handleNotifyChange(Number(e.target.value))}
+            wrapperClassName="sm:max-w-xs"
           >
-            <Select
-              id="notify-before"
-              value={String(settings.notifyMinutesBefore)}
-              onChange={(e) => handleNotifyChange(Number(e.target.value))}
-              wrapperClassName="sm:max-w-xs"
-            >
-              {notifyOptions.map((option) => (
-                <option key={option.value} value={String(option.value)}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
+            {notifyOptions.map((option) => (
+              <option key={option.value} value={String(option.value)}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-bg-subtle px-3.5 py-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-text">
-                  Browser notifications
-                </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
-                  Deadline reminders appear while Semesterly is open in a tab.
-                </p>
-              </div>
-              {permission === "granted" ? (
-                <Badge tone="success">Allowed</Badge>
-              ) : permission === "denied" ? (
-                <Badge tone="danger">Blocked</Badge>
-              ) : permission === "default" ? (
-                <Badge tone="neutral">Not asked</Badge>
-              ) : (
-                <Badge tone="neutral">Unsupported</Badge>
-              )}
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[15px] font-medium text-text">
+                Browser notifications
+              </p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+                Deadline reminders appear while Semesterly is open in a tab.
+              </p>
             </div>
-
-            {permission === "default" && (
-              <div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  leftIcon={<BellRing className="h-4 w-4" aria-hidden="true" />}
-                  loading={requesting}
-                  onClick={requestPermission}
-                >
-                  Enable notifications
-                </Button>
-              </div>
-            )}
-            {permission === "granted" && settings.notifyMinutesBefore > 0 && (
-              <p className="text-xs leading-relaxed text-text-muted">
-                Notifications are allowed. You will be reminded before deadlines.
-              </p>
-            )}
-            {permission === "denied" && (
-              <p className="text-xs leading-relaxed text-text-muted">
-                Notifications are blocked for this site. Allow them in your
-                browser settings to turn reminders back on.
-              </p>
-            )}
-            {permission === "unsupported" && (
-              <p className="text-xs leading-relaxed text-text-muted">
-                This browser does not support notifications.
-              </p>
+            {permission === "granted" ? (
+              <Badge tone="success">Allowed</Badge>
+            ) : permission === "denied" ? (
+              <Badge tone="danger">Blocked</Badge>
+            ) : permission === "default" ? (
+              <Badge tone="neutral">Not asked</Badge>
+            ) : (
+              <Badge tone="neutral">Unsupported</Badge>
             )}
           </div>
+
+          {permission === "default" && (
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<BellRing className="h-4 w-4" aria-hidden="true" />}
+                loading={requesting}
+                onClick={requestPermission}
+              >
+                Enable notifications
+              </Button>
+            </div>
+          )}
+          {permission === "granted" && settings.notifyMinutesBefore > 0 && (
+            <p className="text-xs leading-relaxed text-text-muted">
+              Notifications are allowed. You will be reminded before deadlines.
+            </p>
+          )}
+          {permission === "denied" && (
+            <p className="text-xs leading-relaxed text-text-muted">
+              Notifications are blocked for this site. Allow them in your
+              browser settings to turn reminders back on.
+            </p>
+          )}
+          {permission === "unsupported" && (
+            <p className="text-xs leading-relaxed text-text-muted">
+              This browser does not support notifications.
+            </p>
+          )}
         </div>
       </div>
     </SettingsSection>

@@ -80,27 +80,27 @@ export function SemesterSection() {
       description="Teaching weeks, recess, reading week and exams."
       icon={GraduationCap}
     >
-      <div className="flex flex-col gap-5">
-        {data.semesters.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border bg-bg-subtle px-4 py-4">
-            <div>
-              <p className="text-sm font-medium text-text">No semester yet</p>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-                Use the setup steps above, or create one manually.
-              </p>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-              onClick={openNewSemester}
-            >
-              New semester
-            </Button>
+      {data.semesters.length === 0 ? (
+        <div className="flex flex-col items-start gap-3 px-4 py-4 sm:px-5">
+          <div className="min-w-0">
+            <h3 className="font-display text-[15px] text-text">No semester yet</h3>
+            <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
+              Use the setup steps above, or create one manually.
+            </p>
           </div>
-        ) : (
-          <>
-            {data.semesters.length > 1 && (
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            onClick={openNewSemester}
+          >
+            New semester
+          </Button>
+        </div>
+      ) : (
+        <>
+          {data.semesters.length > 1 && (
+            <div className="px-4 py-4 sm:px-5">
               <Field
                 label="Active semester"
                 htmlFor="active-semester"
@@ -118,34 +118,36 @@ export function SemesterSection() {
                   ))}
                 </Select>
               </Field>
-            )}
+            </div>
+          )}
 
-            {semester && (
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-text">
-                      {semester.name}
-                    </p>
-                    <p className="text-xs text-text-muted">
-                      {semester.school} · {semester.teachingWeeks} teaching weeks
-                    </p>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                    onClick={openNewSemester}
-                  >
-                    New semester
-                  </Button>
+          {semester && (
+            <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-display truncate text-[15px] text-text">
+                    {semester.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-text-muted">
+                    {semester.school} ·{" "}
+                    <span className="num">{semester.teachingWeeks}</span>{" "}
+                    teaching weeks
+                  </p>
                 </div>
-                <SemesterEditor key={semester.id} semester={semester} />
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                  onClick={openNewSemester}
+                >
+                  New semester
+                </Button>
               </div>
-            )}
-          </>
-        )}
-      </div>
+              <SemesterEditor key={semester.id} semester={semester} />
+            </div>
+          )}
+        </>
+      )}
 
       <Sheet
         open={newOpen}

@@ -40,11 +40,9 @@ function formatSyncTime(iso: string | null | undefined): string {
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-bg-subtle px-3 py-2">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-text-faint">
-        {label}
-      </p>
-      <p className="mt-0.5 truncate text-[13px] font-medium text-text">
+    <div className="min-w-0 rounded-xl bg-surface-2 px-3 py-2.5">
+      <p className="label-mono">{label}</p>
+      <p className="num mt-1 truncate text-[13px] font-medium text-text">
         {value}
       </p>
     </div>
@@ -238,6 +236,7 @@ export function CanvasPanel() {
             autoComplete="off"
             spellCheck={false}
             onChange={(e) => setBaseUrl(e.target.value)}
+            className="font-mono"
           />
         </Field>
 
@@ -251,14 +250,14 @@ export function CanvasPanel() {
               autoComplete="off"
               spellCheck={false}
               onChange={(e) => setToken(e.target.value)}
-              className="pr-12"
+              className="pr-12 font-mono"
             />
             <button
               type="button"
               onClick={() => setShowToken((value) => !value)}
               aria-label={showToken ? "Hide token" : "Show token"}
               aria-pressed={showToken}
-              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="pressable absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-text-muted transition-colors duration-150 ease-[var(--ease-out)] hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               {showToken ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -274,16 +273,15 @@ export function CanvasPanel() {
         {"Canvas → Account → Settings → + New Access Token. The token is stored in your account and only sent to this app's server to talk to Canvas."}
       </p>
 
-      <div className="flex items-start gap-3 rounded-xl border border-border bg-bg-subtle px-3.5 py-3">
+      <div className="flex items-start gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
         <Checkbox
           checked={includeEvents}
           onChange={handleToggleEvents}
-          color="indigo"
           ariaLabel="Include Canvas calendar events"
         />
         <div className="min-w-0">
-          <p className="text-sm font-medium text-text">Include calendar events</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
+          <p className="text-[15px] font-medium text-text">Include calendar events</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
             Also import Canvas events, not just assignments.
           </p>
         </div>
@@ -350,24 +348,24 @@ export function CanvasPanel() {
 
       <div className="flex flex-col gap-2.5">
         <div>
-          <p className="text-[13px] font-medium text-text">Course mapping</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-text-muted">
+          <h3 className="font-display text-[15px] text-text">Course mapping</h3>
+          <p className="mt-1 text-[13px] leading-relaxed text-text-muted">
             Courses are auto-matched to modules by code. Ignore a course to skip
             its assignments and events. Changes apply on the next sync.
           </p>
         </div>
 
         {courses.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-bg-subtle px-3.5 py-3 text-[13px] text-text-muted">
+          <p className="rounded-xl bg-surface-2 px-3.5 py-3 text-[13px] text-text-muted">
             Run a sync to see your Canvas courses and map them to modules.
           </p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-border">
-            <div className="hidden grid-cols-[minmax(0,1fr)_12rem] gap-3 border-b border-border bg-bg-subtle px-3.5 py-2 text-[11px] font-medium uppercase tracking-wide text-text-faint sm:grid">
-              <span>Canvas course</span>
-              <span>Module</span>
+          <div className="overflow-hidden rounded-xl bg-bg-subtle">
+            <div className="hidden grid-cols-[minmax(0,1fr)_12rem] gap-3 border-b-[0.5px] border-hairline px-3.5 py-2 sm:grid">
+              <span className="label-mono">Canvas course</span>
+              <span className="label-mono">Module</span>
             </div>
-            <ul className="divide-y divide-border">
+            <ul className="divide-hairline">
               {courses.map((course) => {
                 const value = resolveCourseValue(course);
                 return (
@@ -379,7 +377,7 @@ export function CanvasPanel() {
                       <p className="truncate text-[13px] font-medium text-text">
                         {course.name}
                       </p>
-                      <p className="mt-0.5 truncate text-xs text-text-muted">
+                      <p className="num mt-0.5 truncate text-xs text-text-muted">
                         {[course.courseCode, `Course ${course.id}`]
                           .filter(Boolean)
                           .join(" · ")}
@@ -391,7 +389,7 @@ export function CanvasPanel() {
                         handleCourseChange(course.id, e.target.value)
                       }
                       aria-label={`Module for ${course.name}`}
-                      className="h-10 text-[13px]"
+                      className="text-[13px]"
                     >
                       <option value="">Not linked</option>
                       {modules.map((mod) => (
@@ -420,7 +418,9 @@ export function CanvasSection() {
       description="Sync assignments and events from Canvas LMS."
       icon={RefreshCw}
     >
-      <CanvasPanel />
+      <div className="px-4 py-4 sm:px-5">
+        <CanvasPanel />
+      </div>
     </SettingsSection>
   );
 }
