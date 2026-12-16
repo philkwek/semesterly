@@ -13,7 +13,7 @@ export function SectionEmpty({ icon: Icon, title, description, className }: Sect
   return (
     <div
       className={clsx(
-        "flex flex-col items-center justify-center px-4 py-6 text-center",
+        "flex w-full flex-col items-center justify-center px-4 py-6 text-center",
         className,
       )}
     >

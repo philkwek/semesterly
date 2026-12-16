@@ -56,7 +56,6 @@ export function ModuleProgress() {
             icon={Layers}
             title="No modules yet"
             description="Add modules in Settings or import your timetable to track progress here."
-            className="pb-7 pt-4"
           />
         ) : (
           <ul className="flex flex-col divide-hairline">

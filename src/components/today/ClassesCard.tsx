@@ -46,7 +46,6 @@ export function ClassesCard() {
             icon={Coffee}
             title="No classes today 🎉"
             description="Enjoy the free day :)"
-            className="pb-7 pt-4"
           />
         ) : (
           <ol className="flex flex-col divide-hairline">

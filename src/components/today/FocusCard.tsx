@@ -96,7 +96,6 @@ export function FocusCard({ onOpenTask }: FocusCardProps) {
                       ? "Add a suggested task below, or pin any task from its menu."
                       : "Pin tasks you want to work on today from their menu."
                   }
-                  className={clsx(suggestions.length > 0 ? "pb-4 pt-5" : "pb-7 pt-5")}
                 />
               </motion.div>
             ) : (
