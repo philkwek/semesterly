@@ -1,7 +1,11 @@
 // Storage backend contract used by the data provider.
 // Two implementations exist: LocalBackend (localStorage) and FirestoreBackend.
 
-import type { UserSettings } from "@/lib/types";
+import { TASK_KINDS, type Task, type UserSettings } from "@/lib/types";
+import {
+  migrateReminderSettings,
+  normalizeTaskReminder,
+} from "@/lib/reminderSettings";
 import {
   DEFAULT_SETTINGS,
   type CollectionName,
@@ -57,6 +61,7 @@ export function mergeSettings(raw: unknown): UserSettings {
     theme: theme === "light" || theme === "dark" || theme === "system" ? theme : DEFAULT_SETTINGS.theme,
     showWeekends:
       typeof source.showWeekends === "boolean" ? source.showWeekends : DEFAULT_SETTINGS.showWeekends,
+    reminders: migrateReminderSettings(source),
     notifyMinutesBefore:
       typeof source.notifyMinutesBefore === "number" && Number.isFinite(source.notifyMinutesBefore)
         ? source.notifyMinutesBefore
@@ -81,10 +86,35 @@ export function mergeSettings(raw: unknown): UserSettings {
 
 /** Deep clone settings so callers can never mutate shared state. */
 export function cloneSettings(settings: UserSettings): UserSettings {
+  const reminders = {} as UserSettings["reminders"];
+  for (const kind of TASK_KINDS) {
+    const entry = settings.reminders?.[kind];
+    reminders[kind] = {
+      enabled: entry?.enabled ?? false,
+      offsets: [...(entry?.offsets ?? [])],
+    };
+  }
   return {
     ...settings,
+    reminders,
     canvas: { ...settings.canvas, courseMap: { ...(settings.canvas.courseMap ?? {}) } },
   };
+}
+
+/**
+ * Keeps a valid per-task `reminder` override on a stored task and drops an
+ * invalid one (the task then falls back to its kind's default reminders).
+ */
+export function normalizeTask(raw: Task): Task {
+  const source = raw as Task & { reminder?: unknown };
+  const reminder = normalizeTaskReminder(source.reminder);
+  if (reminder) return { ...raw, reminder };
+  if ("reminder" in source) {
+    const rest = { ...source };
+    delete rest.reminder;
+    return rest;
+  }
+  return raw;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

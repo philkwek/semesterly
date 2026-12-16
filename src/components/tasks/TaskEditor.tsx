@@ -38,9 +38,12 @@ import type {
   Subtask,
   Task,
   TaskKind,
+  TaskReminder,
   TaskStatus,
 } from "@/lib/types";
 import { TaskDetails, TaskSourceNotices } from "./TaskDetails";
+import { TaskReminderField } from "./TaskReminderField";
+import { initialTaskReminder, prepareReminderForSave } from "./reminderFormat";
 import { useTaskActions } from "./useTaskActions";
 
 const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
@@ -273,7 +276,7 @@ function TaskEditSheet({
   onCancel,
 }: TaskEditSheetProps) {
   const { modules, moduleById, semester, now } = useSemester();
-  const { addTask, updateTask } = useData();
+  const { addTask, updateTask, settings } = useData();
   const { remove } = useTaskActions();
 
   const idPrefix = useId();
@@ -315,6 +318,9 @@ function TaskEditSheet({
   );
   const [subtaskInput, setSubtaskInput] = useState("");
   const [focusToday, setFocusToday] = useState(initialFocus === today);
+  const [reminder, setReminder] = useState<TaskReminder>(() =>
+    initialTaskReminder(task?.reminder),
+  );
   const [saving, setSaving] = useState(false);
 
   const activeModule = moduleId ? moduleById(moduleId) : null;
@@ -325,6 +331,10 @@ function TaskEditSheet({
 
   const titleInvalid = showTitleError && title.trim() === "";
   const canSave = title.trim() !== "" && Boolean(semester) && !saving;
+  const reminderDue =
+    dueDate === ""
+      ? null
+      : combineDateTime(dueDate, allDay || dueTime === "" ? "23:59" : dueTime);
 
   const addSubtask = () => {
     const text = subtaskInput.trim();
@@ -363,6 +373,7 @@ function TaskEditSheet({
       .map((subtask) => ({ ...subtask, title: subtask.title.trim() }))
       .filter((subtask) => subtask.title.length > 0);
     const focusDate = focusToday ? today : null;
+    const savedReminder = prepareReminderForSave(reminder);
 
     setSaving(true);
     try {
@@ -377,6 +388,7 @@ function TaskEditSheet({
           allDay: effectiveAllDay,
           gradeWeight: weight,
           focusDate,
+          reminder: savedReminder,
           subtasks: cleanSubtasks,
           url: cleanUrl,
           notes,
@@ -396,6 +408,7 @@ function TaskEditSheet({
           start: prefill?.start ?? null,
           gradeWeight: weight,
           focusDate,
+          reminder: savedReminder,
           subtasks: cleanSubtasks,
           url: cleanUrl,
           source: "manual",
@@ -561,6 +574,15 @@ function TaskEditSheet({
               </div>
             </div>
           </div>
+
+          <TaskReminderField
+            id={`${idPrefix}-reminder`}
+            reminder={reminder}
+            onChange={setReminder}
+            defaultSetting={settings.reminders[kind]}
+            due={reminderDue}
+            now={now}
+          />
 
           <div className="flex flex-col gap-2">
             <span className="label-mono">Type</span>

@@ -35,7 +35,7 @@ import type {
   DataContextValue,
   DataSnapshot,
 } from "./contract";
-import { emptyData, mergeSettings, type Backend, type BackendData } from "./backend";
+import { emptyData, mergeSettings, normalizeTask, type Backend, type BackendData } from "./backend";
 import { LocalBackend } from "./localStore";
 import { isLocalDemoMode } from "./demoSeed";
 import { FirestoreBackend } from "./firestoreStore";
@@ -583,7 +583,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       const nextData: BackendData = {
         semesters: validateCollection<Semester>("semesters", raw.semesters),
         modules: validateCollection<Module>("modules", raw.modules),
-        tasks: validateCollection<Task>("tasks", raw.tasks),
+        tasks: validateCollection<Task>("tasks", raw.tasks).map(normalizeTask),
         rules: validateCollection<AutomationRule>("rules", raw.rules),
         slots: validateCollection<ClassSlot>("slots", raw.slots),
         settings: mergeSettings(raw.settings),

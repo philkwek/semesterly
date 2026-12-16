@@ -346,6 +346,7 @@ describe("mergeCanvas: idempotency and preserving user fields", () => {
         notes: "My own notes",
         focusDate: "2027-01-18",
         subtasks: [{ id: "st-1", title: "Q1", done: true }],
+        reminder: { mode: "custom", items: [{ type: "before", minutes: 30 }] },
       };
     });
 
@@ -366,6 +367,7 @@ describe("mergeCanvas: idempotency and preserving user fields", () => {
         notes: "My own notes",
         focusDate: "2027-01-18",
         subtasks: [{ id: "st-1", title: "Q1", done: true }],
+        reminder: { mode: "custom" as const, items: [{ type: "before" as const, minutes: 30 }] },
         createdAt: "2027-01-01T00:00:00+08:00",
         updatedAt: "2027-01-02T00:00:00+08:00",
       };
@@ -397,6 +399,10 @@ describe("mergeCanvas: idempotency and preserving user fields", () => {
     expect(updated.notes).toBe("My own notes");
     expect(updated.focusDate).toBe("2027-01-18");
     expect(updated.subtasks).toEqual([{ id: "st-1", title: "Q1", done: true }]);
+    expect(updated.reminder).toEqual({
+      mode: "custom",
+      items: [{ type: "before", minutes: 30 }],
+    });
     expect(updated.createdAt).toBe("2027-01-01T00:00:00+08:00");
     expect(updated.updatedAt).toBe(NOW_ISO);
     expect(updated.title).toBe("Problem Set 1 (Revised)");

@@ -4,6 +4,7 @@
 import type {
   AutomationRule, ClassSlot, ID, Module, Semester, Task, UserSettings,
 } from "@/lib/types";
+import { defaultReminderByKind } from "@/lib/reminderSettings";
 
 export type CollectionName = "semesters" | "modules" | "tasks" | "rules" | "slots";
 
@@ -80,6 +81,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   activeSemesterId: null,
   theme: "system",
   showWeekends: true,
+  reminders: defaultReminderByKind(),
   notifyMinutesBefore: 60,
   canvas: { baseUrl: "https://canvas.nus.edu.sg", token: null, lastSyncAt: null, courseMap: {}, includeEvents: true },
   onboarded: false,

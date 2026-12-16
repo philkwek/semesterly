@@ -299,6 +299,7 @@ describe("materializeRule idempotency", () => {
       focusDate: "2027-01-11",
       subtasks: [{ id: "s1", title: "Read chapter", done: true }],
       notes: "My own notes",
+      reminder: { mode: "custom", items: [{ type: "at", at: "2027-01-10T09:00:00+08:00" }] },
     };
     const second = materializeRule(rule, sem, mod, [edited], new Date("2027-01-12T08:00:00+08:00"));
     expect(second.toUpsert).toEqual([]);
@@ -317,6 +318,7 @@ describe("materializeRule updating existing tasks", () => {
       focusDate: "2027-01-11",
       subtasks: [{ id: "st1", title: "Watch", done: true }],
       notes: "My edited notes",
+      reminder: { mode: "custom", items: [{ type: "before", minutes: 45 }] },
     };
 
     const changedRule = makeRule({
@@ -341,6 +343,10 @@ describe("materializeRule updating existing tasks", () => {
     expect(updated.focusDate).toBe("2027-01-11");
     expect(updated.subtasks).toEqual(existing.subtasks);
     expect(updated.notes).toBe("My edited notes");
+    expect(updated.reminder).toEqual({
+      mode: "custom",
+      items: [{ type: "before", minutes: 45 }],
+    });
     expect(updated.title).toBe("MA1521 Watch 1");
     expect(updated.due).toBe("2027-01-11T20:00:00+08:00");
     expect(updated.kind).toBe("tutorial");

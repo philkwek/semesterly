@@ -1,7 +1,7 @@
 // Client-side Firestore helpers for Web Push.
 // Layout (under the signed-in user's own subtree, allowed by firestore.rules):
 //   users/{uid}/pushSubscriptions/{id}  { endpoint, keys: { p256dh, auth }, userAgent, createdAt, lastSeenAt }
-//   users/{uid}/reminders/{taskId}      ReminderDoc
+//   users/{uid}/reminders/{id}          ReminderDoc (id = `${taskId}:b${minutes}` / `${taskId}:a${fireAt}`; legacy docs use taskId)
 
 import {
   collection,
@@ -31,8 +31,8 @@ function remindersRef(db: Firestore, uid: string) {
   return collection(db, "users", uid, "reminders");
 }
 
-function reminderRef(db: Firestore, uid: string, taskId: string) {
-  return doc(db, "users", uid, "reminders", taskId);
+function reminderRef(db: Firestore, uid: string, id: string) {
+  return doc(db, "users", uid, "reminders", id);
 }
 
 export async function savePushSubscription(
@@ -70,6 +70,7 @@ export async function loadReminders(uid: string): Promise<ReminderDoc[]> {
   return snapshot.docs.map((d) => {
     const data = d.data() as Partial<ReminderDoc>;
     return {
+      id: d.id,
       taskId: data.taskId ?? d.id,
       title: data.title ?? "",
       body: data.body ?? "",
@@ -94,20 +95,20 @@ export async function applyReminderDiff(
   const { db } = getFirebase();
   type Op =
     | { kind: "set"; reminder: ReminderDoc }
-    | { kind: "delete"; taskId: string };
+    | { kind: "delete"; id: string };
 
   const ops: Op[] = [
     ...upserts.map((reminder): Op => ({ kind: "set", reminder })),
-    ...removes.map((taskId): Op => ({ kind: "delete", taskId })),
+    ...removes.map((id): Op => ({ kind: "delete", id })),
   ];
 
   for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
     const batch = writeBatch(db);
     for (const op of ops.slice(i, i + BATCH_LIMIT)) {
       if (op.kind === "set") {
-        batch.set(reminderRef(db, uid, op.reminder.taskId), clean(op.reminder));
+        batch.set(reminderRef(db, uid, op.reminder.id), clean(op.reminder));
       } else {
-        batch.delete(reminderRef(db, uid, op.taskId));
+        batch.delete(reminderRef(db, uid, op.id));
       }
     }
     await batch.commit();

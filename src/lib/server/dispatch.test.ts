@@ -13,6 +13,7 @@ const NOW = 1_800_000_000_000;
 
 function reminder(overrides: Partial<DueReminder> & { uid: string; taskId: string }): DueReminder {
   return {
+    docId: overrides.docId ?? overrides.taskId,
     title: `Title ${overrides.taskId}`,
     body: `Body ${overrides.taskId}`,
     url: `/tasks/${overrides.taskId}`,
@@ -44,7 +45,7 @@ function makeHarness(options: HarnessOptions) {
     subscriptions.set(uid, [...subs]);
   }
   const sentCalls: Array<{ sub: StoredSubscription; payload: PushPayload }> = [];
-  const marked: Array<{ uid: string; taskIds: string[]; sentAt: number }> = [];
+  const marked: Array<{ uid: string; docIds: string[]; sentAt: number }> = [];
   const deleted: Array<{ uid: string; id: string }> = [];
   const findCalls: Array<{ nowMs: number; limit: number }> = [];
   const getSubCalls: string[] = [];
@@ -64,8 +65,8 @@ function makeHarness(options: HarnessOptions) {
       if (options.send) return options.send(s, payload);
       return "ok";
     },
-    async markSent(uid, taskIds, sentAt) {
-      marked.push({ uid, taskIds, sentAt });
+    async markSent(uid, docIds, sentAt) {
+      marked.push({ uid, docIds, sentAt });
     },
     async deleteSubscription(uid, id) {
       deleted.push({ uid, id });
@@ -80,8 +81,8 @@ function makeHarness(options: HarnessOptions) {
   return { deps, sentCalls, marked, deleted, findCalls, getSubCalls };
 }
 
-function markedTaskIds(marked: Array<{ taskIds: string[] }>): string[] {
-  return marked.flatMap((entry) => entry.taskIds).sort();
+function markedTaskIds(marked: Array<{ docIds: string[] }>): string[] {
+  return marked.flatMap((entry) => entry.docIds).sort();
 }
 
 describe("dispatchDueReminders", () => {
@@ -110,6 +111,40 @@ describe("dispatchDueReminders", () => {
     expect(markedTaskIds(h.marked)).toEqual(["t1", "t2"]);
     expect(h.marked.every((entry) => entry.sentAt === NOW)).toBe(true);
     expect(h.deleted).toEqual([]);
+  });
+
+  it("marks fresh and stale reminders sent by their document id, not taskId", async () => {
+    const fresh = reminder({
+      uid: "u1",
+      taskId: "t1",
+      docId: "t1:b30",
+      fireAt: NOW - 500,
+    });
+    const stale = reminder({
+      uid: "u1",
+      taskId: "t1",
+      docId: "t1:b60",
+      fireAt: NOW - STALE_AFTER_MS - 1,
+    });
+    const h = makeHarness({
+      reminders: [fresh, stale],
+      subscriptions: { u1: [sub("u1", "s1")] },
+    });
+
+    const result = await dispatchDueReminders(h.deps);
+
+    expect(result).toEqual({ reminders: 2, sent: 1, stale: 1, gone: 0, failed: 0 });
+    expect(markedTaskIds(h.marked)).toEqual(["t1:b30", "t1:b60"]);
+  });
+
+  it("marks a reminder sent by docId when the user has no subscriptions", async () => {
+    const r = reminder({ uid: "u1", taskId: "t1", docId: "t1:a1700000000000" });
+    const h = makeHarness({ reminders: [r], subscriptions: {} });
+
+    const result = await dispatchDueReminders(h.deps);
+
+    expect(result).toEqual({ reminders: 1, sent: 1, stale: 0, gone: 0, failed: 0 });
+    expect(markedTaskIds(h.marked)).toEqual(["t1:a1700000000000"]);
   });
 
   it("deletes gone subscriptions once and skips them for the rest of the user's reminders", async () => {

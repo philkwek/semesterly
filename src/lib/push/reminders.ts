@@ -1,20 +1,29 @@
-// Pure deadline-reminder planning logic for Web Push.
-// Keeps the per-task reminder document computed on the client and diffed
-// against what is already stored in Firestore, so unchanged reminders cause
-// no writes and a sent reminder stays marked as sent until its fire time moves.
+// Pure reminder planning logic for Web Push and in-app notifications.
+// Keeps the per-reminder documents computed on the client and diffed against
+// what is already stored in Firestore, so unchanged reminders cause no writes
+// and a sent reminder stays marked as sent until its fire time moves.
 
-import type { Module, Task } from "@/lib/types";
+import type { Module, ReminderByKind, Task, TaskReminderItem } from "@/lib/types";
 import { formatDueNotification } from "@/lib/dates";
 
+// Re-exported for convenience so UI/data code can import settings helpers here.
+export {
+  defaultReminderByKind,
+  migrateReminderSettings,
+  normalizeTaskReminder,
+} from "@/lib/reminderSettings";
+
 export interface ReminderDoc {
+  /** Firestore document id: `${taskId}:b${minutes}` or `${taskId}:a${fireAt}` (legacy docs use taskId). */
+  id: string;
   taskId: string;
   title: string;
   body: string;
   url: string;
   tag: string;
-  /** Epoch ms when the push should be sent (due - minutesBefore). */
+  /** Epoch ms when the reminder should fire (due/start - minutes, or a fixed time). */
   fireAt: number;
-  /** The task's due ISO datetime, as stored on the task. */
+  /** The task's due ISO datetime, as stored on the task (empty when none). */
   due: string;
   sent: boolean;
   sentAt?: number | null;
@@ -23,74 +32,156 @@ export interface ReminderDoc {
 /** Reminders whose fire time passed more than this long ago are dropped. */
 export const REMINDER_GRACE_MS = 10 * 60_000;
 
+const NOTE_BODY_MAX = 120;
+
+/**
+ * Which reminder items apply to a task: an explicit `off`/`custom` override
+ * wins (even when the task's kind is disabled); otherwise the task kind's
+ * default setting applies.
+ */
+export function resolveTaskReminderItems(
+  task: Task,
+  reminders: ReminderByKind,
+): TaskReminderItem[] {
+  const override = task.reminder;
+  if (override?.mode === "off") return [];
+  if (override?.mode === "custom") return override.items ?? [];
+  const setting = reminders[task.kind];
+  if (!setting?.enabled) return [];
+  return setting.offsets.map((minutes) => ({ type: "before", minutes }));
+}
+
+function noteSummary(notes: string): string {
+  const line = (notes ?? "")
+    .split(/\r?\n/)
+    .map((part) => part.trim())
+    .find((part) => part.length > 0);
+  if (!line) return "Reminder";
+  return line.length > NOTE_BODY_MAX ? line.slice(0, NOTE_BODY_MAX).trimEnd() : line;
+}
+
 export function computeReminders(
   tasks: Task[],
   modules: Module[],
-  minutesBefore: number,
+  reminders: ReminderByKind,
   now: Date,
+  /** How late a reminder may still be returned. In-app notifications use a longer window. */
+  graceMs: number = REMINDER_GRACE_MS,
 ): ReminderDoc[] {
-  if (minutesBefore <= 0) return [];
-
   const moduleById = new Map(modules.map((m) => [m.id, m]));
   const nowMs = now.getTime();
-  const leadMs = minutesBefore * 60_000;
-  const reminders: ReminderDoc[] = [];
+  const result: ReminderDoc[] = [];
+  const seenIds = new Set<string>();
 
   for (const t of tasks) {
-    if (!t.due) continue;
     if (t.status === "done") continue;
-    if (t.kind === "event") continue;
 
-    const dueMs = new Date(t.due).getTime();
-    if (Number.isNaN(dueMs)) continue;
+    // Events are anchored to their start (falling back to due); other tasks to due.
+    const anchor = t.kind === "event" ? t.start ?? t.due ?? null : t.due ?? null;
+    const anchorIso = anchor ?? "";
+    const anchorMs = anchor ? Date.parse(anchor) : Number.NaN;
 
-    const fireAt = dueMs - leadMs;
-    if (fireAt < nowMs - REMINDER_GRACE_MS) continue;
-    if (dueMs <= nowMs) continue;
+    const items = resolveTaskReminderItems(t, reminders);
+    if (items.length === 0) continue;
 
     const mod = t.moduleId ? moduleById.get(t.moduleId) : undefined;
     const title = mod ? `${mod.code} · ${t.title}` : t.title;
 
-    reminders.push({
-      taskId: t.id,
-      title,
-      // Relative to when the push arrives (not sync time), so the text is right
-      // on delivery and stays stable across syncs (no needless rewrites).
-      body: formatDueNotification(t.due, new Date(fireAt)),
-      url: "/tasks",
-      tag: `${t.id}@${t.due}`,
-      fireAt,
-      due: t.due,
-      sent: false,
-    });
+    for (const item of items) {
+      let id: string;
+      let fireAt: number;
+      let body: string;
+
+      if (item.type === "before") {
+        if (!anchor) continue;
+        if (Number.isNaN(anchorMs) || anchorMs <= nowMs) continue;
+        fireAt = anchorMs - item.minutes * 60_000;
+        if (!Number.isFinite(fireAt)) continue;
+        id = `${t.id}:b${item.minutes}`;
+        // Relative to when the push arrives (not sync time), so the text is right
+        // on delivery and stays stable across syncs (no needless rewrites).
+        body = formatDueNotification(anchorIso, new Date(fireAt));
+      } else {
+        fireAt = Date.parse(item.at);
+        if (!Number.isFinite(fireAt)) continue;
+        id = `${t.id}:a${fireAt}`;
+        const dueMs = t.due ? Date.parse(t.due) : Number.NaN;
+        if (t.due && !Number.isNaN(dueMs) && dueMs > fireAt) {
+          body = formatDueNotification(t.due, new Date(fireAt));
+        } else {
+          body = noteSummary(t.notes);
+        }
+      }
+
+      if (fireAt < nowMs - graceMs) continue;
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+
+      result.push({
+        id,
+        taskId: t.id,
+        title,
+        body,
+        url: "/tasks",
+        tag: `${id}@${anchorIso}`,
+        fireAt,
+        due: t.due ?? "",
+        sent: false,
+      });
+    }
   }
 
-  return reminders;
+  return result;
 }
 
 export interface ReminderDiff {
   upsert: ReminderDoc[];
-  /** taskIds of existing reminders that are no longer desired. */
+  /** ids of existing reminders that are no longer desired. */
   remove: string[];
+}
+
+/**
+ * Effective document id of a stored reminder. Legacy docs (created before
+ * per-reminder ids) have no `id` field; their Firestore doc id was the taskId.
+ */
+function reminderId(reminder: ReminderDoc): string {
+  return reminder.id ?? reminder.taskId;
 }
 
 export function diffReminders(
   desired: ReminderDoc[],
   existing: ReminderDoc[],
 ): ReminderDiff {
-  const existingByTask = new Map(existing.map((r) => [r.taskId, r]));
-  const desiredIds = new Set(desired.map((r) => r.taskId));
+  const existingById = new Map(existing.map((r) => [reminderId(r), r]));
+  const desiredIds = new Set(desired.map((r) => reminderId(r)));
 
   const remove: string[] = [];
+  const removedLegacy: ReminderDoc[] = [];
   for (const e of existing) {
-    if (!desiredIds.has(e.taskId)) remove.push(e.taskId);
+    const id = reminderId(e);
+    if (!desiredIds.has(id)) {
+      remove.push(id);
+      if (!id.includes(":")) removedLegacy.push(e);
+    }
   }
 
   const upsert: ReminderDoc[] = [];
   for (const d of desired) {
-    const e = existingByTask.get(d.taskId);
+    const id = reminderId(d);
+    const e = existingById.get(id);
     if (!e) {
-      upsert.push({ ...d });
+      // After deploying per-item ids, a legacy doc for the same task/fire time
+      // is replaced by a new id. Carry its delivered state over so an already
+      // pushed reminder is not delivered twice.
+      const legacy = removedLegacy.find(
+        (candidate) =>
+          candidate.taskId === d.taskId &&
+          candidate.fireAt === d.fireAt &&
+          candidate.sent === true,
+      );
+      upsert.push(
+        legacy ? { ...d, sent: true, sentAt: legacy.sentAt } : { ...d },
+      );
       continue;
     }
 

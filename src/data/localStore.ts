@@ -8,6 +8,7 @@ import {
   cloneSettings,
   emptyData,
   mergeSettings,
+  normalizeTask,
   type Backend,
   type BackendData,
   type BackendDoc,
@@ -39,7 +40,7 @@ function parseStoredBlob(raw: string): BackendData {
   return {
     semesters: validArray<Semester>(source.semesters),
     modules: validArray<Module>(source.modules),
-    tasks: validArray<Task>(source.tasks),
+    tasks: validArray<Task>(source.tasks).map(normalizeTask),
     rules: validArray<AutomationRule>(source.rules),
     slots: validArray<ClassSlot>(source.slots),
     settings: mergeSettings(source.settings),

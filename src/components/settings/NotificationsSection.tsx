@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
 import { useAuth, useData } from "@/data/provider";
-import { Badge, Button, Field, Select, useToast } from "@/components/ui";
+import { Badge, Button, Field, useToast } from "@/components/ui";
 import { getFirebase } from "@/lib/firebase";
+import { TASK_KINDS, type ReminderByKind } from "@/lib/types";
 import {
   getCurrentSubscription,
   isPushSupported,
@@ -19,6 +20,7 @@ import {
   savePushSubscription,
 } from "@/data/pushStore";
 import { SettingsSection } from "./SettingsSection";
+import { ReminderTimesPicker } from "./ReminderTimesPicker";
 
 type PermissionState = NotificationPermission | "unsupported";
 type PushStatus =
@@ -37,14 +39,6 @@ interface TestPushResponse {
   failed?: number;
   error?: string;
 }
-
-const NOTIFY_OPTIONS: Array<{ value: number; label: string }> = [
-  { value: 0, label: "Off" },
-  { value: 15, label: "15 minutes before" },
-  { value: 60, label: "1 hour before" },
-  { value: 180, label: "3 hours before" },
-  { value: 1440, label: "1 day before" },
-];
 
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : "Please try again.";
@@ -67,17 +61,9 @@ export function NotificationsSection() {
   const [testing, setTesting] = useState(false);
   const [endpoint, setEndpoint] = useState<string | null>(null);
 
-  const notifyOptions = NOTIFY_OPTIONS.some(
-    (option) => option.value === settings.notifyMinutesBefore,
-  )
-    ? NOTIFY_OPTIONS
-    : [
-        ...NOTIFY_OPTIONS,
-        {
-          value: settings.notifyMinutesBefore,
-          label: `${settings.notifyMinutesBefore} minutes before`,
-        },
-      ];
+  const anyReminderEnabled = TASK_KINDS.some(
+    (kind) => settings.reminders[kind]?.enabled ?? false,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -135,8 +121,8 @@ export function NotificationsSection() {
     };
   }, [auth.mode, uid, vapidKey]);
 
-  function handleNotifyChange(next: number) {
-    data.updateSettings({ notifyMinutesBefore: next }).catch((error: unknown) => {
+  function handleRemindersChange(next: ReminderByKind) {
+    data.updateSettings({ reminders: next }).catch((error: unknown) => {
       toast({
         title: "Could not save reminder setting",
         description: errorMessage(error),
@@ -329,22 +315,13 @@ export function NotificationsSection() {
     >
       <div className="px-4 py-4 sm:px-5">
         <Field
-          label="Notify me before deadlines"
-          htmlFor="notify-before"
-          hint="Get reminders on devices with push notifications turned on, or in this browser while Semesterly is open. Choose Off to disable."
+          label="Remind me about"
+          hint="Reminders arrive via push on devices with push turned on, or in this browser while Semesterly is open."
         >
-          <Select
-            id="notify-before"
-            value={String(settings.notifyMinutesBefore)}
-            onChange={(e) => handleNotifyChange(Number(e.target.value))}
-            wrapperClassName="sm:max-w-xs"
-          >
-            {notifyOptions.map((option) => (
-              <option key={option.value} value={String(option.value)}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+          <ReminderTimesPicker
+            reminders={settings.reminders}
+            onChange={handleRemindersChange}
+          />
         </Field>
       </div>
 
@@ -452,7 +429,7 @@ export function NotificationsSection() {
               </Button>
             </div>
           )}
-          {permission === "granted" && settings.notifyMinutesBefore > 0 && (
+          {permission === "granted" && anyReminderEnabled && (
             <p className="text-xs leading-relaxed text-text-muted">
               Browser notifications are on.
             </p>

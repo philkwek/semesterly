@@ -6,6 +6,8 @@ import { sendPush, type PushPayload, type SendResult } from "./push";
 
 export interface DueReminder {
   uid: string;
+  /** Firestore document id of the reminder doc (legacy docs use the taskId). */
+  docId: string;
   taskId: string;
   title: string;
   body: string;
@@ -26,7 +28,8 @@ export interface DispatchDeps {
   findDueReminders(nowMs: number, limit: number): Promise<DueReminder[]>;
   getSubscriptions(uid: string): Promise<StoredSubscription[]>;
   send(sub: StoredSubscription, payload: PushPayload): Promise<SendResult>;
-  markSent(uid: string, taskIds: string[], sentAt: number): Promise<void>;
+  /** Marks reminder documents (by doc id) as sent. */
+  markSent(uid: string, docIds: string[], sentAt: number): Promise<void>;
   deleteSubscription(uid: string, id: string): Promise<void>;
 }
 
@@ -61,16 +64,16 @@ export async function dispatchDueReminders(deps: DispatchDeps): Promise<Dispatch
   }
 
   for (const [uid, reminders] of byUid) {
-    const staleTaskIds: string[] = [];
+    const staleDocIds: string[] = [];
     const fresh: DueReminder[] = [];
     for (const reminder of reminders) {
-      if (reminder.fireAt < now - STALE_AFTER_MS) staleTaskIds.push(reminder.taskId);
+      if (reminder.fireAt < now - STALE_AFTER_MS) staleDocIds.push(reminder.docId);
       else fresh.push(reminder);
     }
 
-    if (staleTaskIds.length > 0) {
-      await deps.markSent(uid, staleTaskIds, now);
-      result.stale += staleTaskIds.length;
+    if (staleDocIds.length > 0) {
+      await deps.markSent(uid, staleDocIds, now);
+      result.stale += staleDocIds.length;
     }
     if (fresh.length === 0) continue;
 
@@ -79,7 +82,7 @@ export async function dispatchDueReminders(deps: DispatchDeps): Promise<Dispatch
       // No devices to deliver to: mark sent so we don't retry forever.
       await deps.markSent(
         uid,
-        fresh.map((reminder) => reminder.taskId),
+        fresh.map((reminder) => reminder.docId),
         now,
       );
       result.sent += fresh.length;
@@ -87,7 +90,7 @@ export async function dispatchDueReminders(deps: DispatchDeps): Promise<Dispatch
     }
 
     const live: StoredSubscription[] = [...subscriptions];
-    const deliveredTaskIds: string[] = [];
+    const deliveredDocIds: string[] = [];
 
     for (const reminder of fresh) {
       const payload: PushPayload = {
@@ -122,11 +125,11 @@ export async function dispatchDueReminders(deps: DispatchDeps): Promise<Dispatch
       }
 
       if (anyOk) {
-        deliveredTaskIds.push(reminder.taskId);
+        deliveredDocIds.push(reminder.docId);
         result.sent += 1;
       } else if (!anyError) {
         // Every remaining subscription was gone; there is nowhere left to send.
-        deliveredTaskIds.push(reminder.taskId);
+        deliveredDocIds.push(reminder.docId);
         result.sent += 1;
       } else {
         // At least one transient/unknown error and no success: retry next run.
@@ -134,8 +137,8 @@ export async function dispatchDueReminders(deps: DispatchDeps): Promise<Dispatch
       }
     }
 
-    if (deliveredTaskIds.length > 0) {
-      await deps.markSent(uid, deliveredTaskIds, now);
+    if (deliveredDocIds.length > 0) {
+      await deps.markSent(uid, deliveredDocIds, now);
     }
   }
 
@@ -164,6 +167,7 @@ export function createFirestoreDeps(): DispatchDeps {
         const data = doc.data() ?? {};
         reminders.push({
           uid,
+          docId: doc.id,
           taskId: typeof data.taskId === "string" && data.taskId.length > 0 ? data.taskId : doc.id,
           title: typeof data.title === "string" ? data.title : "",
           body: typeof data.body === "string" ? data.body : "",
@@ -204,14 +208,14 @@ export function createFirestoreDeps(): DispatchDeps {
       return sendPush(sub, payload);
     },
 
-    async markSent(uid: string, taskIds: string[], sentAt: number): Promise<void> {
-      if (taskIds.length === 0) return;
+    async markSent(uid: string, docIds: string[], sentAt: number): Promise<void> {
+      if (docIds.length === 0) return;
       // Independent updates, not one batch: the client may delete a reminder
       // (task done/removed) mid-run, and one NOT_FOUND must not fail the rest,
       // which would re-send every push in the batch on the next run.
       const results = await Promise.allSettled(
-        taskIds.map((taskId) =>
-          db.collection(`users/${uid}/reminders`).doc(taskId).update({ sent: true, sentAt }),
+        docIds.map((docId) =>
+          db.collection(`users/${uid}/reminders`).doc(docId).update({ sent: true, sentAt }),
         ),
       );
       for (const r of results) {

@@ -25,6 +25,7 @@ import type { CollectionName } from "./contract";
 import {
   emptyData,
   mergeSettings,
+  normalizeTask,
   type Backend,
   type BackendData,
   type BackendDoc,
@@ -139,7 +140,12 @@ export class FirestoreBackend implements Backend {
             ...(d.data() as Record<string, unknown>),
             id: d.id,
           }));
-          assign(name, items);
+          assign(
+            name,
+            name === "tasks"
+              ? (items as unknown as Task[]).map(normalizeTask)
+              : items,
+          );
           delivered.add(name);
           emitIfReady();
         },

@@ -63,6 +63,35 @@ export type TaskKind =
   | "todo"
   | "event"; // important date, not really "doable"
 
+/** All task kinds in canonical order. */
+export const TASK_KINDS: TaskKind[] = [
+  "assignment",
+  "quiz",
+  "exam",
+  "lecture",
+  "tutorial",
+  "lab",
+  "reading",
+  "todo",
+  "event",
+];
+
+/** Per task-type default reminders. offsets = minutes before due, max 3, each > 0, unique, sorted descending. */
+export interface TypeReminderSetting {
+  enabled: boolean;
+  offsets: number[];
+}
+export type ReminderByKind = Record<TaskKind, TypeReminderSetting>;
+export type TaskReminderItem =
+  | { type: "before"; minutes: number } // minutes before due (or before start for events)
+  | { type: "at"; at: ISODateTime }; // fixed date/time
+export interface TaskReminder {
+  /** default = follow the task type's settings; off = never; custom = use items (max 3) */
+  mode: "default" | "off" | "custom";
+  items: TaskReminderItem[];
+}
+export const MAX_REMINDERS = 3;
+
 export type TaskStatus = "todo" | "doing" | "done";
 /** 1 = highest .. 4 = lowest */
 export type Priority = 1 | 2 | 3 | 4;
@@ -93,6 +122,8 @@ export interface Task {
   gradeWeight?: number | null;
   /** Local date the user pinned this to "Today's focus". Pin is active only when equal to today. */
   focusDate?: ISODate | null;
+  /** Per-task reminder override. Absent or null = follow the task type's default reminders. */
+  reminder?: TaskReminder | null;
   subtasks: Subtask[];
   url?: string | null;
   source: TaskSource;
@@ -166,7 +197,9 @@ export interface UserSettings {
   theme: "system" | "light" | "dark";
   /** Show weekends in week view. */
   showWeekends: boolean;
-  /** Notify X minutes before due (browser notifications while app open). 0 = off. */
+  /** Per task-type default reminders. */
+  reminders: ReminderByKind;
+  /** @deprecated legacy, read only for migration */
   notifyMinutesBefore: number;
   canvas: CanvasSettings;
   onboarded: boolean;

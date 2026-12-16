@@ -80,8 +80,8 @@ function normaliseUrl(url: string | null | undefined): string | null {
 /**
  * Merges Canvas assignments (and optionally calendar events) into tasks.
  * Existing tasks are matched by sourceRef and keep user-controlled fields
- * (id, status, focusDate, subtasks, notes, priority, createdAt) — except that
- * a submitted assignment marks the task done.
+ * (id, status, focusDate, subtasks, notes, priority, reminder, createdAt) —
+ * except that a submitted assignment marks the task done.
  */
 export function mergeCanvas(
   resp: CanvasSyncResponse,

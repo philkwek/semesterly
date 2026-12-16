@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useAuth, useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { materializeAll } from "@/lib/recurrence";
-import { formatDueNotification } from "@/lib/dates";
 import {
   PUSH_DEVICE_KEY,
   isPushSupported,
@@ -84,14 +83,16 @@ function AutomationRunner() {
 }
 
 const NOTIFIED_KEY = "semesterly:notified";
+/** While the app is open, still show a reminder that came due up to a day ago (e.g. the tab was closed). */
+const IN_APP_GRACE_MS = 24 * 60 * 60_000;
 
 function DeadlineNotifier() {
-  const { tasks, now, moduleById } = useSemester();
-  const { settings } = useData();
-  const minutes = settings.notifyMinutesBefore;
+  const { tasks, now } = useSemester();
+  const { settings, modules } = useData();
+  const reminders = settings.reminders;
 
   useEffect(() => {
-    if (!minutes || typeof window === "undefined" || !("Notification" in window)) return;
+    if (typeof window === "undefined" || !("Notification" in window)) return;
     try {
       // Push already delivers on this device; skip the in-tab duplicate.
       if (localStorage.getItem(PUSH_DEVICE_KEY) === "1") return;
@@ -99,29 +100,30 @@ function DeadlineNotifier() {
       // Storage unavailable; fall through to in-tab notifications.
     }
     if (Notification.permission !== "granted") return;
+
+    const nowMs = now.getTime();
+    const due = computeReminders(tasks, modules, reminders, now, IN_APP_GRACE_MS);
+    if (due.length === 0) return;
+
     let sent: Record<string, true> = {};
     try {
       sent = JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? "{}");
     } catch {}
-    const horizon = now.getTime() + minutes * 60_000;
     let changed = false;
-    for (const t of tasks) {
-      if (t.status === "done" || !t.due || t.kind === "event") continue;
-      const due = new Date(t.due).getTime();
-      if (due < now.getTime() || due > horizon) continue;
-      const key = `${t.id}@${t.due}`;
-      if (sent[key]) continue;
-      sent[key] = true;
+    for (const reminder of due) {
+      // Fire each reminder whose fire time has arrived, deduped by reminder id.
+      if (reminder.fireAt > nowMs) continue;
+      if (sent[reminder.id]) continue;
+      sent[reminder.id] = true;
       changed = true;
-      const mod = moduleById(t.moduleId);
-      new Notification(mod ? `${mod.code} · ${t.title}` : t.title, {
-        body: formatDueNotification(t.due, now),
-        tag: key,
+      new Notification(reminder.title, {
+        body: reminder.body,
+        tag: reminder.tag,
         icon: "/icons/icon-192.png",
       });
     }
     if (changed) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(sent));
-  }, [tasks, now, minutes, moduleById]);
+  }, [tasks, modules, now, reminders]);
 
   return null;
 }
@@ -134,20 +136,20 @@ function ReminderSync() {
   const auth = useAuth();
   const data = useData();
   const uid = auth.mode === "firebase" ? auth.user?.uid ?? null : null;
-  const { ready, tasks, modules } = data;
-  const minutes = data.settings.notifyMinutesBefore;
+  const { ready, tasks, modules, settings } = data;
+  const reminders = settings.reminders;
 
   const existingRef = useRef<ReminderDoc[] | null>(null);
   const loadedUidRef = useRef<string | null>(null);
   const currentUidRef = useRef<string | null>(uid);
-  const latestRef = useRef({ tasks, modules, minutes });
+  const latestRef = useRef({ tasks, modules, reminders });
   const runningRef = useRef(false);
   const rerunRef = useRef(false);
 
   useEffect(() => {
     currentUidRef.current = uid;
-    latestRef.current = { tasks, modules, minutes };
-  }, [uid, tasks, modules, minutes]);
+    latestRef.current = { tasks, modules, reminders };
+  }, [uid, tasks, modules, reminders]);
 
   const runSync = useCallback(async () => {
     if (runningRef.current) {
@@ -175,7 +177,7 @@ function ReminderSync() {
         const desired = computeReminders(
           latest.tasks,
           latest.modules,
-          latest.minutes,
+          latest.reminders,
           new Date(),
         );
         const diff = diffReminders(desired, existing);
@@ -186,10 +188,10 @@ function ReminderSync() {
         const removed = new Set(diff.remove);
         const next = new Map(
           existing
-            .filter((reminder) => !removed.has(reminder.taskId))
-            .map((reminder) => [reminder.taskId, reminder] as const),
+            .filter((reminder) => !removed.has(reminder.id))
+            .map((reminder) => [reminder.id, reminder] as const),
         );
-        for (const reminder of diff.upsert) next.set(reminder.taskId, reminder);
+        for (const reminder of diff.upsert) next.set(reminder.id, reminder);
         existingRef.current = Array.from(next.values());
       } while (rerunRef.current);
     } catch (error) {
@@ -211,7 +213,7 @@ function ReminderSync() {
       clearTimeout(debounce);
       clearInterval(interval);
     };
-  }, [uid, ready, tasks, modules, minutes, runSync]);
+  }, [uid, ready, tasks, modules, reminders, runSync]);
 
   return null;
 }

@@ -274,6 +274,38 @@ describe("LocalBackend", () => {
     expect(fresh.semesters).toEqual([]);
   });
 
+  it("migrates legacy reminder settings and normalises task reminders on read", () => {
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        settings: { notifyMinutesBefore: 60 },
+        tasks: [
+          {
+            ...makeTask({ id: "t-valid" }),
+            reminder: {
+              mode: "custom",
+              items: [{ type: "before", minutes: 30 }, { type: "nope" }],
+            },
+          },
+          {
+            ...makeTask({ id: "t-invalid" }),
+            reminder: { mode: "bogus", items: [] },
+          },
+        ],
+      }),
+    );
+
+    const fresh = readFresh();
+    expect(fresh.settings.reminders.assignment).toEqual({ enabled: true, offsets: [60] });
+    expect(fresh.settings.reminders.event).toEqual({ enabled: false, offsets: [60] });
+    expect(fresh.tasks).toHaveLength(2);
+    expect(fresh.tasks[0].reminder).toEqual({
+      mode: "custom",
+      items: [{ type: "before", minutes: 30 }],
+    });
+    expect("reminder" in fresh.tasks[1]).toBe(false);
+  });
+
   it("falls back to defaults when stored JSON is malformed", () => {
     storage.setItem(STORAGE_KEY, "{not valid json");
     const fresh = readFresh();

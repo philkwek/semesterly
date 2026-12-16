@@ -19,6 +19,7 @@ import type {
 } from "@/lib/types";
 import type { BackendData } from "./backend";
 import { mergeSettings } from "./backend";
+import { defaultReminderByKind } from "@/lib/reminderSettings";
 import { dateForTeachingWeekday, guessNusSemester } from "@/lib/academic";
 import {
   addDays,
@@ -622,7 +623,7 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     activeSemesterId: SEMESTER_ID,
     theme: "system",
     showWeekends: true,
-    notifyMinutesBefore: 60,
+    reminders: defaultReminderByKind(),
     canvas: {
       baseUrl: "https://canvas.nus.edu.sg",
       token: null,
