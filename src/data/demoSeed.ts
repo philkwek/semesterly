@@ -621,7 +621,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
   const settings = mergeSettings({
     activeSemesterId: SEMESTER_ID,
     theme: "system",
-    accentColor: null,
     showWeekends: true,
     notifyMinutesBefore: 60,
     canvas: {

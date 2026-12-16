@@ -164,8 +164,6 @@ export interface CanvasSettings {
 export interface UserSettings {
   activeSemesterId: ID | null;
   theme: "system" | "light" | "dark";
-  /** Accent colour as "#rrggbb", or null for the default signal orange. */
-  accentColor: string | null;
   /** Show weekends in week view. */
   showWeekends: boolean;
   /** Notify X minutes before due (browser notifications while app open). 0 = off. */
