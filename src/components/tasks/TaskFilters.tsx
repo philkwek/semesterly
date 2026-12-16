@@ -42,8 +42,11 @@ const KIND_OPTIONS: Array<{ value: TaskKind | "all"; label: string; icon: Lucide
 ];
 
 const CHIP_CLASS =
-  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors " +
+  "pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ease-[var(--ease-out)] " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:h-9";
+
+const CHIP_ACTIVE = "border-transparent bg-ink text-ink-fg";
+const CHIP_IDLE = "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
 
 export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersProps) {
   const currentKind = value.kind === "all" ? null : KIND_META[value.kind];
@@ -84,21 +87,21 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
             onChange={(event) => onChange({ search: event.target.value })}
             placeholder="Search tasks…"
             aria-label="Search tasks"
-            className="pl-9 pr-9"
+            className="pl-9 pr-11"
           />
           {value.search !== "" && (
             <button
               type="button"
               onClick={() => onChange({ search: "" })}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-text-faint transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="pressable absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-text-faint transition-colors ease-[var(--ease-out)] hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center rounded-xl border border-border bg-surface pl-2.5">
+        <div className="flex h-11 shrink-0 items-center rounded-full border border-border bg-surface pl-3">
           <span className="text-xs font-medium text-text-muted">{currentKindLabel}</span>
           <Menu
             trigger={
@@ -114,17 +117,12 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
         </div>
       </div>
 
-      <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           aria-pressed={value.moduleIds.length === 0}
           onClick={() => onChange({ moduleIds: [] })}
-          className={clsx(
-            CHIP_CLASS,
-            value.moduleIds.length === 0
-              ? "border-accent/40 bg-accent-soft text-accent"
-              : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
-          )}
+          className={clsx(CHIP_CLASS, value.moduleIds.length === 0 ? CHIP_ACTIVE : CHIP_IDLE)}
         >
           All modules
         </button>
@@ -137,12 +135,7 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
               type="button"
               aria-pressed={selected}
               onClick={() => toggleModule(mod.id)}
-              className={clsx(
-                CHIP_CLASS,
-                selected
-                  ? clsx(colors.soft, colors.text, colors.border)
-                  : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
-              )}
+              className={clsx(CHIP_CLASS, "font-mono", selected ? CHIP_ACTIVE : CHIP_IDLE)}
             >
               <span
                 className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", colors.dot)}
@@ -157,6 +150,7 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs<TaskStatusFilter>
           size="sm"
+          className="[&_button]:h-11 sm:[&_button]:h-9"
           options={statusOptions}
           value={value.status}
           onChange={(status) => onChange({ status })}
@@ -164,6 +158,7 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
         />
         <Tabs<TaskGroupBy>
           size="sm"
+          className="[&_button]:h-11 sm:[&_button]:h-9"
           options={GROUP_OPTIONS}
           value={value.groupBy}
           onChange={(groupBy) => onChange({ groupBy })}
