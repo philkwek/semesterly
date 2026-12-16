@@ -78,7 +78,7 @@ export function FocusCard({ onOpenTask }: FocusCardProps) {
       </div>
 
       <Card bare className="overflow-hidden">
-        <div className="flex flex-col divide-hairline px-1 py-1 sm:px-2">
+        <div className="flex flex-col divide-hairline">
           <AnimatePresence initial={false} mode="wait">
             {focused.length === 0 ? (
               <motion.div

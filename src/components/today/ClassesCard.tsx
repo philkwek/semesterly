@@ -49,7 +49,7 @@ export function ClassesCard() {
             className="pb-7 pt-4"
           />
         ) : (
-          <ol className="flex flex-col divide-hairline py-1">
+          <ol className="flex flex-col divide-hairline">
             {classes.map((item, index) => {
               const slot = item.slot;
               if (!slot) return null;

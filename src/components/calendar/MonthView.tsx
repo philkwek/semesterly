@@ -266,7 +266,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                   className="py-8"
                 />
               ) : (
-                <div className="divide-hairline flex flex-col px-1 py-1 sm:px-2">
+                <div className="divide-hairline flex flex-col">
                   <AnimatePresence initial={false}>
                     {panelItems.map((item) =>
                       item.kind === "task" && item.task ? (
