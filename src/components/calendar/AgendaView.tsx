@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { format } from "date-fns";
 import clsx from "clsx";
 import { CalendarDays, Plus } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { Button, EmptyState } from "@/components/ui";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
 import { TaskRow } from "@/components/tasks";
@@ -110,18 +111,20 @@ export function AgendaView({ selectedDate, onOpenTask }: AgendaViewProps) {
               </span>
             </div>
             <div className="surface-card divide-hairline overflow-hidden">
-              {dayItems.map((item) =>
-                item.kind === "task" && item.task ? (
-                  <TaskRow
-                    key={item.id}
-                    task={item.task}
-                    module={moduleById(item.moduleId)}
-                    onOpen={onOpenTask}
-                  />
-                ) : (
-                  <ClassRow key={item.id} item={item} module={moduleById(item.moduleId)} />
-                ),
-              )}
+              <AnimatePresence initial={false}>
+                {dayItems.map((item) =>
+                  item.kind === "task" && item.task ? (
+                    <TaskRow
+                      key={item.id}
+                      task={item.task}
+                      module={moduleById(item.moduleId)}
+                      onOpen={onOpenTask}
+                    />
+                  ) : (
+                    <ClassRow key={item.id} item={item} module={moduleById(item.moduleId)} />
+                  ),
+                )}
+              </AnimatePresence>
             </div>
           </section>
         );

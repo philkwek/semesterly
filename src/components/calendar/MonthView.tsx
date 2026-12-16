@@ -4,7 +4,9 @@ import { Fragment, useMemo } from "react";
 import { format } from "date-fns";
 import clsx from "clsx";
 import { CalendarPlus, Plus } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Badge, Button, Card } from "@/components/ui";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
 import { TaskRow } from "@/components/tasks";
 import { SectionEmpty } from "@/components/today/SectionEmpty";
@@ -248,34 +250,46 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
             </Button>
           </div>
 
-          {panelItems.length === 0 ? (
-            <SectionEmpty
-              icon={CalendarPlus}
-              title="Nothing on this day"
-              description="Add a task to plan it."
-              className="py-8"
-            />
-          ) : (
-            <div className="divide-hairline flex flex-col px-1 py-1 sm:px-2">
-              {panelItems.map((item) =>
-                item.kind === "task" && item.task ? (
-                  <TaskRow
-                    key={item.id}
-                    task={item.task}
-                    module={moduleById(item.moduleId)}
-                    onOpen={onOpenTask}
-                    compact
-                  />
-                ) : (
-                  <ClassRow
-                    key={item.id}
-                    item={item}
-                    module={moduleById(item.moduleId)}
-                  />
-                ),
+          <AnimatePresence initial={false} mode="wait">
+            <motion.div
+              key={selectedIso}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.1 } }}
+              transition={SPRING_SNAPPY}
+            >
+              {panelItems.length === 0 ? (
+                <SectionEmpty
+                  icon={CalendarPlus}
+                  title="Nothing on this day"
+                  description="Add a task to plan it."
+                  className="py-8"
+                />
+              ) : (
+                <div className="divide-hairline flex flex-col px-1 py-1 sm:px-2">
+                  <AnimatePresence initial={false}>
+                    {panelItems.map((item) =>
+                      item.kind === "task" && item.task ? (
+                        <TaskRow
+                          key={item.id}
+                          task={item.task}
+                          module={moduleById(item.moduleId)}
+                          onOpen={onOpenTask}
+                          compact
+                        />
+                      ) : (
+                        <ClassRow
+                          key={item.id}
+                          item={item}
+                          module={moduleById(item.moduleId)}
+                        />
+                      ),
+                    )}
+                  </AnimatePresence>
+                </div>
               )}
-            </div>
-          )}
+            </motion.div>
+          </AnimatePresence>
         </Card>
       </aside>
     </div>

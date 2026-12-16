@@ -13,7 +13,9 @@ import {
   GraduationCap,
   List,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Button, PageHeader, Tabs } from "@/components/ui";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import type { TabOption } from "@/components/ui";
 import { TaskEditor } from "@/components/tasks";
 import { useData } from "@/data/provider";
@@ -70,6 +72,8 @@ export function CalendarView() {
     () => parseDateParam(searchParams.get("date")) ?? startOfDay(new Date()),
   );
   const [showClasses, setShowClasses] = useState(false);
+  const [navDirection, setNavDirection] = useState<1 | -1 | 0>(0);
+  const [navCounter, setNavCounter] = useState(0);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
 
@@ -97,6 +101,7 @@ export function CalendarView() {
 
   const handleViewChange = useCallback(
     (next: CalendarViewMode) => {
+      setNavDirection(0);
       setViewOverride(next);
       commit(next, selectedDate);
     },
@@ -123,6 +128,8 @@ export function CalendarView() {
   }
 
   const navigate = (direction: 1 | -1) => {
+    setNavDirection(direction);
+    setNavCounter((c) => c + 1);
     if (view === "month") {
       goToDate(addMonths(selectedDate, direction));
       return;
@@ -192,7 +199,11 @@ export function CalendarView() {
               variant="secondary"
               size="sm"
               className="px-3 text-sm sm:h-11 sm:px-4 sm:text-[15px]"
-              onClick={() => goToDate(now)}
+              onClick={() => {
+                setNavDirection(0);
+                setNavCounter((c) => c + 1);
+                goToDate(now);
+              }}
             >
               Today
             </Button>
@@ -216,22 +227,28 @@ export function CalendarView() {
           ariaLabel="Calendar view"
           size="sm"
         />
-        {view === "month" && (
-          <button
-            type="button"
-            aria-pressed={showClasses}
-            onClick={() => setShowClasses((value) => !value)}
-            className={clsx(
-              "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-              showClasses
-                ? "bg-ink text-ink-fg"
-                : "bg-surface text-text-muted shadow-card hover:bg-surface-2 hover:text-text",
-            )}
-          >
-            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-            Show classes
-          </button>
-        )}
+        <AnimatePresence>
+          {view === "month" && (
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.92 }}
+              transition={SPRING_SNAPPY}
+              aria-pressed={showClasses}
+              onClick={() => setShowClasses((value) => !value)}
+              className={clsx(
+                "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                showClasses
+                  ? "bg-ink text-ink-fg"
+                  : "bg-surface text-text-muted shadow-card hover:bg-surface-2 hover:text-text",
+              )}
+            >
+              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+              Show classes
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
 
       {!semester && (
@@ -248,18 +265,28 @@ export function CalendarView() {
         </div>
       )}
 
-      {view === "month" && (
-        <MonthView
-          selectedDate={selectedDate}
-          onSelectDate={goToDate}
-          showClasses={showClasses}
-          onOpenTask={openTask}
-        />
-      )}
-      {view === "week" && <WeekView days={weekDays} onOpenTask={openTask} />}
-      {view === "agenda" && (
-        <AgendaView selectedDate={selectedDate} onOpenTask={openTask} />
-      )}
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div
+          key={`${view}-${navCounter}`}
+          initial={{ opacity: 0, x: navDirection * 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -navDirection * 12, transition: { duration: 0.11 } }}
+          transition={SPRING_SNAPPY}
+        >
+          {view === "month" && (
+            <MonthView
+              selectedDate={selectedDate}
+              onSelectDate={goToDate}
+              showClasses={showClasses}
+              onOpenTask={openTask}
+            />
+          )}
+          {view === "week" && <WeekView days={weekDays} onOpenTask={openTask} />}
+          {view === "agenda" && (
+            <AgendaView selectedDate={selectedDate} onOpenTask={openTask} />
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       <TaskEditor open={editorOpen} task={editingTask} onClose={closeEditor} />
     </>

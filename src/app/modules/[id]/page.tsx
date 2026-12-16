@@ -17,6 +17,8 @@ import {
   SquareCheck,
   Trash2,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { SPRING_SNAPPY } from "@/lib/motion";
 import {
   Badge,
   Button,
@@ -292,51 +294,61 @@ export default function ModuleDetailPage() {
         className="mb-5"
       />
 
-      {activeTab === "tasks" && (
-        <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="text-[13px] text-text-muted">
-              {moduleTasks.length === 0 ? (
-                "No tasks yet"
-              ) : (
-                <>
-                  <span className="num">{openCount}</span> open ·{" "}
-                  <span className="num">{doneCount}</span> done
-                </>
-              )}
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => openQuickAdd({ moduleId: mod.id })}
-              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-            >
-              Add task
-            </Button>
-          </div>
-          <TaskList
-            tasks={moduleTasks}
-            groupBy="week"
-            collapseScope="module-page"
-            emptyTitle={`No tasks for ${mod.code} yet`}
-            emptyDescription="Add a task or set up an automation for weekly work."
-          />
-        </section>
-      )}
+      <AnimatePresence initial={false} mode="wait">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4, transition: { duration: 0.11 } }}
+          transition={SPRING_SNAPPY}
+        >
+          {activeTab === "tasks" && (
+            <section>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="text-[13px] text-text-muted">
+                  {moduleTasks.length === 0 ? (
+                    "No tasks yet"
+                  ) : (
+                    <>
+                      <span className="num">{openCount}</span> open ·{" "}
+                      <span className="num">{doneCount}</span> done
+                    </>
+                  )}
+                </p>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openQuickAdd({ moduleId: mod.id })}
+                  leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Add task
+                </Button>
+              </div>
+              <TaskList
+                tasks={moduleTasks}
+                groupBy="week"
+                collapseScope="module-page"
+                emptyTitle={`No tasks for ${mod.code} yet`}
+                emptyDescription="Add a task or set up an automation for weekly work."
+              />
+            </section>
+          )}
 
-      {activeTab === "timetable" && (
-        <TimetableTab
-          module={mod}
-          semester={semester}
-          slots={moduleSlots}
-          rules={moduleRules}
-          onViewAutomations={() => setActiveTab("automations")}
-        />
-      )}
+          {activeTab === "timetable" && (
+            <TimetableTab
+              module={mod}
+              semester={semester}
+              slots={moduleSlots}
+              rules={moduleRules}
+              onViewAutomations={() => setActiveTab("automations")}
+            />
+          )}
 
-      {activeTab === "automations" && (
-        <ModuleAutomations module={mod} tasks={tasks} rules={moduleRules} />
-      )}
+          {activeTab === "automations" && (
+            <ModuleAutomations module={mod} tasks={tasks} rules={moduleRules} />
+          )}
+        </motion.div>
+      </AnimatePresence>
 
       <ModuleEditor
         open={editorOpen}
