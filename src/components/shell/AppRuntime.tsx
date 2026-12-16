@@ -85,7 +85,7 @@ function DeadlineNotifier() {
       new Notification(mod ? `${mod.code} · ${t.title}` : t.title, {
         body: `Due ${formatDue(t.due, now)}`,
         tag: key,
-        icon: "/icon.svg",
+        icon: "/icons/icon-192.png",
       });
     }
     if (changed) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(sent));
