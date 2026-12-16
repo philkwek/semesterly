@@ -4,7 +4,7 @@ The locked design system for the app. Every page and component follows it.
 Change this file (not individual pages) when the system needs to grow.
 
 Theme name: **Graphite**. Apple-calm surfaces and motion, with a computing
-character carried by a monospace display face and one signal-orange accent.
+character carried by a monospace display face and one slate-blue accent.
 
 ## Genre
 
@@ -20,14 +20,10 @@ not carry information.
    times, dates and week labels are set in JetBrains Mono. Running text, task
    titles, buttons and form inputs stay in the system sans (SF Pro on Apple
    devices, Inter elsewhere).
-3. **Ink for actions, orange for signal.** Primary buttons are graphite ink
-   (white ink in dark mode). Orange marks "now / current / selected / progress":
+3. **Ink for actions, slate blue for signal.** Primary buttons are graphite ink
+   (white ink in dark mode). Slate blue marks "now / current / selected / progress":
    today's date, the now-line, the active nav icon, progress rings, focus rings.
-   Keep orange to well under 5 % of any screen.
-   The accent is user-selectable (Settings → Appearance, saved to the
-   account as `settings.accentColor`). `src/lib/accent.ts` derives contrast-
-   safe light/dark tokens from the chosen hex, so always style signal elements
-   with `accent` tokens, never a fixed orange.
+   Keep the accent to well under 5 % of any screen.
 4. **Status colours mean status.** danger = overdue / destructive,
    warning = due soon, success = done. Never use them decoratively.
 5. **Instant feedback.** Press states fire on pointer-down (`pressable`,

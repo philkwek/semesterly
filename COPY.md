@@ -557,16 +557,12 @@ Dynamic strings are shown with `{}` placeholders.
 
 **`src/components/settings/AppearanceSection.tsx`**
 - Section title: `Appearance`
-- Description: `Theme, accent colour and week view.`
+- Description: `Theme and week view.`
 - Label: `Theme`; hint: `System follows your device appearance.`
 - Options: `System`, `Light`, `Dark`
-- Label: `Accent colour`; hint: `Marks today, the current week, progress and selection. Saved to your account.`
-- Presets: `Signal`, `Blue`, `Indigo`, `Purple`, `Pink`, `Green`, `Teal`, `Graphite`
-- Custom: `Custom colour`, `Custom accent colour`, `Custom · {HEX}`
 - Toggle heading: `Show weekends`; desc: `Include Saturday and Sunday in the week view.`
 - Toasts:
   - `Could not save theme` / `Please try again.`
-  - `Could not save accent colour` / `Please try again.`
   - `Could not save preference` / `Please try again.`
 
 **`src/components/settings/NotificationsSection.tsx`**
