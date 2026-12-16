@@ -1,13 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import clsx from "clsx";
 import {
   CalendarOff,
-  ExternalLink,
   Flag,
+  Pencil,
   Plus,
-  Repeat,
   Sun,
   Trash2,
   X,
@@ -41,6 +40,7 @@ import type {
   TaskKind,
   TaskStatus,
 } from "@/lib/types";
+import { TaskDetails, TaskSourceNotices } from "./TaskDetails";
 import { useTaskActions } from "./useTaskActions";
 
 const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
@@ -142,7 +142,134 @@ export function TaskEditor({ open, ...rest }: TaskEditorProps) {
 }
 
 function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
-  const { modules, moduleById, semester, rules, now } = useSemester();
+  const { moduleById, rules, now } = useSemester();
+  const { ready, tasks, updateTask } = useData();
+  const { remove } = useTaskActions();
+  const today = toISODate(now);
+
+  const liveTask = task ? tasks.find((item) => item.id === task.id) ?? null : null;
+  const resolvedTask = task ? liveTask ?? task : null;
+  const taskMissing = task !== null && ready && liveTask === null;
+
+  const [mode, setMode] = useState<"view" | "edit">(() => (task ? "view" : "edit"));
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (taskMissing) onClose();
+  }, [taskMissing, onClose]);
+
+  if (taskMissing) return null;
+
+  let automationRule: AutomationRule | null = null;
+  if (resolvedTask?.source === "automation" && resolvedTask.sourceRef) {
+    const ref = parseRuleSourceRef(resolvedTask.sourceRef);
+    automationRule = ref ? rules.find((rule) => rule.id === ref.ruleId) ?? null : null;
+  }
+
+  const handleToggleSubtask = (subtaskId: ID, done: boolean) => {
+    if (!resolvedTask) return;
+    const subtasks = resolvedTask.subtasks.map((subtask) =>
+      subtask.id === subtaskId ? { ...subtask, done } : subtask,
+    );
+    void updateTask(resolvedTask.id, { subtasks });
+  };
+
+  const handleDelete = async () => {
+    if (!resolvedTask || deleting) return;
+    setDeleting(true);
+    try {
+      await remove(resolvedTask);
+      onClose();
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (mode === "edit") {
+    return (
+      <TaskEditSheet
+        key={resolvedTask?.id ?? "new"}
+        open={open}
+        onClose={onClose}
+        task={resolvedTask}
+        prefill={prefill}
+        automationRule={automationRule}
+        onCancel={() => {
+          if (resolvedTask) setMode("view");
+          else onClose();
+        }}
+      />
+    );
+  }
+
+  const viewFooter = (
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+      <div>
+        {resolvedTask && (
+          <Button
+            variant="ghost"
+            size="md"
+            onClick={() => {
+              void handleDelete();
+            }}
+            disabled={deleting}
+            leftIcon={<Trash2 className="h-4 w-4 text-danger" aria-hidden="true" />}
+          >
+            <span className="text-danger">Delete</span>
+          </Button>
+        )}
+      </div>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <Button variant="secondary" size="md" onClick={onClose} disabled={deleting}>
+          Close
+        </Button>
+        <Button
+          size="md"
+          onClick={() => setMode("edit")}
+          disabled={deleting}
+          leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+        >
+          Edit
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <Sheet open={open} onClose={onClose} title="Task" className="sm:max-w-xl" footer={viewFooter}>
+      {resolvedTask && (
+        <TaskDetails
+          task={resolvedTask}
+          module={moduleById(resolvedTask.moduleId)}
+          automationRule={automationRule}
+          now={now}
+          today={today}
+          onToggleSubtask={handleToggleSubtask}
+          onAddNotes={() => setMode("edit")}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+interface TaskEditSheetProps {
+  open: boolean;
+  onClose: () => void;
+  task: Task | null;
+  prefill?: TaskPrefill;
+  automationRule: AutomationRule | null;
+  onCancel: () => void;
+}
+
+function TaskEditSheet({
+  open,
+  onClose,
+  task,
+  prefill,
+  automationRule,
+  onCancel,
+}: TaskEditSheetProps) {
+  const { modules, moduleById, semester, now } = useSemester();
   const { addTask, updateTask } = useData();
   const { remove } = useTaskActions();
 
@@ -192,12 +319,6 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
     activeModule && !modules.some((mod) => mod.id === activeModule.id)
       ? [...modules, activeModule]
       : modules;
-
-  let automationRule: AutomationRule | null = null;
-  if (task?.source === "automation" && task.sourceRef) {
-    const ref = parseRuleSourceRef(task.sourceRef);
-    automationRule = ref ? rules.find((rule) => rule.id === ref.ruleId) ?? null : null;
-  }
 
   const titleInvalid = showTitleError && title.trim() === "";
   const canSave = title.trim() !== "" && Boolean(semester) && !saving;
@@ -279,7 +400,8 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
           completedAt: status === "done" ? new Date().toISOString() : null,
         });
       }
-      onClose();
+      // Existing task: back to the reading view. New task: close the sheet.
+      onCancel();
     } finally {
       setSaving(false);
     }
@@ -326,7 +448,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
         )}
       </div>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        <Button variant="secondary" size="md" onClick={onClose} disabled={saving}>
+        <Button variant="secondary" size="md" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
         <Button type="submit" form={formId} size="md" loading={saving} disabled={!canSave}>
@@ -369,23 +491,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
           )}
         </div>
 
-        {task?.source === "canvas" && (
-          <div className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-text-muted">
-            <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <p>Synced from Canvas — edits to title/due may be overwritten on next sync.</p>
-          </div>
-        )}
-
-        {task?.source === "automation" && (
-          <div className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-text-muted">
-            <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <p className="min-w-0 break-words">
-              {automationRule
-                ? `Created by automation · ${automationRule.titleTemplate}`
-                : "Created by automation"}
-            </p>
-          </div>
-        )}
+        {task && <TaskSourceNotices task={task} automationRule={automationRule} />}
 
         <div className="surface-card flex flex-col gap-4 p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
@@ -562,11 +668,11 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
         </div>
 
         <div className="surface-card">
-          <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+          <div className="px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
             <span className="label-mono">Subtasks</span>
           </div>
           {subtasks.length > 0 && (
-            <ul className="divide-hairline mt-2">
+            <ul className="divide-hairline border-t-[0.5px] border-hairline">
               {subtasks.map((subtask) => (
                 <li
                   key={subtask.id}
@@ -603,10 +709,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
             </ul>
           )}
           <div
-            className={clsx(
-              "flex items-center gap-2 px-4 py-3 sm:px-5",
-              subtasks.length > 0 && "border-t-[0.5px] border-hairline",
-            )}
+            className="flex items-center gap-2 border-t-[0.5px] border-hairline px-4 py-3 sm:px-5"
           >
             <Input
               className="min-w-0 flex-1"
