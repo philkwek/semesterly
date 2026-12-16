@@ -32,7 +32,7 @@ export function SettingsSection({
       <div className="mb-2 flex items-start gap-2.5 px-1">
         {Icon && (
           <span
-            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-text-muted"
+            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-text-muted ring-1 ring-hairline"
             aria-hidden="true"
           >
             <Icon className="h-4 w-4" strokeWidth={1.9} />
@@ -59,7 +59,7 @@ export function SettingsSection({
 export type NoticeTone = "info" | "success" | "warning" | "danger";
 
 const NOTICE_TONES: Record<NoticeTone, string> = {
-  info: "bg-surface-2 text-text-muted",
+  info: "bg-surface-2 text-text-muted ring-1 ring-hairline",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",

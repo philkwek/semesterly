@@ -194,7 +194,7 @@ export function RuleRow({ rule, module, tasks, onEdit, onDuplicate }: RuleRowPro
           </div>
         }
       >
-        <div className="flex items-center gap-3 rounded-[10px] bg-surface-2 p-3">
+        <div className="flex items-center gap-3 rounded-[10px] bg-surface-2 ring-1 ring-hairline p-3">
           <Checkbox
             checked={deleteFutureTasks}
             onChange={setDeleteFutureTasks}

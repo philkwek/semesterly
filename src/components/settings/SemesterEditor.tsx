@@ -474,7 +474,7 @@ export function SemesterForm({
             </Field>
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+          <div className="flex items-center gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
             <Checkbox
               checked={value.hasReadingWeek}
               onChange={(checked) =>
@@ -493,7 +493,7 @@ export function SemesterForm({
       )}
 
       {preview ? (
-        <div className="rounded-xl bg-surface-2 px-3.5 py-3">
+        <div className="rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
           <p className="label-mono">Timeline preview</p>
           <p className="mt-1 text-[13px] leading-relaxed text-text">{preview}</p>
         </div>

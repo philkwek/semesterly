@@ -232,7 +232,7 @@ function QuickAddSheetInner({
             className="h-12 text-base"
           />
 
-          <div className="rounded-2xl bg-bg-subtle p-4">
+          <div className="rounded-2xl bg-surface-2 p-4 ring-1 ring-hairline">
             <p
               className={clsx(
                 "truncate text-[15px] font-medium",

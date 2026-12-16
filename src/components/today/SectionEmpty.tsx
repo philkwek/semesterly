@@ -19,7 +19,7 @@ export function SectionEmpty({ icon: Icon, title, description, className }: Sect
     >
       {Icon && (
         <span
-          className="mb-2 flex h-9 w-9 items-center justify-center rounded-[10px] bg-surface-2 text-text-faint"
+          className="mb-2 flex h-9 w-9 items-center justify-center rounded-[10px] bg-surface-2 ring-1 ring-hairline text-text-faint"
           aria-hidden="true"
         >
           <Icon className="h-4 w-4" strokeWidth={1.75} />

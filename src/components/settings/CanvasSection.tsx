@@ -40,7 +40,7 @@ function formatSyncTime(iso: string | null | undefined): string {
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-xl bg-surface-2 px-3 py-2.5">
+    <div className="min-w-0 rounded-xl bg-surface-2 ring-1 ring-hairline px-3 py-2.5">
       <p className="label-mono">{label}</p>
       <p className="num mt-1 truncate text-[13px] font-medium text-text">
         {value}
@@ -273,7 +273,7 @@ export function CanvasPanel() {
         {"Canvas → Account → Settings → + New Access Token. The token is stored in your account and only sent to this app's server to talk to Canvas."}
       </p>
 
-      <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+      <div className="flex items-center gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
         <Checkbox
           checked={includeEvents}
           onChange={handleToggleEvents}
@@ -356,11 +356,11 @@ export function CanvasPanel() {
         </div>
 
         {courses.length === 0 ? (
-          <p className="rounded-xl bg-surface-2 px-3.5 py-3 text-[13px] text-text-muted">
+          <p className="rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3 text-[13px] text-text-muted">
             Run a sync to see your Canvas courses and map them to modules.
           </p>
         ) : (
-          <div className="overflow-hidden rounded-xl bg-bg-subtle">
+          <div className="overflow-hidden rounded-xl bg-surface-2 ring-1 ring-hairline ring-1 ring-hairline">
             <div className="hidden grid-cols-[minmax(0,1fr)_12rem] gap-3 border-b-[0.5px] border-hairline px-3.5 py-2 sm:grid">
               <span className="label-mono">Canvas course</span>
               <span className="label-mono">Module</span>

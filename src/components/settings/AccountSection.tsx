@@ -75,7 +75,7 @@ export function AccountSection() {
         <>
           <div className="flex items-start gap-3 px-4 py-4 sm:px-5">
             <span
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 ring-1 ring-hairline text-text-muted"
               aria-hidden="true"
             >
               <HardDrive className="h-4 w-4" strokeWidth={1.9} />

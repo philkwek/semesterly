@@ -438,7 +438,7 @@ export function NusmodsImportPanel() {
       </Field>
 
       {response && (
-        <div className="flex flex-col gap-4 rounded-xl bg-bg-subtle p-3.5 sm:p-4">
+        <div className="flex flex-col gap-4 rounded-xl bg-surface-2 ring-1 ring-hairline p-3.5 ring-1 ring-hairline sm:p-4">
           {response.errors.length > 0 && (
             <Notice tone="warning">
               <p className="font-medium">Some modules could not be imported:</p>
@@ -539,7 +539,7 @@ export function NusmodsImportPanel() {
                 })}
               </ul>
 
-              <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+              <div className="flex items-center gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
                 <Checkbox
                   checked={createAutomations}
                   onChange={setCreateAutomations}

@@ -31,7 +31,7 @@ export function TodayOnboarding() {
     <Card className="mx-auto max-w-2xl p-6 sm:p-8">
       <div className="flex flex-col items-center text-center">
         <span
-          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-2 text-text-muted"
+          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-2 ring-1 ring-hairline text-text-muted"
           aria-hidden="true"
         >
           <Sparkles className="h-5 w-5" strokeWidth={1.9} />
@@ -51,7 +51,7 @@ export function TodayOnboarding() {
           return (
             <li key={feature.title} className="flex items-start gap-3 px-4 py-3">
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 ring-1 ring-hairline text-text-muted"
                 aria-hidden="true"
               >
                 <Icon className="h-4 w-4" strokeWidth={1.9} />

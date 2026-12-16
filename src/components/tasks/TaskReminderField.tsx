@@ -251,7 +251,7 @@ export function TaskReminderField({
           )}
 
           {activeComposer && (
-            <div className="flex flex-col gap-3 rounded-[12px] bg-surface-2 p-3">
+            <div className="flex flex-col gap-3 rounded-[12px] bg-surface-2 ring-1 ring-hairline p-3">
               <p className="text-[13px] font-medium text-text">
                 {activeComposer === "before" ? "Remind me before it's due" : "Remind me on"}
               </p>

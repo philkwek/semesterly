@@ -117,7 +117,7 @@ export function FocusCard({ onOpenTask }: FocusCardProps) {
         </div>
 
         {suggestions.length > 0 && (
-          <div className="border-t-[0.5px] border-hairline bg-bg-subtle px-4 py-3 sm:px-5">
+          <div className="border-t-[0.5px] border-hairline bg-surface-2 px-4 py-3 sm:px-5">
             <p className="label-mono mb-2 flex items-center gap-1.5">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add to focus

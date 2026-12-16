@@ -326,7 +326,7 @@ export function NotificationsSection() {
       </div>
 
       <div className="px-4 py-4 sm:px-5">
-        <div className="flex flex-col gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[15px] font-medium text-text">Push notifications</p>
@@ -395,7 +395,7 @@ export function NotificationsSection() {
       </div>
 
       <div className="px-4 py-4 sm:px-5">
-        <div className="flex flex-col gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+        <div className="flex flex-col gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[15px] font-medium text-text">

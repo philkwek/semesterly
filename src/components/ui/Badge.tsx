@@ -5,7 +5,7 @@ import { moduleColor } from "@/lib/colors";
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "bg-surface-2 text-text-muted",
+  neutral: "bg-surface-2 text-text-muted ring-1 ring-hairline",
   accent: "bg-accent-soft text-accent",
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",

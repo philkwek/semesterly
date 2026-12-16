@@ -168,7 +168,7 @@ export default function ModulesPage() {
         className="surface-card pressable group mt-6 flex items-center gap-3 p-4 hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:p-5"
       >
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 text-text-muted"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-surface-2 ring-1 ring-hairline text-text-muted"
           aria-hidden="true"
         >
           <Repeat className="h-5 w-5" />

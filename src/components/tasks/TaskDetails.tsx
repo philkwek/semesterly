@@ -52,14 +52,14 @@ export function TaskSourceNotices({ task, automationRule }: TaskSourceNoticesPro
   return (
     <>
       {task.source === "canvas" && (
-        <div className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-text-muted">
+        <div className="flex items-start gap-2 rounded-2xl bg-surface-2 ring-1 ring-hairline px-4 py-3 text-xs leading-relaxed text-text-muted">
           <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p>Synced from Canvas — edits to title/due may be overwritten on next sync.</p>
         </div>
       )}
 
       {task.source === "automation" && (
-        <div className="flex items-start gap-2 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-text-muted">
+        <div className="flex items-start gap-2 rounded-2xl bg-surface-2 ring-1 ring-hairline px-4 py-3 text-xs leading-relaxed text-text-muted">
           <Repeat className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 break-words">
             {automationRule

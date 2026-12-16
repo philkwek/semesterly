@@ -566,7 +566,7 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
               ))}
             </div>
 
-            <div className="rounded-[10px] bg-surface-2 p-3">
+            <div className="rounded-[10px] bg-surface-2 ring-1 ring-hairline p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                   <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
