@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, Plus } from "lucide-react";
 import { Button, EmptyState, PageHeader, Skeleton } from "@/components/ui";
@@ -10,9 +10,12 @@ import { useQuickAdd } from "@/components/shell/QuickAddContext";
 import { useSemester } from "@/hooks/useSemester";
 import { KIND_META } from "@/lib/colors";
 import { calendarDayDiff, startOfISOWeek } from "@/lib/dates";
+import { loadTaskViewPrefs, saveTaskViewPrefs } from "@/lib/taskViewPrefs";
+import type { TaskViewPrefs } from "@/lib/taskViewPrefs";
 import type { TaskKind } from "@/lib/types";
 
 const VALID_KINDS = Object.keys(KIND_META) as TaskKind[];
+const FILTER_PARAM_NAMES = ["q", "module", "kind", "status", "group"] as const;
 
 interface SearchParamsLike {
   get(name: string): string | null;
@@ -53,6 +56,48 @@ function filtersToQuery(filters: TaskFiltersValue): string {
   return params.toString();
 }
 
+function hasFilterParams(params: SearchParamsLike): boolean {
+  return FILTER_PARAM_NAMES.some((name) => params.get(name) !== null);
+}
+
+function filtersFromPrefs(prefs: Partial<TaskViewPrefs> | null): TaskFiltersValue {
+  return {
+    search: "",
+    moduleIds: prefs?.moduleIds ?? [],
+    kind: prefs?.kind ?? "all",
+    status: prefs?.status ?? "open",
+    groupBy: prefs?.groupBy ?? "due",
+  };
+}
+
+interface FiltersViewState {
+  /** URL query string this state was aligned with. */
+  baseQuery: string;
+  /** URL query string the filters encode (edit target / restored view). */
+  query: string;
+  filters: TaskFiltersValue;
+  /** True when filters were restored from stored prefs on a URL without filter params. */
+  fromPrefs: boolean;
+}
+
+function viewStateForUrl(params: SearchParamsLike, queryKey: string): FiltersViewState {
+  if (hasFilterParams(params)) {
+    return {
+      baseQuery: queryKey,
+      query: queryKey,
+      filters: parseFilters(params),
+      fromPrefs: false,
+    };
+  }
+  const filters = filtersFromPrefs(loadTaskViewPrefs());
+  return {
+    baseQuery: queryKey,
+    query: filtersToQuery(filters),
+    filters,
+    fromPrefs: true,
+  };
+}
+
 export default function TasksPage() {
   return (
     <Suspense fallback={<TasksSkeleton subtitle="Loading your tasks…" />}>
@@ -91,16 +136,38 @@ function TasksView() {
   const { ready, semester, modules, tasks, now, moduleById } = useSemester();
   const { openQuickAdd } = useQuickAdd();
 
-  const [filters, setFilters] = useState<TaskFiltersValue>(() => parseFilters(searchParams));
+  const queryKey = searchParams.toString();
+  const [viewState, setViewState] = useState<FiltersViewState>(() =>
+    viewStateForUrl(searchParams, queryKey),
+  );
+  const matchesUrl = queryKey === viewState.query || queryKey === viewState.baseQuery;
+  const view = matchesUrl ? viewState : viewStateForUrl(searchParams, queryKey);
+  const filters = view.filters;
+  const restoredQuery = view.fromPrefs ? view.query : null;
+
+  useEffect(() => {
+    if (restoredQuery === null) return;
+    if (restoredQuery === "" || restoredQuery === queryKey) return;
+    router.replace(`${pathname}?${restoredQuery}`, { scroll: false });
+  }, [pathname, queryKey, restoredQuery, router]);
 
   const updateFilters = useCallback(
     (patch: Partial<TaskFiltersValue>) => {
       const next: TaskFiltersValue = { ...filters, ...patch };
-      setFilters(next);
       const query = filtersToQuery(next);
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      setViewState({ baseQuery: queryKey, query, filters: next, fromPrefs: false });
+      const nonSearchChanged =
+        next.groupBy !== filters.groupBy ||
+        next.status !== filters.status ||
+        next.kind !== filters.kind ||
+        next.moduleIds.length !== filters.moduleIds.length ||
+        next.moduleIds.some((id, index) => id !== filters.moduleIds[index]);
+      if (nonSearchChanged) saveTaskViewPrefs(next);
+      if (query !== queryKey) {
+        router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      }
     },
-    [filters, pathname, router],
+    [filters, pathname, queryKey, router],
   );
 
   const openTasks = useMemo(() => tasks.filter((task) => task.status !== "done"), [tasks]);
