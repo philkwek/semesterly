@@ -1,8 +1,8 @@
 "use client";
 
 import clsx from "clsx";
-import { ExternalLink, Flag, Repeat, Sun } from "lucide-react";
-import { Checkbox, STATUS_LABEL, StatusCheckbox } from "@/components/ui";
+import { ExternalLink, Flag, Repeat, Sparkles, Sun } from "lucide-react";
+import { Button, Checkbox, STATUS_LABEL, StatusCheckbox } from "@/components/ui";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
 import { formatDue, formatShortDate } from "@/lib/dates";
 import type {
@@ -81,6 +81,8 @@ export interface TaskDetailsProps {
   onToggleSubtask: (subtaskId: ID, done: boolean) => void;
   onSetStatus: (status: TaskStatus) => void;
   onAddNotes: () => void;
+  /** When provided, shows a "Break down" button in the subtasks area. */
+  onBreakDown?: () => void;
 }
 
 /** Calm read-only summary of a task, with lightweight subtask toggling. */
@@ -93,6 +95,7 @@ export function TaskDetails({
   onToggleSubtask,
   onSetStatus,
   onAddNotes,
+  onBreakDown,
 }: TaskDetailsProps) {
   const kindMeta = KIND_META[task.kind];
   const KindIcon = kindMeta.icon;
@@ -171,41 +174,62 @@ export function TaskDetails({
         </div>
       )}
 
-      {task.subtasks.length > 0 && (
+      {(task.subtasks.length > 0 || onBreakDown) && (
         <div className="surface-card">
-          <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
+          <div
+            className={clsx(
+              "flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5",
+              task.subtasks.length > 0 ? "pb-3" : "pb-4 sm:pb-5",
+            )}
+          >
             <span className="label-mono">Subtasks</span>
-            <span className="num text-xs text-text-muted">
-              {doneSubtasks}/{task.subtasks.length} done
-            </span>
-          </div>
-          <ul className="divide-hairline border-t-[0.5px] border-hairline">
-            {task.subtasks.map((subtask) => (
-              <li
-                key={subtask.id}
-                className="flex min-h-[44px] items-center gap-2 px-4 py-1 sm:px-5"
-              >
-                <Checkbox
-                  size="sm"
-                  checked={subtask.done}
-                  onChange={(checked) => onToggleSubtask(subtask.id, checked)}
-                  ariaLabel={
-                    subtask.done
-                      ? `Mark "${subtask.title}" as not done`
-                      : `Mark "${subtask.title}" as done`
-                  }
-                />
-                <span
-                  className={clsx(
-                    "min-w-0 flex-1 break-words text-[15px]",
-                    subtask.done ? "text-text-faint line-through" : "text-text",
-                  )}
-                >
-                  {subtask.title}
+            <div className="flex items-center gap-2">
+              {task.subtasks.length > 0 && (
+                <span className="num text-xs text-text-muted">
+                  {doneSubtasks}/{task.subtasks.length} done
                 </span>
-              </li>
-            ))}
-          </ul>
+              )}
+              {onBreakDown && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onBreakDown}
+                  leftIcon={<Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  Break down
+                </Button>
+              )}
+            </div>
+          </div>
+          {task.subtasks.length > 0 && (
+            <ul className="divide-hairline border-t-[0.5px] border-hairline">
+              {task.subtasks.map((subtask) => (
+                <li
+                  key={subtask.id}
+                  className="flex min-h-[44px] items-center gap-2 px-4 py-1 sm:px-5"
+                >
+                  <Checkbox
+                    size="sm"
+                    checked={subtask.done}
+                    onChange={(checked) => onToggleSubtask(subtask.id, checked)}
+                    ariaLabel={
+                      subtask.done
+                        ? `Mark "${subtask.title}" as not done`
+                        : `Mark "${subtask.title}" as done`
+                    }
+                  />
+                  <span
+                    className={clsx(
+                      "min-w-0 flex-1 break-words text-[15px]",
+                      subtask.done ? "text-text-faint line-through" : "text-text",
+                    )}
+                  >
+                    {subtask.title}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 

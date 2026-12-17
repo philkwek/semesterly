@@ -3,7 +3,16 @@
 // input limits. Client and server both import this file; keep it free of
 // runtime dependencies other than constants.
 
-import type { HHmm, ISODate, ISODateTime, Priority, School, TaskKind, Weekday } from "@/lib/types";
+import type {
+  HHmm,
+  ISODate,
+  ISODateTime,
+  LessonType,
+  Priority,
+  School,
+  TaskKind,
+  Weekday,
+} from "@/lib/types";
 
 /**
  * A date as the model understood it. The model never computes calendar dates
@@ -59,6 +68,10 @@ export const AI_LIMITS = {
   /** Longest edge, in px, when rendering a PDF page to JPEG. */
   imageMaxEdge: 1024,
   imageJpegQuality: 0.75,
+  /** Max characters for one plain-English automation description. */
+  ruleMaxChars: 500,
+  /** Max characters of task notes sent for a breakdown (longer notes are cut). */
+  breakdownNotesMaxChars: 4000,
 } as const;
 
 /**
@@ -137,6 +150,80 @@ export interface OutlineItem {
 
 export interface OutlineResponse {
   items: OutlineItem[];
+}
+
+// ---------- POST /api/ai/rule (plain English -> automation rule, DeepSeek) ----------
+
+/** One weekly class from the timetable, as the model sees it. */
+export interface RuleClassSlotContext {
+  moduleCode: string;
+  lessonType: LessonType;
+  day: Weekday;
+  start: HHmm;
+  end: HHmm;
+  /** Teaching weeks the class runs. */
+  weeks: number[];
+}
+
+export interface RuleAiRequest {
+  text: string;
+  modules: { code: string; name: string }[];
+  classSlots: RuleClassSlotContext[];
+  semester: AiSemesterContext;
+}
+
+/**
+ * When the generated tasks fall due. "relativeToClass" anchors to the
+ * module's classes of that lesson type: offsetDays -1 = the day before each
+ * class, 0 = the class day. Code turns it into weekdays (and weeks) from the
+ * timetable; the model never does.
+ */
+export type RuleSchedule =
+  | { type: "days"; days: Weekday[] }
+  | { type: "relativeToClass"; lessonType: LessonType; offsetDays: number };
+
+export interface RuleAiResult {
+  /** One of the request's module codes, or null. */
+  moduleCode: string | null;
+  /** Tokens allowed: {module} {code} {week} {date} {n}. */
+  titleTemplate: string;
+  kind: TaskKind;
+  priority: Priority;
+  notes: string;
+  /** Teaching weeks; null = default (the class's weeks, or every teaching week). */
+  weeks: number[] | null;
+  /** null = default (the class start time for relativeToClass, else 23:59). */
+  dueTime: HHmm | null;
+  schedule: RuleSchedule;
+}
+
+export interface RuleAiResponse {
+  result: RuleAiResult;
+}
+
+// ---------- POST /api/ai/breakdown (task -> 3-5 steps, DeepSeek) ----------
+
+export interface BreakdownRequest {
+  title: string;
+  /** Task notes, e.g. the Canvas assignment description (cut to AI_LIMITS.breakdownNotesMaxChars). */
+  notes: string;
+  kind: TaskKind;
+  moduleCode: string | null;
+  due: ISODateTime;
+  now: ISODateTime;
+  /** Titles of subtasks the task already has, so the model only adds what's missing (max 20). */
+  existingSteps: string[];
+}
+
+export interface BreakdownStep {
+  /** Short imperative step, e.g. "Draft the introduction". */
+  title: string;
+  /** Relative effort, > 0; shares are normalised in code. */
+  effortShare: number;
+}
+
+export interface BreakdownResponse {
+  steps: BreakdownStep[];
 }
 
 // ---------- Gateway chat messages (OpenAI-compatible; server side) ----------

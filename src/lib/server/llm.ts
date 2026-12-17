@@ -177,7 +177,10 @@ function fail(
 ): never {
   const modelId = modelIdFor(config, model);
   // Never log the request body or the API key.
-  console.error("[ai] gateway error", { status, model: modelId, reason });
+  // Plain string: Next's dev log file drops object arguments.
+  console.error(
+    `[ai] gateway error status=${status ?? "none"} model=${modelId} reason=${reason ?? "-"}`,
+  );
   const suffix = status === null ? "network error or timeout" : `HTTP ${status}`;
   throw new AiUnavailableError(`AI gateway request failed (${suffix})`, status);
 }
@@ -282,10 +285,10 @@ export async function chatJson<T>(opts: ChatJsonOptions<T>): Promise<T> {
 
   const config = opts.config ?? getLlmConfig();
   if (config) {
-    console.error("[ai] gateway error", {
-      status: null,
-      model: modelIdFor(config, opts.model),
-    });
+    const detail = typeof second.error === "string" ? second.error.slice(0, 120) : "invalid";
+    console.error(
+      `[ai] invalid model output model=${modelIdFor(config, opts.model)} reason=${detail}`,
+    );
   }
   throw new AiUnavailableError("AI returned an invalid response", null);
 }

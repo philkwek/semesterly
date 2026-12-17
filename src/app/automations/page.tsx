@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
@@ -11,7 +11,9 @@ import {
   EmptyState,
   PageHeader,
   Skeleton,
+  useToast,
 } from "@/components/ui";
+import { DescribeRule } from "@/components/automations/DescribeRule";
 import { RuleEditor, duplicateRulePrefill } from "@/components/automations/RuleEditor";
 import type { RulePrefill } from "@/components/automations/RuleEditor";
 import { RuleRow } from "@/components/automations/RuleRow";
@@ -41,11 +43,13 @@ function AutomationsSkeleton() {
 
 export default function AutomationsPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const { ready, semester, rules, tasks, moduleById } = useSemester();
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AutomationRule | null>(null);
   const [prefill, setPrefill] = useState<RulePrefill | undefined>(undefined);
+  const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
 
   const groups = useMemo<RuleGroup[]>(() => {
     const map = new Map<string, RuleGroup>();
@@ -71,18 +75,28 @@ export default function AutomationsPage() {
   const openNew = () => {
     setEditingRule(null);
     setPrefill(undefined);
+    setDraftWarnings([]);
     setEditorOpen(true);
   };
 
   const openEdit = (rule: AutomationRule) => {
     setEditingRule(rule);
     setPrefill(undefined);
+    setDraftWarnings([]);
     setEditorOpen(true);
   };
 
   const openDuplicate = (rule: AutomationRule) => {
     setEditingRule(null);
     setPrefill(duplicateRulePrefill(rule));
+    setDraftWarnings([]);
+    setEditorOpen(true);
+  };
+
+  const openDraft = (nextPrefill: RulePrefill, warnings: string[]) => {
+    setEditingRule(null);
+    setPrefill(nextPrefill);
+    setDraftWarnings(warnings);
     setEditorOpen(true);
   };
 
@@ -90,7 +104,17 @@ export default function AutomationsPage() {
     setEditorOpen(false);
     setEditingRule(null);
     setPrefill(undefined);
+    setDraftWarnings([]);
   };
+
+  // Surface the first AI draft warning as a toast once the editor opens.
+  useEffect(() => {
+    if (!editorOpen || draftWarnings.length === 0) return;
+    toast({
+      title: "Check the generated automation",
+      description: draftWarnings[0],
+    });
+  }, [editorOpen, draftWarnings, toast]);
 
   if (!ready) return <AutomationsSkeleton />;
 
@@ -140,6 +164,8 @@ export default function AutomationsPage() {
           ) : undefined
         }
       />
+
+      <DescribeRule onDraft={openDraft} />
 
       <Card className="mb-5 flex items-start gap-2.5">
         <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
