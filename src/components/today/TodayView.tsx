@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TaskEditor } from "@/components/tasks";
 import { useSemester } from "@/hooks/useSemester";
 import type { Task } from "@/lib/types";
+import { AnnouncementInbox } from "./AnnouncementInbox";
 import { ClassesCard } from "./ClassesCard";
 import { FocusCard } from "./FocusCard";
 import { ModuleProgress } from "./ModuleProgress";
@@ -40,6 +41,7 @@ export function TodayView() {
           <WeekStrip />
           <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-2 lg:items-start">
             <div className="flex flex-col gap-8 sm:gap-10">
+              <AnnouncementInbox />
               <ClassesCard />
               <FocusCard onOpenTask={openTask} />
               <TaskSections onOpenTask={openTask} />

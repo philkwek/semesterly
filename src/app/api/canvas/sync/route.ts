@@ -19,6 +19,8 @@ interface SyncRequest {
   includeEvents: boolean;
   start?: string;
   end?: string;
+  includeAnnouncements: boolean;
+  announcementsSince?: string;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}(?:T[\d:.+-]+Z?)?$/;
@@ -93,7 +95,31 @@ function parseBody(raw: unknown): { input: SyncRequest } | { error: string; mess
     return { error: "invalid_input", message: "start must not be after end" };
   }
 
-  return { input: { baseUrl, token, includeEvents, start, end } };
+  let includeAnnouncements = false;
+  if (record.includeAnnouncements !== undefined) {
+    if (typeof record.includeAnnouncements !== "boolean") {
+      return { error: "invalid_input", message: "includeAnnouncements must be a boolean" };
+    }
+    includeAnnouncements = record.includeAnnouncements;
+  }
+
+  let announcementsSince: string | undefined;
+  if (record.announcementsSince !== undefined && record.announcementsSince !== null) {
+    if (
+      typeof record.announcementsSince !== "string" ||
+      !isValidDate(record.announcementsSince.trim())
+    ) {
+      return {
+        error: "invalid_input",
+        message: "announcementsSince must be an ISO date (YYYY-MM-DD)",
+      };
+    }
+    announcementsSince = record.announcementsSince.trim();
+  }
+
+  return {
+    input: { baseUrl, token, includeEvents, start, end, includeAnnouncements, announcementsSince },
+  };
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -108,7 +134,8 @@ export async function POST(request: Request): Promise<Response> {
   if ("error" in parsed) {
     return errorResponse(400, parsed.error, parsed.message);
   }
-  const { baseUrl, token, includeEvents, start, end } = parsed.input;
+  const { baseUrl, token, includeEvents, start, end, includeAnnouncements, announcementsSince } =
+    parsed.input;
 
   let client: CanvasClient;
   try {
@@ -121,7 +148,13 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const result = await client.sync({ includeEvents, start, end });
+    const result = await client.sync({
+      includeEvents,
+      start,
+      end,
+      includeAnnouncements,
+      announcementsSince,
+    });
     return json(result, 200);
   } catch (error) {
     if (error instanceof CanvasError) {

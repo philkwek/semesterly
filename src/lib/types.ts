@@ -187,7 +187,43 @@ export interface CanvasSettings {
   courseMap?: Record<string, ID>;
   /** Also import Canvas calendar events (not just assignments). */
   includeEvents?: boolean;
+  /** AI announcement watcher: announcement ids already processed (newest last, max 300). */
+  seenAnnouncementIds?: number[];
+  /** AI announcement watcher: pending suggestions shown on Today (max 30). */
+  announcementInbox?: AnnouncementSuggestion[];
 }
+
+interface AnnouncementSuggestionBase {
+  /** Stable id: `${announcementId}:${index}`. */
+  id: string;
+  announcementId: number;
+  announcementTitle: string;
+  /** Canvas link to the announcement. */
+  htmlUrl: string;
+  moduleId: ID | null;
+  /** Sentence from the announcement that supports the change. */
+  quote: string;
+  createdAt: ISODateTime;
+}
+
+/** A date change or new task suggested from a Canvas announcement. Dates are already resolved. */
+export type AnnouncementSuggestion =
+  | (AnnouncementSuggestionBase & {
+      type: "update";
+      taskId: ID;
+      taskTitle: string;
+      oldDue: ISODateTime | null;
+      newDue: ISODateTime;
+      allDay: boolean;
+      reason: string;
+    })
+  | (AnnouncementSuggestionBase & {
+      type: "create";
+      title: string;
+      kind: TaskKind;
+      due: ISODateTime;
+      allDay: boolean;
+    });
 
 export interface UserSettings {
   activeSemesterId: ID | null;
@@ -241,10 +277,22 @@ export interface CanvasEventDTO {
   htmlUrl: string;
 }
 
+export interface CanvasAnnouncementDTO {
+  id: number;
+  courseId: number;
+  title: string;
+  /** Plain text (HTML stripped), trimmed. */
+  message: string;
+  postedAt: ISODateTime;
+  htmlUrl: string;
+}
+
 export interface CanvasSyncResponse {
   courses: CanvasCourseDTO[];
   assignments: CanvasAssignmentDTO[];
   events: CanvasEventDTO[];
+  /** Only when the request asked for announcements (AI watcher on). */
+  announcements?: CanvasAnnouncementDTO[];
   fetchedAt: ISODateTime;
 }
 

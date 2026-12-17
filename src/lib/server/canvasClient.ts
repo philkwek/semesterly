@@ -3,6 +3,7 @@
 // route handlers except in the Authorization header to Canvas itself.
 
 import type {
+  CanvasAnnouncementDTO,
   CanvasAssignmentDTO,
   CanvasCourseDTO,
   CanvasEventDTO,
@@ -36,7 +37,10 @@ const MAX_PAGES = 20;
 const PER_PAGE = 100;
 const ASSIGNMENT_CONCURRENCY = 4;
 const EVENT_CONTEXT_CHUNK_SIZE = 10;
+const ANNOUNCEMENT_CONTEXT_CHUNK_SIZE = 10;
 const DEFAULT_EVENT_RANGE_DAYS = 180;
+const DEFAULT_ANNOUNCEMENT_SINCE_DAYS = 30;
+const ANNOUNCEMENT_MESSAGE_MAX_CHARS = 6000;
 
 const SUBMITTED_STATES = new Set(["submitted", "graded", "pending_review"]);
 
@@ -44,6 +48,8 @@ export interface CanvasSyncOptions {
   includeEvents?: boolean;
   start?: string;
   end?: string;
+  includeAnnouncements?: boolean;
+  announcementsSince?: string;
 }
 
 export interface CanvasSelf {
@@ -139,6 +145,17 @@ interface RawCalendarEvent {
   start_at?: string | null;
   end_at?: string | null;
   all_day?: boolean;
+  html_url?: string | null;
+}
+
+interface RawAnnouncement {
+  id?: string | number | null;
+  context_code?: string | null;
+  title?: string | null;
+  message?: string | null;
+  posted_at?: string | null;
+  delayed_post_at?: string | null;
+  created_at?: string | null;
   html_url?: string | null;
 }
 
@@ -434,6 +451,41 @@ export class CanvasClient {
     return events;
   }
 
+  async getAnnouncements(
+    courseIds: number[],
+    since: string,
+  ): Promise<CanvasAnnouncementDTO[]> {
+    const ids = Array.from(
+      new Set(courseIds.filter((id) => typeof id === "number" && Number.isFinite(id))),
+    );
+    if (ids.length === 0) return [];
+
+    const endDate = toIsoDate(addDays(new Date(), 1));
+    const byId = new Map<number, CanvasAnnouncementDTO>();
+
+    for (let i = 0; i < ids.length; i += ANNOUNCEMENT_CONTEXT_CHUNK_SIZE) {
+      const chunk = ids.slice(i, i + ANNOUNCEMENT_CONTEXT_CHUNK_SIZE);
+      const params: QueryPair[] = [];
+      for (const id of chunk) params.push(["context_codes[]", `course_${id}`]);
+      if (since) params.push(["start_date", since]);
+      params.push(["end_date", endDate]);
+      params.push(["active_only", "true"]);
+
+      const raw = await this.getAll<RawAnnouncement>("/api/v1/announcements", params);
+      for (const item of raw) {
+        const announcement = mapAnnouncement(item);
+        if (announcement && !byId.has(announcement.id)) {
+          byId.set(announcement.id, announcement);
+        }
+      }
+    }
+
+    return Array.from(byId.values()).sort((a, b) => {
+      const diff = Date.parse(a.postedAt) - Date.parse(b.postedAt);
+      return Number.isNaN(diff) ? a.postedAt.localeCompare(b.postedAt) : diff;
+    });
+  }
+
   async sync(options: CanvasSyncOptions = {}): Promise<CanvasSyncResponse> {
     const courses = await this.getCourses();
 
@@ -468,13 +520,77 @@ export class CanvasClient {
       );
     }
 
-    return {
+    let announcements: CanvasAnnouncementDTO[] | undefined;
+    if (options.includeAnnouncements) {
+      const now = new Date();
+      const since =
+        options.announcementsSince ??
+        options.start ??
+        toIsoDate(addDays(now, -DEFAULT_ANNOUNCEMENT_SINCE_DAYS));
+      try {
+        announcements = await this.getAnnouncements(
+          courses.map((course) => course.id),
+          since,
+        );
+      } catch (error) {
+        if (
+          error instanceof CanvasError &&
+          (error.code === "forbidden" || error.code === "not_found")
+        ) {
+          announcements = [];
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    const response: CanvasSyncResponse = {
       courses,
       assignments,
       events,
       fetchedAt: new Date().toISOString(),
     };
+    if (announcements !== undefined) response.announcements = announcements;
+    return response;
   }
+}
+
+function nonEmptyString(value: string | null | undefined): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function mapAnnouncement(raw: RawAnnouncement): CanvasAnnouncementDTO | null {
+  if (!raw || typeof raw !== "object") return null;
+
+  let id: number;
+  if (typeof raw.id === "number") {
+    id = raw.id;
+  } else if (typeof raw.id === "string" && raw.id.trim().length > 0) {
+    id = Number(raw.id.trim());
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(id)) return null;
+
+  const context = typeof raw.context_code === "string" ? /^course_(\d+)$/.exec(raw.context_code) : null;
+  if (!context) return null;
+  const courseId = Number(context[1]);
+  if (!Number.isFinite(courseId)) return null;
+
+  const postedAt =
+    nonEmptyString(raw.posted_at) ??
+    nonEmptyString(raw.delayed_post_at) ??
+    nonEmptyString(raw.created_at);
+  if (!postedAt) return null;
+
+  return {
+    id,
+    courseId,
+    title: typeof raw.title === "string" ? raw.title : "",
+    message: htmlToText(raw.message, ANNOUNCEMENT_MESSAGE_MAX_CHARS),
+    postedAt,
+    htmlUrl: typeof raw.html_url === "string" ? raw.html_url : "",
+  };
 }
 
 function mapEvent(raw: RawCalendarEvent): CanvasEventDTO {

@@ -5,6 +5,7 @@
 
 import type {
   HHmm,
+  ID,
   ISODate,
   ISODateTime,
   LessonType,
@@ -72,6 +73,16 @@ export const AI_LIMITS = {
   ruleMaxChars: 500,
   /** Max characters of task notes sent for a breakdown (longer notes are cut). */
   breakdownNotesMaxChars: 4000,
+  /** Announcement body sent to the model (plain text). */
+  announcementMaxChars: 6000,
+  /** Open tasks of the announcement's module sent as candidates for updates. */
+  announcementMaxTasks: 40,
+  /** Announcements analysed per Canvas sync; the rest wait for the next sync. */
+  announcementsPerSync: 6,
+  /** Seen announcement ids kept in settings. */
+  seenAnnouncementsMax: 300,
+  /** Pending suggestions kept in the inbox. */
+  inboxMax: 30,
 } as const;
 
 /**
@@ -224,6 +235,59 @@ export interface BreakdownStep {
 
 export interface BreakdownResponse {
   steps: BreakdownStep[];
+}
+
+// ---------- Phase 3: Canvas announcement watcher (POST /api/ai/announcement) ----------
+
+export interface AnnouncementTaskContext {
+  id: ID;
+  title: string;
+  kind: TaskKind;
+  /** Current due date/time, or null when the task has none. */
+  due: ISODateTime | null;
+}
+
+export interface AnnouncementAiRequest {
+  announcement: {
+    title: string;
+    /** Plain text (HTML stripped), cut to AI_LIMITS.announcementMaxChars. */
+    message: string;
+    postedAt: ISODateTime;
+  };
+  /** Module the announcement's course maps to, e.g. "CS2040S"; null if unmapped. */
+  moduleCode: string | null;
+  /** Open tasks of that module (at most AI_LIMITS.announcementMaxTasks). */
+  tasks: AnnouncementTaskContext[];
+  semester: AiSemesterContext | null;
+  now: ISODateTime;
+}
+
+/**
+ * A change the announcement states. The model only reports what the text says;
+ * dates stay DateRefs and are resolved in code. `quote` is the exact sentence
+ * (at most 200 chars) that supports the change.
+ */
+export type AnnouncementChange =
+  | {
+      type: "update";
+      /** Must be one of the request's task ids. */
+      taskId: ID;
+      newDate: DateRef;
+      /** Short human summary, e.g. "Deadline extended". */
+      reason: string;
+      quote: string;
+    }
+  | {
+      type: "create";
+      title: string;
+      kind: TaskKind;
+      date: DateRef;
+      quote: string;
+    };
+
+export interface AnnouncementAiResponse {
+  /** Empty when the announcement changes nothing. At most 5. */
+  changes: AnnouncementChange[];
 }
 
 // ---------- Gateway chat messages (OpenAI-compatible; server side) ----------

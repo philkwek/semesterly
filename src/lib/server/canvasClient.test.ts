@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  CanvasAnnouncementDTO,
   CanvasAssignmentDTO,
   CanvasCourseDTO,
   CanvasEventDTO,
@@ -29,6 +30,15 @@ function makeFetch(
     return handler(new URL(rawUrl), init);
   };
   return { fetchImpl, calls };
+}
+
+function isoDateOffset(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function jsonResponse(
@@ -428,6 +438,192 @@ describe("CanvasClient.getEvents", () => {
   });
 });
 
+describe("CanvasClient.getAnnouncements", () => {
+  it("maps announcements, strips HTML, falls back for postedAt and skips invalid items", async () => {
+    const { fetchImpl, calls } = makeFetch((url) => {
+      expect(url.pathname).toBe("/api/v1/announcements");
+      expect(url.searchParams.getAll("context_codes[]")).toEqual(["course_7"]);
+      expect(url.searchParams.get("start_date")).toBe("2026-09-01");
+      expect(url.searchParams.get("end_date")).toBe(isoDateOffset(1));
+      expect(url.searchParams.get("active_only")).toBe("true");
+      return jsonResponse([
+        {
+          id: 12,
+          context_code: "course_7",
+          title: "Week 5",
+          message: "<p>Read <b>chapter 4</b> &amp; prepare.</p><script>bad()</script>",
+          posted_at: null,
+          delayed_post_at: null,
+          created_at: "2026-09-03T02:00:00Z",
+          html_url: "https://canvas.example.edu/announcements/12",
+        },
+        {
+          id: 10,
+          context_code: "course_7",
+          title: "Week 4 update",
+          message: "<div>Room changed to <i>LT1</i></div>",
+          posted_at: "2026-09-02T02:00:00Z",
+          delayed_post_at: "2026-09-05T02:00:00Z",
+          created_at: "2026-09-01T02:00:00Z",
+          html_url: null,
+        },
+        {
+          id: 11,
+          context_code: "course_7",
+          title: "Delayed",
+          message: "",
+          posted_at: null,
+          delayed_post_at: "2026-09-01T02:00:00Z",
+          created_at: "2026-08-30T02:00:00Z",
+          html_url: "",
+        },
+        {
+          id: "not-a-number",
+          context_code: "course_7",
+          title: "Bad id",
+          message: "ignore",
+          posted_at: "2026-09-01T02:00:00Z",
+        },
+        {
+          id: 13,
+          context_code: "account_7",
+          title: "Bad context",
+          message: "ignore",
+          posted_at: "2026-09-01T02:00:00Z",
+        },
+        {
+          id: 14,
+          context_code: "course_7",
+          title: "No date",
+          message: "ignore",
+          posted_at: null,
+          delayed_post_at: null,
+          created_at: null,
+        },
+      ]);
+    });
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const announcements = await client.getAnnouncements([7], "2026-09-01");
+
+    expect(calls).toHaveLength(1);
+    expect(announcements.map((a) => a.id)).toEqual([11, 10, 12]);
+    expect(announcements[1]).toEqual<CanvasAnnouncementDTO>({
+      id: 10,
+      courseId: 7,
+      title: "Week 4 update",
+      message: "Room changed to LT1",
+      postedAt: "2026-09-02T02:00:00Z",
+      htmlUrl: "",
+    });
+    expect(announcements[0].message).toBe("");
+    expect(announcements[0].postedAt).toBe("2026-09-01T02:00:00Z");
+    expect(announcements[2].message).toBe("Read chapter 4 & prepare.");
+    expect(announcements[2].postedAt).toBe("2026-09-03T02:00:00Z");
+  });
+
+  it("truncates the stripped message to 6000 characters", async () => {
+    const longMessage = `<p>${"a".repeat(7000)}</p>`;
+    const { fetchImpl } = makeFetch(() =>
+      jsonResponse([
+        {
+          id: 1,
+          context_code: "course_1",
+          title: "Long",
+          message: longMessage,
+          posted_at: "2026-09-01T02:00:00Z",
+        },
+      ]),
+    );
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const announcements = await client.getAnnouncements([1], "2026-09-01");
+    expect(announcements[0].message.length).toBe(6000);
+    expect(announcements[0].message.endsWith("…")).toBe(true);
+  });
+
+  it("chunks context codes in groups of 10 across two requests for 12 courses", async () => {
+    const courseIds = Array.from({ length: 12 }, (_, index) => index + 1);
+    const { fetchImpl, calls } = makeFetch((url) => {
+      expect(url.pathname).toBe("/api/v1/announcements");
+      expect(url.searchParams.get("start_date")).toBe("2026-09-01");
+      expect(url.searchParams.get("end_date")).toBe(isoDateOffset(1));
+      expect(url.searchParams.get("active_only")).toBe("true");
+      const contextCodes = url.searchParams.getAll("context_codes[]");
+      return jsonResponse(
+        contextCodes.map((contextCode) => ({
+          id: 100 + Number(contextCode.split("_")[1]),
+          context_code: contextCode,
+          title: `Announcement ${contextCode}`,
+          message: "<p>Body</p>",
+          posted_at: "2026-09-02T02:00:00Z",
+          html_url: "https://canvas.example.edu/announcements/1",
+        })),
+      );
+    });
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const announcements = await client.getAnnouncements(courseIds, "2026-09-01");
+
+    expect(calls).toHaveLength(2);
+    const firstCodes = new URL(calls[0].url).searchParams.getAll("context_codes[]");
+    const secondCodes = new URL(calls[1].url).searchParams.getAll("context_codes[]");
+    expect(firstCodes).toHaveLength(10);
+    expect(firstCodes[0]).toBe("course_1");
+    expect(secondCodes).toEqual(["course_11", "course_12"]);
+    expect(announcements).toHaveLength(12);
+  });
+
+  it("sorts by postedAt ascending and de-duplicates by id", async () => {
+    const { fetchImpl, calls } = makeFetch(() =>
+      jsonResponse([
+        {
+          id: 2,
+          context_code: "course_1",
+          title: "Later",
+          message: "b",
+          posted_at: "2026-09-05T02:00:00Z",
+        },
+        {
+          id: 1,
+          context_code: "course_1",
+          title: "Earlier",
+          message: "a",
+          posted_at: "2026-09-01T02:00:00Z",
+        },
+        {
+          id: 3,
+          context_code: "course_1",
+          title: "Middle",
+          message: "m",
+          posted_at: "2026-09-03T02:00:00Z",
+        },
+        {
+          id: 1,
+          context_code: "course_1",
+          title: "Earlier duplicate",
+          message: "dup",
+          posted_at: "2026-09-01T02:00:00Z",
+        },
+      ]),
+    );
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const announcements = await client.getAnnouncements([1], "2026-09-01");
+
+    expect(calls).toHaveLength(1);
+    expect(announcements.map((a) => a.id)).toEqual([1, 3, 2]);
+    expect(announcements[0].title).toBe("Earlier");
+  });
+
+  it("returns no announcements and makes no requests for an empty course list", async () => {
+    const { fetchImpl, calls } = makeFetch(() => jsonResponse([]));
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const announcements = await client.getAnnouncements([], "2026-09-01");
+    expect(announcements).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("CanvasClient.sync", () => {
   it("skips courses whose assignments return 403 and omits events by default", async () => {
     const { fetchImpl, calls } = makeFetch((url) => {
@@ -463,7 +659,148 @@ describe("CanvasClient.sync", () => {
     expect(
       calls.some((call) => new URL(call.url).pathname === "/api/v1/calendar_events"),
     ).toBe(false);
+    expect(
+      calls.some((call) => new URL(call.url).pathname === "/api/v1/announcements"),
+    ).toBe(false);
+    expect("announcements" in result).toBe(false);
     expect(new Date(result.fetchedAt).toISOString()).toBe(result.fetchedAt);
+  });
+
+  it("includes announcements when requested and passes announcementsSince", async () => {
+    const { fetchImpl, calls } = makeFetch((url) => {
+      switch (url.pathname) {
+        case "/api/v1/courses":
+          return jsonResponse([{ id: 1, name: "Course One", course_code: "CS2040S" }]);
+        case "/api/v1/courses/1/assignments":
+          return jsonResponse([
+            { id: 11, name: "A1", published: true, submission_types: ["online_upload"] },
+          ]);
+        case "/api/v1/announcements":
+          expect(url.searchParams.getAll("context_codes[]")).toEqual(["course_1"]);
+          expect(url.searchParams.get("start_date")).toBe("2026-09-15");
+          expect(url.searchParams.get("end_date")).toBe(isoDateOffset(1));
+          expect(url.searchParams.get("active_only")).toBe("true");
+          return jsonResponse([
+            {
+              id: 5,
+              context_code: "course_1",
+              title: "Deadline moved",
+              message: "<p>PS1 now due Friday.</p>",
+              posted_at: "2026-09-16T02:00:00Z",
+              html_url: "https://canvas.example.edu/announcements/5",
+            },
+          ]);
+        default:
+          throw new Error(`Unexpected request: ${url.pathname}`);
+      }
+    });
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const result = await client.sync({
+      includeAnnouncements: true,
+      announcementsSince: "2026-09-15",
+    });
+
+    expect(result.assignments.map((a) => a.id)).toEqual([11]);
+    expect(result.announcements).toEqual<CanvasAnnouncementDTO[]>([
+      {
+        id: 5,
+        courseId: 1,
+        title: "Deadline moved",
+        message: "PS1 now due Friday.",
+        postedAt: "2026-09-16T02:00:00Z",
+        htmlUrl: "https://canvas.example.edu/announcements/5",
+      },
+    ]);
+    expect(calls.some((call) => new URL(call.url).pathname === "/api/v1/announcements")).toBe(
+      true,
+    );
+  });
+
+  it("returns empty announcements when Canvas forbids them, keeping assignments", async () => {
+    const { fetchImpl } = makeFetch((url) => {
+      switch (url.pathname) {
+        case "/api/v1/courses":
+          return jsonResponse([{ id: 1, name: "Course One", course_code: "CS2040S" }]);
+        case "/api/v1/courses/1/assignments":
+          return jsonResponse([
+            { id: 11, name: "A1", published: true, submission_types: ["online_upload"] },
+          ]);
+        case "/api/v1/announcements":
+          return jsonResponse({ errors: [{ message: "Forbidden" }] }, { status: 403 });
+        default:
+          throw new Error(`Unexpected request: ${url.pathname}`);
+      }
+    });
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const result = await client.sync({
+      includeAnnouncements: true,
+      announcementsSince: "2026-09-01",
+    });
+
+    expect(result.announcements).toEqual([]);
+    expect(result.assignments.map((a) => a.id)).toEqual([11]);
+  });
+
+  it("falls back to start then 30 days ago for the announcement window", async () => {
+    const makeHandler = () =>
+      makeFetch((url) => {
+        switch (url.pathname) {
+          case "/api/v1/courses":
+            return jsonResponse([{ id: 1, name: "Course One", course_code: "CS2040S" }]);
+          case "/api/v1/courses/1/assignments":
+            return jsonResponse([]);
+          case "/api/v1/announcements":
+            return jsonResponse([]);
+          default:
+            throw new Error(`Unexpected request: ${url.pathname}`);
+        }
+      });
+
+    const first = makeHandler();
+    const firstClient = new CanvasClient(BASE, "tok", first.fetchImpl);
+    await firstClient.sync({ includeAnnouncements: true, start: "2026-09-01" });
+    const firstAnnouncementCall = first.calls.find(
+      (call) => new URL(call.url).pathname === "/api/v1/announcements",
+    );
+    expect(firstAnnouncementCall).toBeDefined();
+    expect(
+      new URL(firstAnnouncementCall?.url ?? "").searchParams.get("start_date"),
+    ).toBe("2026-09-01");
+
+    const second = makeHandler();
+    const secondClient = new CanvasClient(BASE, "tok", second.fetchImpl);
+    await secondClient.sync({ includeAnnouncements: true });
+    const secondAnnouncementCall = second.calls.find(
+      (call) => new URL(call.url).pathname === "/api/v1/announcements",
+    );
+    expect(secondAnnouncementCall).toBeDefined();
+    expect(
+      new URL(secondAnnouncementCall?.url ?? "").searchParams.get("start_date"),
+    ).toBe(isoDateOffset(-30));
+  });
+
+  it("does not swallow a non-403/404 announcement error", async () => {
+    const { fetchImpl } = makeFetch((url) => {
+      switch (url.pathname) {
+        case "/api/v1/courses":
+          return jsonResponse([{ id: 1, name: "Course One", course_code: "CS2040S" }]);
+        case "/api/v1/courses/1/assignments":
+          return jsonResponse([]);
+        case "/api/v1/announcements":
+          return new Response("{}", { status: 500 });
+        default:
+          throw new Error(`Unexpected request: ${url.pathname}`);
+      }
+    });
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const error = await captureError(
+      client.sync({ includeAnnouncements: true, announcementsSince: "2026-09-01" }),
+    );
+    expect(error.code).toBe("http_error");
+    expect(error.status).toBe(500);
   });
 
   it("includes events when requested, skips 404 courses and passes the date range", async () => {
