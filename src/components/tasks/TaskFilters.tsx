@@ -3,6 +3,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import { ChevronDown, Funnel, Search, X } from "lucide-react";
+import { loadTaskFilterPanelOpen, saveTaskFilterPanelOpen } from "@/lib/taskFilterPanelPrefs";
 import type { LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Collapse, Input, Tabs } from "@/components/ui";
@@ -55,7 +56,15 @@ const PANEL_CHIP_IDLE =
   "border-border bg-surface-2 text-text-muted hover:border-border-strong hover:text-text";
 
 export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersProps) {
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(() => loadTaskFilterPanelOpen());
+
+  const togglePanel = () => {
+    setPanelOpen((current) => {
+      const next = !current;
+      saveTaskFilterPanelOpen(next);
+      return next;
+    });
+  };
 
   const activeFilterCount =
     (value.kind === "all" ? 0 : 1) + value.moduleIds.length;
@@ -117,7 +126,7 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
           aria-label={
             hasActiveFilters ? `Filters, ${activeFilterCount} active` : "Filters"
           }
-          onClick={() => setPanelOpen((open) => !open)}
+          onClick={togglePanel}
           className={clsx(
             "pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
             hasActiveFilters ? CHIP_ACTIVE : CHIP_IDLE,

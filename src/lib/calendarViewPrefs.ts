@@ -1,0 +1,85 @@
+// Persists the user's Calendar view choices on this device (localStorage).
+
+import type { ISODate } from "@/lib/types";
+
+export const CALENDAR_VIEW_STORAGE_KEY = "semesterly:calendar-view";
+
+export type CalendarViewMode = "month" | "week" | "agenda";
+
+export interface CalendarViewPrefs {
+  view: CalendarViewMode;
+  showClasses: boolean;
+  /** Local calendar date "YYYY-MM-DD" currently in view. */
+  date: ISODate;
+}
+
+type ReadStorage = Pick<Storage, "getItem">;
+type WriteStorage = Pick<Storage, "setItem">;
+
+const VALID_VIEWS: readonly CalendarViewMode[] = ["month", "week", "agenda"];
+
+function isCalendarViewMode(value: unknown): value is CalendarViewMode {
+  return typeof value === "string" && (VALID_VIEWS as readonly string[]).includes(value);
+}
+
+function isValidISODate(value: unknown): value is ISODate {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return (
+    parsed.getFullYear() === year &&
+    parsed.getMonth() === month - 1 &&
+    parsed.getDate() === day
+  );
+}
+
+function getDefaultStorage(): Storage | undefined {
+  try {
+    const storage = (globalThis as { localStorage?: Storage }).localStorage;
+    return storage ?? undefined;
+  } catch {
+    // Accessing localStorage can throw (e.g. blocked storage in some browsers).
+    return undefined;
+  }
+}
+
+export function loadCalendarViewPrefs(storage?: ReadStorage): Partial<CalendarViewPrefs> | null {
+  const store = storage ?? getDefaultStorage();
+  if (!store) return null;
+
+  try {
+    const raw = store.getItem(CALENDAR_VIEW_STORAGE_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+    const record = parsed as Record<string, unknown>;
+    const prefs: Partial<CalendarViewPrefs> = {};
+
+    if (isCalendarViewMode(record.view)) prefs.view = record.view;
+    if (typeof record.showClasses === "boolean") prefs.showClasses = record.showClasses;
+    if (isValidISODate(record.date)) prefs.date = record.date;
+
+    return Object.keys(prefs).length > 0 ? prefs : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCalendarViewPrefs(prefs: CalendarViewPrefs, storage?: WriteStorage): void {
+  const store = storage ?? getDefaultStorage();
+  if (!store) return;
+
+  const next: CalendarViewPrefs = {
+    view: prefs.view,
+    showClasses: prefs.showClasses,
+    date: prefs.date,
+  };
+
+  try {
+    store.setItem(CALENDAR_VIEW_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // localStorage may be unavailable (private mode, quota); preferences are best effort.
+  }
+}

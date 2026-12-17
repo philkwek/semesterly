@@ -27,6 +27,8 @@ import {
   stepDay,
   visibleWeekDays,
 } from "@/lib/calendarItems";
+import { loadCalendarViewPrefs, saveCalendarViewPrefs } from "@/lib/calendarViewPrefs";
+import type { CalendarViewMode } from "@/lib/calendarViewPrefs";
 import { addDays, parseISODate, startOfDay, toISODate } from "@/lib/dates";
 import type { Task } from "@/lib/types";
 import { AgendaView } from "./AgendaView";
@@ -35,7 +37,7 @@ import { MonthView } from "./MonthView";
 import { WeekView } from "./WeekView";
 import { useMediaQuery } from "./calendarUtils";
 
-export type CalendarViewMode = "month" | "week" | "agenda";
+export type { CalendarViewMode } from "@/lib/calendarViewPrefs";
 
 const VIEW_TABS: TabOption<CalendarViewMode>[] = [
   { value: "month", label: "Month", icon: CalendarDays },
@@ -67,25 +69,36 @@ export function CalendarView() {
   const isDesktop = useMediaQuery("(min-width: 640px)");
 
   const urlView = parseViewParam(searchParams.get("view"));
+  const urlDate = parseDateParam(searchParams.get("date"));
+  const [storedPrefs] = useState(() => loadCalendarViewPrefs());
   const [viewOverride, setViewOverride] = useState<CalendarViewMode | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(
-    () => parseDateParam(searchParams.get("date")) ?? startOfDay(new Date()),
+    () =>
+      urlDate ??
+      (storedPrefs?.date ? parseDateParam(storedPrefs.date) : null) ??
+      startOfDay(new Date()),
   );
-  const [showClasses, setShowClasses] = useState(false);
+  const [showClasses, setShowClasses] = useState(() => storedPrefs?.showClasses ?? false);
   const [navDirection, setNavDirection] = useState<1 | -1 | 0>(0);
   const [navCounter, setNavCounter] = useState(0);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
 
   // Default: month on desktop, agenda on mobile first load.
-  const view: CalendarViewMode = viewOverride ?? urlView ?? (isDesktop ? "month" : "agenda");
+  const view: CalendarViewMode =
+    viewOverride ?? urlView ?? storedPrefs?.view ?? (isDesktop ? "month" : "agenda");
 
   const commit = useCallback(
-    (nextView: CalendarViewMode, nextDate: Date) => {
+    (nextView: CalendarViewMode, nextDate: Date, nextShowClasses: boolean) => {
       const params = new URLSearchParams();
       params.set("view", nextView);
       params.set("date", toISODate(nextDate));
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      saveCalendarViewPrefs({
+        view: nextView,
+        showClasses: nextShowClasses,
+        date: toISODate(nextDate),
+      });
     },
     [pathname, router],
   );
@@ -94,19 +107,31 @@ export function CalendarView() {
     (date: Date) => {
       const next = startOfDay(date);
       setSelectedDate(next);
-      commit(view, next);
+      commit(view, next, showClasses);
     },
-    [commit, view],
+    [commit, showClasses, view],
   );
 
   const handleViewChange = useCallback(
     (next: CalendarViewMode) => {
       setNavDirection(0);
       setViewOverride(next);
-      commit(next, selectedDate);
+      commit(next, selectedDate, showClasses);
     },
-    [commit, selectedDate],
+    [commit, selectedDate, showClasses],
   );
+
+  const handleToggleClasses = useCallback(() => {
+    setShowClasses((current) => {
+      const next = !current;
+      saveCalendarViewPrefs({
+        view,
+        showClasses: next,
+        date: toISODate(selectedDate),
+      });
+      return next;
+    });
+  }, [selectedDate, view]);
 
   const weekDays = useMemo(
     () =>
@@ -237,7 +262,7 @@ export function CalendarView() {
               exit={{ opacity: 0, scale: 0.92 }}
               transition={SPRING_SNAPPY}
               aria-pressed={showClasses}
-              onClick={() => setShowClasses((value) => !value)}
+              onClick={handleToggleClasses}
               className={clsx(
                 "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                 showClasses
