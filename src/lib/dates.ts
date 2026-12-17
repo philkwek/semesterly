@@ -2,7 +2,7 @@
 // All calendar dates are interpreted in the runtime's local timezone
 // (Singapore, UTC+8, no DST, for this app).
 
-import type { HHmm, ISODate, ISODateTime, Weekday } from "@/lib/types";
+import type { HHmm, ISODate, ISODateTime, WeekStart, Weekday } from "@/lib/types";
 
 const DAY_MS = 86_400_000;
 const MONTHS_SHORT = [
@@ -54,6 +54,12 @@ export function calendarDayDiff(a: Date, b: Date): number {
 /** Monday of the ISO week containing `d`, at local midnight. */
 export function startOfISOWeek(d: Date): Date {
   return addDays(d, -(isoWeekday(d) - 1));
+}
+
+/** First day (local midnight) of the week containing `d` for the chosen week start. */
+export function startOfWeek(d: Date, weekStartsOn: WeekStart = "monday"): Date {
+  const offset = weekStartsOn === "sunday" ? d.getDay() : (d.getDay() + 6) % 7;
+  return addDays(d, -offset);
 }
 
 /** 1 = Monday ... 7 = Sunday. */

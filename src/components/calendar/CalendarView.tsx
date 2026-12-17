@@ -109,8 +109,9 @@ export function CalendarView() {
   );
 
   const weekDays = useMemo(
-    () => visibleWeekDays(selectedDate, !isDesktop, settings.showWeekends),
-    [isDesktop, selectedDate, settings.showWeekends],
+    () =>
+      visibleWeekDays(selectedDate, !isDesktop, settings.showWeekends, settings.weekStartsOn),
+    [isDesktop, selectedDate, settings.showWeekends, settings.weekStartsOn],
   );
 
   const openTask = useCallback((task: Task) => {

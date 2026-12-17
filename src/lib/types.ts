@@ -11,6 +11,8 @@ export type ISODateTime = string;
 export type HHmm = string;
 /** 1 = Monday ... 7 = Sunday (ISO weekday). */
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Preferred first day of the week in calendar views. */
+export type WeekStart = "monday" | "sunday";
 
 export type School = "NUS" | "NTU" | "SMU" | "Other";
 
@@ -242,6 +244,8 @@ export interface UserSettings {
   theme: "system" | "light" | "dark";
   /** Show weekends in week view. */
   showWeekends: boolean;
+  /** First day of the week in calendar views. */
+  weekStartsOn: WeekStart;
   /** Per task-type default reminders. */
   reminders: ReminderByKind;
   /** @deprecated legacy, read only for migration */

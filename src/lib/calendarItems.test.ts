@@ -557,3 +557,30 @@ describe("AGENDA_RANGE_DAYS", () => {
     expect(AGENDA_RANGE_DAYS).toBe(30);
   });
 });
+
+describe("visibleWeekDays with Sunday week start", () => {
+  it("returns Sunday–Saturday on desktop", () => {
+    const wednesday = parseISODate("2027-01-13");
+    const days = visibleWeekDays(wednesday, false, true, "sunday");
+    expect(days.map(toISODate)).toEqual([
+      "2027-01-10",
+      "2027-01-11",
+      "2027-01-12",
+      "2027-01-13",
+      "2027-01-14",
+      "2027-01-15",
+      "2027-01-16",
+    ]);
+  });
+
+  it("shows Monday–Friday when weekends are hidden", () => {
+    const days = visibleWeekDays(parseISODate("2027-01-13"), false, false, "sunday");
+    expect(days.map(toISODate)).toEqual([
+      "2027-01-11",
+      "2027-01-12",
+      "2027-01-13",
+      "2027-01-14",
+      "2027-01-15",
+    ]);
+  });
+});

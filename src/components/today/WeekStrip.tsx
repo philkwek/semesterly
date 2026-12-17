@@ -5,13 +5,14 @@ import { format } from "date-fns";
 import clsx from "clsx";
 import { CalendarDays } from "lucide-react";
 import { Card } from "@/components/ui";
+import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { moduleColor } from "@/lib/colors";
 import {
   addDays,
   calendarDayDiff,
   formatShortDate,
-  startOfISOWeek,
+  startOfWeek,
   toISODate,
 } from "@/lib/dates";
 import type { Module, Task } from "@/lib/types";
@@ -28,8 +29,9 @@ function compareTasks(a: Task, b: Task): number {
 
 export function WeekStrip() {
   const { tasks, now, moduleById } = useSemester();
+  const { settings } = useData();
 
-  const weekStart = startOfISOWeek(now);
+  const weekStart = startOfWeek(now, settings.weekStartsOn);
   const weekEnd = addDays(weekStart, 6);
 
   const byDay = new Map<string, Task[]>();

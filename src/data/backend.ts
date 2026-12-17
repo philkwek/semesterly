@@ -118,6 +118,10 @@ export function mergeSettings(raw: unknown): UserSettings {
     theme: theme === "light" || theme === "dark" || theme === "system" ? theme : DEFAULT_SETTINGS.theme,
     showWeekends:
       typeof source.showWeekends === "boolean" ? source.showWeekends : DEFAULT_SETTINGS.showWeekends,
+    weekStartsOn:
+      source.weekStartsOn === "sunday" || source.weekStartsOn === "monday"
+        ? source.weekStartsOn
+        : DEFAULT_SETTINGS.weekStartsOn,
     reminders: migrateReminderSettings(source),
     notifyMinutesBefore:
       typeof source.notifyMinutesBefore === "number" && Number.isFinite(source.notifyMinutesBefore)

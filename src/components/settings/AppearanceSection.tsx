@@ -8,13 +8,20 @@ import { SPRING_DEFAULT } from "@/lib/motion";
 import {
   Checkbox,
   Field,
+  Tabs,
   useToast,
 } from "@/components/ui";
+import type { WeekStart } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 
 type ThemeOption = "system" | "light" | "dark";
 
 const THEME_STORAGE_KEY = "semesterly:theme";
+
+const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
+  { value: "monday", label: "Monday" },
+  { value: "sunday", label: "Sunday" },
+];
 
 const THEME_OPTIONS: Array<{
   value: ThemeOption;
@@ -47,6 +54,16 @@ export function AppearanceSection() {
     });
   }
 
+  function handleWeekStart(next: WeekStart) {
+    data.updateSettings({ weekStartsOn: next }).catch((error: unknown) => {
+      toast({
+        title: "Could not save preference",
+        description:
+          error instanceof Error && error.message ? error.message : "Please try again.",
+      });
+    });
+  }
+
   function handleShowWeekends(next: boolean) {
     data.updateSettings({ showWeekends: next }).catch((error: unknown) => {
       toast({
@@ -61,7 +78,7 @@ export function AppearanceSection() {
     <SettingsSection
       id="appearance"
       title="Appearance"
-      description="Theme and week view."
+      description="Theme, calendar week, and week view."
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
@@ -114,7 +131,22 @@ export function AppearanceSection() {
         </Field>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+      <div className="border-t-[0.5px] border-hairline px-4 py-4 sm:px-5">
+        <Field
+          label="Start week on"
+          hint="Used by the calendar month grid and week view."
+        >
+          <Tabs<WeekStart>
+            options={WEEK_START_OPTIONS}
+            value={settings.weekStartsOn}
+            onChange={handleWeekStart}
+            ariaLabel="Start week on"
+            size="sm"
+          />
+        </Field>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
         <div className="min-w-0">
           <p className="text-[15px] font-medium text-text">Show weekends</p>
           <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">

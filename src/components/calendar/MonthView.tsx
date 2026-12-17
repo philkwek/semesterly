@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { CalendarPlus, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Badge, Button, Card } from "@/components/ui";
+import { useData } from "@/data/provider";
 import { SPRING_SNAPPY } from "@/lib/motion";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
 import { TaskRow } from "@/components/tasks";
@@ -22,13 +23,13 @@ import { moduleColor } from "@/lib/colors";
 import {
   addDays,
   calendarDayDiff,
-  startOfISOWeek,
+  startOfWeek,
   toISODate,
 } from "@/lib/dates";
 import type { Module, Task } from "@/lib/types";
 import { ClassRow } from "./CalendarItemRows";
 
-const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MAX_CHIPS = 3;
 
 function sortPanelItems(items: CalendarItem[]): CalendarItem[] {
@@ -49,19 +50,29 @@ export interface MonthViewProps {
 
 export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask }: MonthViewProps) {
   const { tasks, slots, semester, moduleById, now } = useSemester();
+  const { settings } = useData();
   const { openQuickAdd } = useQuickAdd();
+  const weekStartsOn = settings.weekStartsOn;
 
   const year = selectedDate.getFullYear();
   const month = selectedDate.getMonth();
 
+  const weekdayHeaders = useMemo(
+    () =>
+      weekStartsOn === "sunday"
+        ? WEEKDAY_HEADERS
+        : [...WEEKDAY_HEADERS.slice(1), WEEKDAY_HEADERS[0]],
+    [weekStartsOn],
+  );
+
   const { gridStart, gridEnd, weekCount } = useMemo(() => {
     const firstOfMonth = new Date(year, month, 1);
     const lastOfMonth = new Date(year, month + 1, 0);
-    const start = startOfISOWeek(firstOfMonth);
-    const end = addDays(startOfISOWeek(lastOfMonth), 6);
+    const start = startOfWeek(firstOfMonth, weekStartsOn);
+    const end = addDays(startOfWeek(lastOfMonth, weekStartsOn), 6);
     const count = Math.round((calendarDayDiff(start, end) + 1) / 7);
     return { gridStart: start, gridEnd: end, weekCount: count };
-  }, [month, year]);
+  }, [month, weekStartsOn, year]);
 
   const allItems = useMemo(
     () => buildCalendarItems({ tasks, slots, semester, from: gridStart, to: gridEnd }),
@@ -80,7 +91,10 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
       Array.from({ length: weekCount }, (_, rowIndex) => {
         const rowStart = addDays(gridStart, rowIndex * 7);
         const days = Array.from({ length: 7 }, (_, dayIndex) => addDays(rowStart, dayIndex));
-        const academic = semester ? getAcademicWeek(semester, rowStart) : null;
+        // In a Sunday-first grid the row spans two ISO weeks; label it by its Monday.
+        const academicAnchor =
+          weekStartsOn === "sunday" ? addDays(rowStart, 1) : rowStart;
+        const academic = semester ? getAcademicWeek(semester, academicAnchor) : null;
         return {
           key: toISODate(rowStart),
           code: academic ? academicWeekCode(academic) : "",
@@ -88,7 +102,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
           days,
         };
       }),
-    [gridStart, semester, weekCount],
+    [gridStart, semester, weekCount, weekStartsOn],
   );
 
   const selectedIso = toISODate(selectedDate);
@@ -105,7 +119,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
       <div className="surface-card min-w-0 overflow-hidden">
         <div className="grid grid-cols-[1.4rem_repeat(7,minmax(0,1fr))] gap-[0.5px] bg-hairline sm:grid-cols-[1.75rem_repeat(7,minmax(0,1fr))]">
           <div className="bg-surface" aria-hidden="true" />
-          {WEEKDAY_HEADERS.map((label) => (
+          {weekdayHeaders.map((label) => (
             <div
               key={label}
               className="label-mono bg-surface px-1 py-2 text-center"

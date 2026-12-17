@@ -2,8 +2,8 @@
 
 import { format } from "date-fns";
 import { dateForTeachingWeekday, type AcademicWeek } from "@/lib/academic";
-import { addDays, isoWeekday, startOfDay, startOfISOWeek, toISODate } from "@/lib/dates";
-import type { ClassSlot, ISODate, Semester, Task } from "@/lib/types";
+import { addDays, isoWeekday, startOfDay, startOfWeek, toISODate } from "@/lib/dates";
+import type { ClassSlot, ISODate, Semester, Task, WeekStart } from "@/lib/types";
 
 /** Number of days shown in the agenda view from the selected date. */
 export const AGENDA_RANGE_DAYS = 30;
@@ -185,15 +185,20 @@ export function snapToVisibleDay(date: Date, showWeekends: boolean): Date {
 
 /**
  * Days shown in the week grid.
- * - Desktop: Monday–Sunday of the anchor's ISO week (Mon–Fri when weekends are hidden).
+ * - Desktop: the full week starting on `weekStartsOn` (Mon–Fri when weekends are hidden).
  * - Mobile (compact): three consecutive days starting at the anchor
  *   (weekends skipped when hidden).
  */
-export function visibleWeekDays(anchor: Date, compact: boolean, showWeekends: boolean): Date[] {
+export function visibleWeekDays(
+  anchor: Date,
+  compact: boolean,
+  showWeekends: boolean,
+  weekStartsOn: WeekStart = "monday",
+): Date[] {
   if (!compact) {
-    const monday = startOfISOWeek(anchor);
-    const count = showWeekends ? 7 : 5;
-    return Array.from({ length: count }, (_, index) => addDays(monday, index));
+    const start = startOfWeek(anchor, weekStartsOn);
+    const week = Array.from({ length: 7 }, (_, index) => addDays(start, index));
+    return showWeekends ? week : week.filter((day) => isoWeekday(day) <= 5);
   }
 
   const first = snapToVisibleDay(anchor, showWeekends);

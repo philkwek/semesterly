@@ -94,6 +94,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   activeSemesterId: null,
   theme: "system",
   showWeekends: true,
+  weekStartsOn: "monday",
   reminders: defaultReminderByKind(),
   notifyMinutesBefore: 60,
   canvas: { baseUrl: "https://canvas.nus.edu.sg", token: null, lastSyncAt: null, courseMap: {}, includeEvents: true },
