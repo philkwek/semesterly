@@ -145,7 +145,7 @@ describe("POST /api/ai/rule", () => {
     expect(chatJsonMock).not.toHaveBeenCalled();
   });
 
-  it("returns the result and calls the fast model with reasoningEffort low", async () => {
+  it("returns the result and calls the rule model with reasoningEffort none", async () => {
     chatJsonMock.mockResolvedValue(RULE_RESULT);
 
     const response = await rulePOST(postRequest("/api/ai/rule", RULE_BODY));
@@ -155,10 +155,10 @@ describe("POST /api/ai/rule", () => {
 
     expect(chatJsonMock).toHaveBeenCalledTimes(1);
     const opts = chatJsonMock.mock.calls[0][0] as RuleCall;
-    expect(opts.model).toBe("fast");
-    expect(opts.reasoningEffort).toBe("low");
+    expect(opts.model).toBe("rule");
+    expect(opts.reasoningEffort).toBe("none");
     expect(opts.maxTokens).toBe(2500);
-    expect(opts.timeoutMs).toBe(30_000);
+    expect(opts.timeoutMs).toBe(45_000);
     expect(opts.messages[0].role).toBe("system");
     expect(opts.messages[1]).toEqual({ role: "user", content: RULE_BODY.text });
 
