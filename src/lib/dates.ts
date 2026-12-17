@@ -101,6 +101,12 @@ export function combineDateTime(date: ISODate, time: HHmm): ISODateTime {
   return `${toISODate(dt)}T${pad2(dt.getHours())}:${pad2(dt.getMinutes())}:00${formatOffset(dt)}`;
 }
 
+/** Local datetime with the UTC offset, e.g. "2027-01-15T14:03:00+08:00". */
+export function toLocalIsoDateTime(d: Date): ISODateTime {
+  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  return `${toISODate(d)}T${time}${formatOffset(d)}`;
+}
+
 /** Short date label, e.g. "15 Jan". */
 export function formatShortDate(d: Date): string {
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;

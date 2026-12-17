@@ -260,8 +260,9 @@ export function useOutlineImport({
     setError(null);
 
     const epoch = epochRef.current;
+    const controller = getController();
     try {
-      const loaded = await loadPdf(file);
+      const loaded = await loadPdf(file, { signal: controller.signal });
       if (epochRef.current !== epoch) {
         void loaded.destroy().catch(() => undefined);
         return;
@@ -271,13 +272,23 @@ export function useOutlineImport({
       setPdfName(file.name);
       const defaultTicked = defaultTickedPages(loaded.pages);
       setTickedPages(defaultTicked);
-      for (const page of loaded.pages) {
-        if (defaultTicked.has(page.pageNumber) && !page.hasText) {
-          startTranscription(page.pageNumber);
-        }
+      const scanQueue = loaded.pages
+        .filter((page) => defaultTicked.has(page.pageNumber) && !page.hasText)
+        .map((page) => page.pageNumber);
+      if (scanQueue.length > 0) {
+        let nextIdx = 0;
+        const worker = async () => {
+          while (nextIdx < scanQueue.length && epochRef.current === epoch) {
+            const pageNumber = scanQueue[nextIdx++];
+            await startTranscription(pageNumber).promise;
+          }
+        };
+        const count = Math.min(3, scanQueue.length);
+        void Promise.all(Array.from({ length: count }, () => worker()));
       }
     } catch (err) {
       if (epochRef.current !== epoch) return;
+      if (err instanceof Error && err.name === "AbortError") return;
       setPdfError(err instanceof Error && err.message ? err.message : "Couldn't read this PDF");
     } finally {
       if (epochRef.current === epoch) setPdfLoading(false);
@@ -348,7 +359,7 @@ export function useOutlineImport({
       : pdf !== null && hasTickedPages && (tickedTextCount > 0 || tickedScanSendable);
 
   const runImport = async (): Promise<void> => {
-    if (!semester) return;
+    if (!semester || (step === "working" && !error)) return;
     if (mode === "paste") {
       if (trimmedPaste === "" || pasteTooLong) return;
     } else if (!pdfRef.current || tickedPages.size === 0) {
@@ -383,23 +394,22 @@ export function useOutlineImport({
           }
         }
 
-        const entries = scanPages.map((page) => startTranscription(page.pageNumber));
-        const total = entries.length;
+        const total = scanPages.length;
         if (total > 0) {
-          const settledFlags = entries.map((entry) => entry.status !== "reading");
-          let settled = settledFlags.filter(Boolean).length;
-          setProgress(`Reading pages ${settled}/${total}…`);
-          await Promise.all(
-            entries.map((entry, index) =>
-              entry.promise.then(() => {
-                if (epochRef.current !== epoch) return;
-                if (settledFlags[index]) return;
-                settledFlags[index] = true;
-                settled += 1;
-                setProgress(`Reading pages ${Math.min(settled, total)}/${total}…`);
-              }),
-            ),
-          );
+          let settled = 0;
+          setProgress(`Reading pages 0/${total}…`);
+          let nextIdx = 0;
+          const worker = async () => {
+            while (nextIdx < scanPages.length && epochRef.current === epoch) {
+              const page = scanPages[nextIdx++];
+              await startTranscription(page.pageNumber).promise;
+              if (epochRef.current !== epoch) return;
+              settled += 1;
+              setProgress(`Reading pages ${Math.min(settled, total)}/${total}…`);
+            }
+          };
+          const workerCount = Math.min(3, total);
+          await Promise.all(Array.from({ length: workerCount }, () => worker()));
         }
         if (epochRef.current !== epoch) return;
 
@@ -489,6 +499,9 @@ export function useOutlineImport({
             { semesterId: semester.id, moduleId: module.id },
           ),
         );
+        setDrafts((prev) =>
+          prev.map((item) => (item.key === draft.key ? { ...item, selected: false } : item)),
+        );
       }
       toast({
         title: `Added ${chosen.length} task${chosen.length === 1 ? "" : "s"} from outline`,
@@ -507,7 +520,7 @@ export function useOutlineImport({
     setStep("source");
   };
 
-  const selectedCount = drafts.filter((draft) => draft.selected).length;
+  const selectedCount = drafts.filter((draft) => draft.selected && draft.title.trim() !== "").length;
 
   return {
     step,

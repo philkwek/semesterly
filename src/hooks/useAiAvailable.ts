@@ -18,7 +18,7 @@ export interface AiAvailableState {
 const statusCache = new Map<string, boolean>();
 const inflight = new Map<string, Promise<boolean>>();
 
-function fetchStatusOnce(uid: string): Promise<boolean> {
+export function fetchStatusOnce(uid: string): Promise<boolean> {
   const cached = statusCache.get(uid);
   if (cached !== undefined) return Promise.resolve(cached);
 

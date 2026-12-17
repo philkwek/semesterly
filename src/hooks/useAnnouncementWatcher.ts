@@ -18,6 +18,7 @@ import type {
   AiSemesterContext,
 } from "@/lib/ai/contract";
 import { toAiSemesterContext } from "@/lib/ai/dateRef";
+import { toLocalIsoDateTime } from "@/lib/dates";
 import type {
   AnnouncementSuggestion,
   CanvasAnnouncementDTO,
@@ -35,20 +36,6 @@ const ANALYSE_CONCURRENCY = 3;
 
 /** Shared lock across all mounted useAnnouncementWatcher instances. */
 let watcherRunning = false;
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** Local datetime with the UTC offset, e.g. "2027-01-15T14:03:00+08:00". */
-function toLocalIsoDateTime(d: Date): ISODateTime {
-  const offset = -d.getTimezoneOffset();
-  const sign = offset >= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-  const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-  return `${date}T${time}${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
-}
 
 export interface AnnouncementWatcherContext {
   seen: number[] | undefined;

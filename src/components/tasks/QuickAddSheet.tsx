@@ -23,10 +23,10 @@ import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
-import { combineDateTime, formatDue } from "@/lib/dates";
+import { combineDateTime, formatDue, toLocalIsoDateTime } from "@/lib/dates";
 import { parseQuickAdd, type QuickAddResult } from "@/lib/quickadd";
-import { aiErrorMessage, aiPost } from "@/lib/ai/client";
-import type { QuickAddAiRequest, QuickAddAiResponse } from "@/lib/ai/contract";
+import { aiErrorMessage, aiPost, isAbortError } from "@/lib/ai/client";
+import { AI_LIMITS, type QuickAddAiRequest, type QuickAddAiResponse } from "@/lib/ai/contract";
 import { toAiSemesterContext } from "@/lib/ai/dateRef";
 import {
   aiResultToQuickAdd,
@@ -54,29 +54,6 @@ function normalizePrefillDue(due: string | undefined): { due: ISODateTime | null
     return { due: combineDateTime(due, "23:59"), allDay: true };
   }
   return { due, allDay: false };
-}
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** Local datetime with the UTC offset, e.g. "2027-01-15T14:03:00+08:00". */
-function toLocalIsoDateTime(d: Date): ISODateTime {
-  const offset = -d.getTimezoneOffset();
-  const sign = offset >= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-  const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  const time = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-  return `${date}T${time}${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
-}
-
-function isAbortError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "name" in error &&
-    (error as { name?: unknown }).name === "AbortError"
-  );
 }
 
 /**
@@ -217,6 +194,7 @@ function QuickAddSheetInner({
   };
 
   const handleMoreOptions = () => {
+    clearAiState();
     setFullPrefill({
       title: text.trim() ? draft.title : "",
       moduleId: draft.moduleId,
@@ -338,6 +316,7 @@ function QuickAddSheetInner({
             onChange={(event) => handleTextChange(event.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="CS2040S PS3 due fri 2359 !2"
+            maxLength={AI_LIMITS.quickAddMaxChars}
             aria-label="Quick add task"
             className="h-12 text-base"
           />

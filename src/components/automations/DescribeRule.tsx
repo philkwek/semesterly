@@ -5,7 +5,7 @@ import { Sparkles } from "lucide-react";
 import { Button, Card, Input } from "@/components/ui";
 import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useSemester } from "@/hooks/useSemester";
-import { aiErrorMessage, aiPost } from "@/lib/ai/client";
+import { aiErrorMessage, aiPost, isAbortError } from "@/lib/ai/client";
 import { AI_LIMITS } from "@/lib/ai/contract";
 import type { RuleAiRequest, RuleAiResponse, RuleClassSlotContext } from "@/lib/ai/contract";
 import { toAiSemesterContext } from "@/lib/ai/dateRef";
@@ -15,15 +15,6 @@ import type { RulePrefill } from "./RuleEditor";
 export interface DescribeRuleProps {
   /** Called with the RuleEditor prefill and any warnings from a generated draft. */
   onDraft: (prefill: RulePrefill, warnings: string[]) => void;
-}
-
-function isAbortError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "name" in error &&
-    (error as { name?: unknown }).name === "AbortError"
-  );
 }
 
 /**
