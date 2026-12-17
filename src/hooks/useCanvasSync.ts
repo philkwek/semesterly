@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/data/provider";
+import { useAiAvailable } from "@/hooks/useAiAvailable";
+import { useAnnouncementWatcher } from "@/hooks/useAnnouncementWatcher";
 import { useSemester } from "@/hooks/useSemester";
 import { semesterEnd } from "@/lib/academic";
 import { matchCourseToModule, mergeCanvas } from "@/lib/canvasSync";
@@ -14,7 +16,7 @@ import type {
   Module,
 } from "@/lib/types";
 
-/** Special courseMap value: skip this Canvas course's assignments and events. */
+/** Special courseMap value: skip this Canvas course's assignments, events and announcements. */
 export const IGNORE_COURSE = "__ignore__";
 
 /** Auto-sync runs on app load when the last sync is older than this. */
@@ -61,8 +63,9 @@ function errorMessageFrom(raw: unknown, fallback: string): string {
 }
 
 /**
- * Removes assignments/events that belong to ignored courses. The course list
- * itself is kept so the mapping UI can still show (and un-ignore) the course.
+ * Removes assignments, events and announcements that belong to ignored courses.
+ * The course list itself is kept so the mapping UI can still show (and
+ * un-ignore) the course.
  */
 export function filterIgnoredItems(
   resp: CanvasSyncResponse,
@@ -80,6 +83,9 @@ export function filterIgnoredItems(
     events: resp.events.filter(
       (e) => e.courseId === null || !ignored.has(e.courseId),
     ),
+    ...(resp.announcements
+      ? { announcements: resp.announcements.filter((a) => !ignored.has(a.courseId)) }
+      : {}),
   };
 }
 
@@ -121,6 +127,8 @@ export function useCanvasSync(): UseCanvasSyncValue {
   const data = useData();
   const { semester, modules, allModules, tasks } = useSemester();
   const { settings, bulkUpsertTasks, updateSettings } = data;
+  const ai = useAiAvailable();
+  const watcher = useAnnouncementWatcher();
 
   const [syncing, setSyncing] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -161,6 +169,8 @@ export function useCanvasSync(): UseCanvasSyncValue {
             includeEvents,
             start: semester.startDate,
             end: toISODate(semesterEnd(semester)),
+            includeAnnouncements: ai.enabled,
+            announcementsSince: semester.startDate,
           }),
         });
 
@@ -189,8 +199,17 @@ export function useCanvasSync(): UseCanvasSyncValue {
         const nextCourseMap = withAutoMatches(raw.courses, modules, courseMap);
         const lastSyncAt = new Date().toISOString();
         await updateSettings({
-          canvas: { ...canvas, baseUrl, courseMap: nextCourseMap, lastSyncAt },
+          canvas: { baseUrl, courseMap: nextCourseMap, lastSyncAt },
         });
+
+        if (Array.isArray(raw.announcements)) {
+          const byId = new Map(tasks.map((t) => [t.id, t]));
+          for (const t of toUpsert) byId.set(t.id, t);
+          void watcher.analyse(mergeInput.announcements ?? [], {
+            courseMap: nextCourseMap,
+            tasks: Array.from(byId.values()),
+          });
+        }
 
         setLastResult({
           created: stats.created,
@@ -218,6 +237,8 @@ export function useCanvasSync(): UseCanvasSyncValue {
       tasks,
       bulkUpsertTasks,
       updateSettings,
+      ai.enabled,
+      watcher,
     ],
   );
 
@@ -232,6 +253,7 @@ export function useAutoCanvasSync(): void {
   const data = useData();
   const { semester } = useSemester();
   const { sync } = useCanvasSync();
+  const ai = useAiAvailable();
   const attemptedRef = useRef(false);
 
   const ready = data.ready;
@@ -240,7 +262,7 @@ export function useAutoCanvasSync(): void {
   const semesterId = semester?.id ?? null;
 
   useEffect(() => {
-    if (!ready || !token || !semesterId || attemptedRef.current) return;
+    if (!ready || ai.loading || !token || !semesterId || attemptedRef.current) return;
     const last = lastSyncAt ? Date.parse(lastSyncAt) : NaN;
     if (Number.isFinite(last) && Date.now() - last < AUTO_SYNC_INTERVAL_MS) {
       attemptedRef.current = true;
@@ -248,5 +270,5 @@ export function useAutoCanvasSync(): void {
     }
     attemptedRef.current = true;
     void sync();
-  }, [ready, token, lastSyncAt, semesterId, sync]);
+  }, [ready, ai.loading, token, lastSyncAt, semesterId, sync]);
 }

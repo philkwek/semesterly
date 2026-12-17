@@ -9,11 +9,13 @@ import {
   GraduationCap,
   Palette,
   RefreshCw,
+  Sparkles,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { SPRING_DEFAULT } from "@/lib/motion";
+import { useAiAvailable } from "@/hooks/useAiAvailable";
 
 interface NavLink {
   id: string;
@@ -26,6 +28,7 @@ const LINKS: NavLink[] = [
   { id: "semester", label: "Semester", icon: GraduationCap },
   { id: "nusmods", label: "NUSMods", icon: CalendarRange },
   { id: "canvas", label: "Canvas", icon: RefreshCw },
+  { id: "ai", label: "AI assist", icon: Sparkles },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "notifications", label: "Notifications", icon: BellRing },
   { id: "data", label: "Data", icon: Database },
@@ -39,6 +42,7 @@ function readHash(): string {
 
 /** Settings sub-navigation: sidebar on desktop, horizontal pill scroller on mobile. */
 export function SettingsNav() {
+  const ai = useAiAvailable();
   const [active, setActive] = useState<string>(() => readHash());
 
   useEffect(() => {
@@ -47,13 +51,15 @@ export function SettingsNav() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  const links = LINKS.filter((link) => link.id !== "ai" || ai.allowed);
+
   return (
     <LayoutGroup id="settings-nav">
       <nav
         aria-label="Settings sections"
         className="grid max-w-full grid-cols-2 gap-1 rounded-2xl bg-track p-1 sm:grid-cols-3 lg:flex lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-none lg:bg-transparent lg:p-0"
       >
-        {LINKS.map((link) => {
+        {links.map((link) => {
           const Icon = link.icon;
           const isActive = active === link.id;
           return (

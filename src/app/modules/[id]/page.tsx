@@ -14,6 +14,7 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  Sparkles,
   SquareCheck,
   Trash2,
 } from "lucide-react";
@@ -35,8 +36,10 @@ import { TaskList } from "@/components/tasks";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
 import { ModuleAutomations } from "@/components/automations/ModuleAutomations";
 import { ModuleEditor } from "@/components/modules/ModuleEditor";
+import { OutlineImportSheet } from "@/components/modules/OutlineImportSheet";
 import { TimetableTab } from "@/components/modules/TimetableTab";
 import { useData } from "@/data/provider";
+import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useSemester } from "@/hooks/useSemester";
 import { moduleColor } from "@/lib/colors";
 
@@ -72,12 +75,14 @@ export default function ModuleDetailPage() {
   const { updateModule, deleteModule } = useData();
   const { openQuickAdd } = useQuickAdd();
   const { toast } = useToast();
+  const aiAvailable = useAiAvailable();
 
   const rawId: string | string[] | undefined = params?.id;
   const moduleId = Array.isArray(rawId) ? rawId[0] ?? "" : rawId ?? "";
 
   const [activeTab, setActiveTab] = useState<ModuleTab>("tasks");
   const [editorOpen, setEditorOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [confirm, setConfirm] = useState<"archive" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -190,6 +195,13 @@ export default function ModuleDetailPage() {
   };
 
   const menuItems: MenuItem[] = [];
+  if (aiAvailable.enabled && semester) {
+    menuItems.push({
+      label: "Import from outline",
+      icon: Sparkles,
+      onSelect: () => setImportOpen(true),
+    });
+  }
   if (mod.archived) {
     menuItems.push({
       label: "Restore module",
@@ -355,6 +367,12 @@ export default function ModuleDetailPage() {
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
         module={mod}
+      />
+
+      <OutlineImportSheet
+        open={importOpen}
+        module={mod}
+        onClose={() => setImportOpen(false)}
       />
 
       <Sheet

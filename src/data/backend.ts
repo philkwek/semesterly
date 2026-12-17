@@ -1,7 +1,15 @@
 // Storage backend contract used by the data provider.
 // Two implementations exist: LocalBackend (localStorage) and FirestoreBackend.
 
-import { TASK_KINDS, type Task, type UserSettings } from "@/lib/types";
+import { AI_LIMITS } from "@/lib/ai/contract";
+import { safeHttpUrl } from "@/lib/ai/validate";
+import {
+  TASK_KINDS,
+  type AnnouncementSuggestion,
+  type Task,
+  type TaskKind,
+  type UserSettings,
+} from "@/lib/types";
 import {
   migrateReminderSettings,
   normalizeTaskReminder,
@@ -39,6 +47,55 @@ export function emptyData(): BackendData {
     slots: [],
     settings: mergeSettings(undefined),
   };
+}
+
+const MAX_SEEN_ANNOUNCEMENTS = AI_LIMITS.seenAnnouncementsMax;
+const MAX_INBOX = AI_LIMITS.inboxMax;
+
+function str(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+/** Parses one stored inbox entry; drops anything malformed. */
+export function parseAnnouncementSuggestion(raw: unknown): AnnouncementSuggestion | null {
+  if (!isRecord(raw)) return null;
+  const id = str(raw.id);
+  const announcementId = typeof raw.announcementId === "number" ? raw.announcementId : null;
+  const createdAt = str(raw.createdAt);
+  if (!id || announcementId === null || !createdAt) return null;
+  const base = {
+    id,
+    announcementId,
+    announcementTitle: str(raw.announcementTitle) ?? "",
+    htmlUrl: safeHttpUrl(raw.htmlUrl),
+    moduleId: str(raw.moduleId),
+    quote: str(raw.quote) ?? "",
+    createdAt,
+  };
+  const allDay = raw.allDay === true;
+  if (raw.type === "update") {
+    const taskId = str(raw.taskId);
+    const newDue = str(raw.newDue);
+    if (!taskId || !newDue) return null;
+    return {
+      ...base,
+      type: "update",
+      taskId,
+      taskTitle: str(raw.taskTitle) ?? "",
+      oldDue: str(raw.oldDue),
+      newDue,
+      allDay,
+      reason: str(raw.reason) ?? "",
+    };
+  }
+  if (raw.type === "create") {
+    const title = str(raw.title);
+    const due = str(raw.due);
+    const kind = str(raw.kind);
+    if (!title || !due || !kind || !(TASK_KINDS as readonly string[]).includes(kind)) return null;
+    return { ...base, type: "create", title, kind: kind as TaskKind, due, allDay };
+  }
+  return null;
 }
 
 /**
@@ -79,8 +136,29 @@ export function mergeSettings(raw: unknown): UserSettings {
         typeof canvasSource.includeEvents === "boolean"
           ? canvasSource.includeEvents
           : DEFAULT_SETTINGS.canvas.includeEvents,
+      ...(Array.isArray(canvasSource.seenAnnouncementIds)
+        ? {
+            seenAnnouncementIds: canvasSource.seenAnnouncementIds
+              .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+              .slice(-MAX_SEEN_ANNOUNCEMENTS),
+          }
+        : {}),
+      ...(Array.isArray(canvasSource.announcementInbox)
+        ? {
+            announcementInbox: canvasSource.announcementInbox
+              .map(parseAnnouncementSuggestion)
+              .filter((item): item is AnnouncementSuggestion => item !== null)
+              .slice(-MAX_INBOX),
+          }
+        : {}),
     },
     onboarded: typeof source.onboarded === "boolean" ? source.onboarded : DEFAULT_SETTINGS.onboarded,
+    ai: {
+      enabled:
+        isRecord(source.ai) && typeof source.ai.enabled === "boolean"
+          ? source.ai.enabled
+          : DEFAULT_SETTINGS.ai.enabled,
+    },
   };
 }
 
@@ -97,7 +175,17 @@ export function cloneSettings(settings: UserSettings): UserSettings {
   return {
     ...settings,
     reminders,
-    canvas: { ...settings.canvas, courseMap: { ...(settings.canvas.courseMap ?? {}) } },
+    canvas: {
+      ...settings.canvas,
+      courseMap: { ...(settings.canvas.courseMap ?? {}) },
+      ...(settings.canvas.seenAnnouncementIds
+        ? { seenAnnouncementIds: [...settings.canvas.seenAnnouncementIds] }
+        : {}),
+      ...(settings.canvas.announcementInbox
+        ? { announcementInbox: settings.canvas.announcementInbox.map((item) => ({ ...item })) }
+        : {}),
+    },
+    ai: { ...settings.ai },
   };
 }
 

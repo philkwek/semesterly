@@ -9,6 +9,7 @@ import { AccountSection } from "@/components/settings/AccountSection";
 import { SemesterSection } from "@/components/settings/SemesterSection";
 import { NusmodsSection } from "@/components/settings/NusmodsSection";
 import { CanvasSection } from "@/components/settings/CanvasSection";
+import { AiSection } from "@/components/settings/AiSection";
 import { AppearanceSection } from "@/components/settings/AppearanceSection";
 import { NotificationsSection } from "@/components/settings/NotificationsSection";
 import { DataSection } from "@/components/settings/DataSection";
@@ -96,6 +97,7 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
           <SemesterSection />
           <NusmodsSection />
           <CanvasSection />
+          <AiSection />
           <AppearanceSection />
           <NotificationsSection />
           <DataSection />

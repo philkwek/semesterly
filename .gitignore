@@ -45,3 +45,6 @@ firebase-debug.log
 next-env.d.ts
 
 .claude/settings.local.json
+
+# private AI eval fixtures (module outlines, announcements)
+/fixtures/private/
