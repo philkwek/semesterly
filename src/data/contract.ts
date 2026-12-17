@@ -2,7 +2,15 @@
 // UI code imports ONLY `useData`, `useAuth` (from "@/data/provider") and these types.
 
 import type {
-  AutomationRule, ClassSlot, ID, Module, Semester, Task, UserSettings,
+  AiSettings,
+  AutomationRule,
+  CanvasSettings,
+  ClassSlot,
+  ID,
+  Module,
+  Semester,
+  Task,
+  UserSettings,
 } from "@/lib/types";
 import { defaultReminderByKind } from "@/lib/reminderSettings";
 
@@ -25,6 +33,11 @@ export type NewModule = Omit<Module, "id" | "createdAt">;
 export type NewTask = Omit<Task, "id" | "createdAt" | "updatedAt">;
 export type NewRule = Omit<AutomationRule, "id" | "createdAt" | "updatedAt">;
 export type NewSlot = Omit<ClassSlot, "id" | "createdAt">;
+
+export type UserSettingsPatch = Omit<Partial<UserSettings>, "canvas" | "ai"> & {
+  canvas?: Partial<CanvasSettings>;
+  ai?: Partial<AiSettings>;
+};
 
 export interface DataActions {
   addSemester(input: NewSemester): Promise<Semester>;
@@ -51,7 +64,7 @@ export interface DataActions {
   deleteSlot(id: ID): Promise<void>;
   bulkAddSlots(inputs: NewSlot[]): Promise<ClassSlot[]>;
 
-  updateSettings(patch: Partial<UserSettings>): Promise<void>;
+  updateSettings(patch: UserSettingsPatch): Promise<void>;
 
   /** Export everything as JSON (backup) and import (replace) it. */
   exportAll(): Promise<string>;

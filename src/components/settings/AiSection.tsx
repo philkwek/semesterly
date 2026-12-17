@@ -19,7 +19,7 @@ export function AiSection() {
 
   function handleToggle(next: boolean) {
     data
-      .updateSettings({ ai: { ...settings.ai, enabled: next } })
+      .updateSettings({ ai: { enabled: next } })
       .catch((error: unknown) => {
         toast({
           title: "Could not save AI setting",

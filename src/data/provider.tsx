@@ -531,10 +531,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
       const defined = definedProps(patch);
       const canvasPatch =
         patch.canvas !== undefined ? definedProps(patch.canvas) : undefined;
+      const aiPatch =
+        patch.ai !== undefined ? definedProps(patch.ai) : undefined;
       const next: UserSettings = {
         ...prev,
         ...defined,
         canvas: canvasPatch ? { ...prev.canvas, ...canvasPatch } : { ...prev.canvas },
+        ai: aiPatch ? { ...prev.ai, ...aiPatch } : { ...prev.ai },
       };
       apply((cur) => ({ ...cur, settings: next }));
       const b = backend();

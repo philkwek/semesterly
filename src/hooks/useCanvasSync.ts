@@ -199,11 +199,16 @@ export function useCanvasSync(): UseCanvasSyncValue {
         const nextCourseMap = withAutoMatches(raw.courses, modules, courseMap);
         const lastSyncAt = new Date().toISOString();
         await updateSettings({
-          canvas: { ...canvas, baseUrl, courseMap: nextCourseMap, lastSyncAt },
+          canvas: { baseUrl, courseMap: nextCourseMap, lastSyncAt },
         });
 
         if (Array.isArray(raw.announcements)) {
-          void watcher.analyse(mergeInput.announcements ?? []);
+          const byId = new Map(tasks.map((t) => [t.id, t]));
+          for (const t of toUpsert) byId.set(t.id, t);
+          void watcher.analyse(mergeInput.announcements ?? [], {
+            courseMap: nextCourseMap,
+            tasks: Array.from(byId.values()),
+          });
         }
 
         setLastResult({
@@ -248,6 +253,7 @@ export function useAutoCanvasSync(): void {
   const data = useData();
   const { semester } = useSemester();
   const { sync } = useCanvasSync();
+  const ai = useAiAvailable();
   const attemptedRef = useRef(false);
 
   const ready = data.ready;
@@ -256,7 +262,7 @@ export function useAutoCanvasSync(): void {
   const semesterId = semester?.id ?? null;
 
   useEffect(() => {
-    if (!ready || !token || !semesterId || attemptedRef.current) return;
+    if (!ready || ai.loading || !token || !semesterId || attemptedRef.current) return;
     const last = lastSyncAt ? Date.parse(lastSyncAt) : NaN;
     if (Number.isFinite(last) && Date.now() - last < AUTO_SYNC_INTERVAL_MS) {
       attemptedRef.current = true;
@@ -264,5 +270,5 @@ export function useAutoCanvasSync(): void {
     }
     attemptedRef.current = true;
     void sync();
-  }, [ready, token, lastSyncAt, semesterId, sync]);
+  }, [ready, ai.loading, token, lastSyncAt, semesterId, sync]);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import { Megaphone, Sparkles } from "lucide-react";
 import { Badge, Button, Card, ModuleBadge, useToast } from "@/components/ui";
@@ -59,7 +59,14 @@ export function AnnouncementInbox() {
   const [reading, setReading] = useState(false);
 
   const localDemo = isLocalDemoMode();
-  const inbox = settings.canvas.announcementInbox ?? [];
+  const inbox = useMemo(
+    () => settings.canvas.announcementInbox ?? [],
+    [settings.canvas.announcementInbox],
+  );
+  const inboxRef = useRef(inbox);
+  useEffect(() => {
+    inboxRef.current = inbox;
+  }, [inbox]);
 
   if (!ai.enabled) return null;
   if (inbox.length === 0 && !localDemo) return null;
@@ -67,14 +74,10 @@ export function AnnouncementInbox() {
   const sorted = sortNewestFirst(inbox);
 
   async function removeFromInbox(id: string): Promise<void> {
-    const latest = data.settings.canvas;
+    const nextInbox = inboxRef.current.filter((suggestion) => suggestion.id !== id);
+    inboxRef.current = nextInbox;
     await updateSettings({
-      canvas: {
-        ...latest,
-        announcementInbox: (latest.announcementInbox ?? []).filter(
-          (suggestion) => suggestion.id !== id,
-        ),
-      },
+      canvas: { announcementInbox: nextInbox },
     });
   }
 
@@ -129,8 +132,9 @@ export function AnnouncementInbox() {
     if (busyKey !== null) return;
     setBusyKey("all:dismiss");
     try {
+      inboxRef.current = [];
       await updateSettings({
-        canvas: { ...data.settings.canvas, announcementInbox: [] },
+        canvas: { announcementInbox: [] },
       });
     } catch (error) {
       toast({

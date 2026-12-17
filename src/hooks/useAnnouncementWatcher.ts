@@ -21,7 +21,6 @@ import { toAiSemesterContext } from "@/lib/ai/dateRef";
 import type {
   AnnouncementSuggestion,
   CanvasAnnouncementDTO,
-  CanvasSettings,
   ID,
   ISODateTime,
   Module,
@@ -33,6 +32,9 @@ import type {
 const IGNORED_COURSE = "__ignore__";
 
 const ANALYSE_CONCURRENCY = 3;
+
+/** Shared lock across all mounted useAnnouncementWatcher instances. */
+let watcherRunning = false;
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -180,7 +182,7 @@ export async function runAnnouncementWatcher(
 export interface UseAnnouncementWatcherValue {
   analyse: (
     announcements: CanvasAnnouncementDTO[],
-    opts?: { force?: boolean },
+    opts?: { force?: boolean; courseMap?: Record<string, string>; tasks?: Task[] },
   ) => Promise<number>;
   running: boolean;
 }
@@ -205,7 +207,6 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
     semester,
     aiEnabled: ai.enabled,
   });
-  const runningRef = useRef(false);
 
   useEffect(() => {
     latestRef.current = {
@@ -220,13 +221,13 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
   const analyse = useCallback(
     async (
       announcements: CanvasAnnouncementDTO[],
-      opts?: { force?: boolean },
+      opts?: { force?: boolean; courseMap?: Record<string, string>; tasks?: Task[] },
     ): Promise<number> => {
-      if (runningRef.current) return 0;
+      if (watcherRunning) return 0;
       const current = latestRef.current;
       if (!current.aiEnabled || announcements.length === 0) return 0;
 
-      runningRef.current = true;
+      watcherRunning = true;
       setRunning(true);
       try {
         const startInbox = current.canvas.announcementInbox;
@@ -235,9 +236,9 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
           {
             seen: current.canvas.seenAnnouncementIds,
             inbox: startInbox,
-            courseMap: current.canvas.courseMap ?? {},
+            courseMap: opts?.courseMap ?? current.canvas.courseMap ?? {},
             modules: current.modules,
-            tasks: current.tasks,
+            tasks: opts?.tasks ?? current.tasks,
             semester: current.semester,
             now: new Date(),
             force: opts?.force,
@@ -256,19 +257,26 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
           (suggestion) => !startIds.has(suggestion.id),
         );
         const latestCanvas = latestRef.current.canvas;
-        const latestInbox = latestCanvas.announcementInbox;
-        const inbox = mergeInbox(latestInbox, newSuggestions);
-        const nextCanvas: CanvasSettings = {
-          ...latestCanvas,
-          seenAnnouncementIds: result.seen,
-          announcementInbox: inbox,
-        };
+        const seen = appendSeen(latestCanvas.seenAnnouncementIds, result.seen);
+        const inbox = mergeInbox(latestCanvas.announcementInbox, newSuggestions);
 
-        await updateSettings({ canvas: nextCanvas });
-        latestRef.current = { ...latestRef.current, canvas: nextCanvas };
+        await updateSettings({
+          canvas: {
+            seenAnnouncementIds: seen,
+            announcementInbox: inbox,
+          },
+        });
+        latestRef.current = {
+          ...latestRef.current,
+          canvas: {
+            ...latestCanvas,
+            seenAnnouncementIds: seen,
+            announcementInbox: inbox,
+          },
+        };
         return result.added;
       } finally {
-        runningRef.current = false;
+        watcherRunning = false;
         setRunning(false);
       }
     },
