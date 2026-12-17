@@ -622,6 +622,36 @@ describe("CanvasClient.getAnnouncements", () => {
     expect(announcements).toEqual([]);
     expect(calls).toHaveLength(0);
   });
+
+  it("keeps earlier chunks when a later chunk returns 403 and clamps future since to endDate", async () => {
+    let callIndex = 0;
+    const { fetchImpl, calls } = makeFetch(() => {
+      callIndex += 1;
+      if (callIndex === 1) {
+        return jsonResponse([
+          {
+            id: 101,
+            context_code: "course_1",
+            title: "Kept",
+            message: "still here",
+            posted_at: "2026-09-01T02:00:00Z",
+          },
+        ]);
+      }
+      return jsonResponse({ errors: [{ message: "Forbidden" }] }, { status: 403 });
+    });
+
+    const client = new CanvasClient(BASE, "tok", fetchImpl);
+    const ids = Array.from({ length: 12 }, (_, i) => i + 1);
+    const announcements = await client.getAnnouncements(ids, "2099-01-01");
+
+    expect(announcements.map((a) => a.id)).toEqual([101]);
+    expect(calls).toHaveLength(2);
+    const firstUrl = new URL(calls[0].url);
+    const startDate = firstUrl.searchParams.get("start_date");
+    const endDate = firstUrl.searchParams.get("end_date");
+    expect(startDate).toBe(endDate);
+  });
 });
 
 describe("CanvasClient.sync", () => {

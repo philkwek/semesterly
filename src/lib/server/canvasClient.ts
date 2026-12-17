@@ -461,22 +461,33 @@ export class CanvasClient {
     if (ids.length === 0) return [];
 
     const endDate = toIsoDate(addDays(new Date(), 1));
+    const effectiveSince = since && since > endDate ? endDate : since;
     const byId = new Map<number, CanvasAnnouncementDTO>();
 
     for (let i = 0; i < ids.length; i += ANNOUNCEMENT_CONTEXT_CHUNK_SIZE) {
       const chunk = ids.slice(i, i + ANNOUNCEMENT_CONTEXT_CHUNK_SIZE);
       const params: QueryPair[] = [];
       for (const id of chunk) params.push(["context_codes[]", `course_${id}`]);
-      if (since) params.push(["start_date", since]);
+      if (effectiveSince) params.push(["start_date", effectiveSince]);
       params.push(["end_date", endDate]);
       params.push(["active_only", "true"]);
 
-      const raw = await this.getAll<RawAnnouncement>("/api/v1/announcements", params);
-      for (const item of raw) {
-        const announcement = mapAnnouncement(item);
-        if (announcement && !byId.has(announcement.id)) {
-          byId.set(announcement.id, announcement);
+      try {
+        const raw = await this.getAll<RawAnnouncement>("/api/v1/announcements", params);
+        for (const item of raw) {
+          const announcement = mapAnnouncement(item);
+          if (announcement && !byId.has(announcement.id)) {
+            byId.set(announcement.id, announcement);
+          }
         }
+      } catch (error) {
+        if (
+          error instanceof CanvasError &&
+          (error.code === "forbidden" || error.code === "not_found")
+        ) {
+          continue;
+        }
+        throw error;
       }
     }
 
@@ -488,8 +499,10 @@ export class CanvasClient {
 
   async sync(options: CanvasSyncOptions = {}): Promise<CanvasSyncResponse> {
     const courses = await this.getCourses();
+    const courseIds = courses.map((course) => course.id);
+    const now = new Date();
 
-    const assignmentLists = await mapWithConcurrency(
+    const assignmentsPromise = mapWithConcurrency(
       courses,
       ASSIGNMENT_CONCURRENCY,
       async (course): Promise<CanvasAssignmentDTO[]> => {
@@ -505,44 +518,31 @@ export class CanvasClient {
           throw error;
         }
       },
-    );
-    const assignments = assignmentLists.flat();
+    ).then((lists) => lists.flat());
 
-    let events: CanvasEventDTO[] = [];
-    if (options.includeEvents && courses.length > 0) {
-      const now = new Date();
-      const start = options.start ?? toIsoDate(now);
-      const end = options.end ?? toIsoDate(addDays(now, DEFAULT_EVENT_RANGE_DAYS));
-      events = await this.getEvents(
-        courses.map((course) => course.id),
-        start,
-        end,
-      );
-    }
+    const eventsPromise =
+      options.includeEvents && courses.length > 0
+        ? this.getEvents(
+            courseIds,
+            options.start ?? toIsoDate(now),
+            options.end ?? toIsoDate(addDays(now, DEFAULT_EVENT_RANGE_DAYS)),
+          )
+        : Promise.resolve<CanvasEventDTO[]>([]);
 
-    let announcements: CanvasAnnouncementDTO[] | undefined;
-    if (options.includeAnnouncements) {
-      const now = new Date();
-      const since =
-        options.announcementsSince ??
-        options.start ??
-        toIsoDate(addDays(now, -DEFAULT_ANNOUNCEMENT_SINCE_DAYS));
-      try {
-        announcements = await this.getAnnouncements(
-          courses.map((course) => course.id),
-          since,
-        );
-      } catch (error) {
-        if (
-          error instanceof CanvasError &&
-          (error.code === "forbidden" || error.code === "not_found")
-        ) {
-          announcements = [];
-        } else {
-          throw error;
-        }
-      }
-    }
+    const announcementsPromise = options.includeAnnouncements
+      ? this.getAnnouncements(
+          courseIds,
+          options.announcementsSince ??
+            options.start ??
+            toIsoDate(addDays(now, -DEFAULT_ANNOUNCEMENT_SINCE_DAYS)),
+        )
+      : Promise.resolve<CanvasAnnouncementDTO[] | undefined>(undefined);
+
+    const [assignments, events, announcements] = await Promise.all([
+      assignmentsPromise,
+      eventsPromise,
+      announcementsPromise,
+    ]);
 
     const response: CanvasSyncResponse = {
       courses,
