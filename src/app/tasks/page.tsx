@@ -117,7 +117,10 @@ function TasksSkeleton({ subtitle }: { subtitle?: string }) {
     <>
       <PageHeader title="Tasks" subtitle={subtitle} />
       <div className="mb-5 flex flex-col gap-2.5">
-        <Skeleton className="h-11 w-full" />
+        <div className="flex gap-2">
+          <Skeleton className="h-11 flex-1" />
+          <Skeleton className="h-11 w-24 shrink-0 rounded-full" />
+        </div>
         <div className="flex gap-2 overflow-hidden">
           <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
           <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
