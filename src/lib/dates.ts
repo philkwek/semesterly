@@ -140,18 +140,24 @@ export function formatDueNotification(due: ISODateTime, now: Date): string {
   return `Due ${formatShortDate(dueDate)} at ${time}`;
 }
 
+/** Date with weekday, e.g. "13 Jan, Wed". */
+export function formatShortDateWithDay(d: Date): string {
+  return `${formatShortDate(d)}, ${WEEKDAYS_SHORT[d.getDay()]}`;
+}
+
 export function formatDue(due: ISODateTime, now: Date): string {
   const dueDate = new Date(due);
   const time = pad2Time(dueDate.getHours(), dueDate.getMinutes());
   const diff = calendarDayDiff(now, dueDate);
+  const dayDate = formatShortDateWithDay(dueDate);
 
   if (diff < 0) {
-    return diff === -1 ? "Yesterday" : `${-diff}d overdue`;
+    if (diff === -1) return `Yesterday ${dayDate} ${time}`;
+    return `${dayDate} ${time} · ${-diff}d overdue`;
   }
-  if (diff === 0) return `Today ${time}`;
-  if (diff === 1) return `Tomorrow ${time}`;
-  if (diff <= 6) return `${WEEKDAYS_SHORT[dueDate.getDay()]} ${time}`;
-  return `${formatShortDate(dueDate)} ${time}`;
+  if (diff === 0) return `Today ${dayDate} ${time}`;
+  if (diff === 1) return `Tomorrow ${dayDate} ${time}`;
+  return `${dayDate} ${time}`;
 }
 
 export type RelativeBucket =

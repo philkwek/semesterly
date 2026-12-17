@@ -90,30 +90,39 @@ describe("combineDateTime", () => {
 describe("formatDue", () => {
   const now = at("2027-01-12T10:00:00+08:00"); // Tuesday
 
-  it("formats today and tomorrow", () => {
-    expect(formatDue(combineDateTime("2027-01-12", "23:59"), now)).toBe("Today 23:59");
-    expect(formatDue(combineDateTime("2027-01-13", "10:00"), now)).toBe("Tomorrow 10:00");
-  });
-
-  it("formats weekday labels within 6 days", () => {
-    expect(formatDue(combineDateTime("2027-01-15", "23:59"), now)).toBe("Fri 23:59");
+  it("always includes the date and weekday", () => {
+    expect(formatDue(combineDateTime("2027-01-12", "23:59"), now)).toBe(
+      "Today 12 Jan, Tue 23:59",
+    );
+    expect(formatDue(combineDateTime("2027-01-13", "10:00"), now)).toBe(
+      "Tomorrow 13 Jan, Wed 10:00",
+    );
+    expect(formatDue(combineDateTime("2027-01-15", "23:59"), now)).toBe("15 Jan, Fri 23:59");
     // 6 days ahead (Monday)
-    expect(formatDue(combineDateTime("2027-01-18", "09:00"), now)).toBe("Mon 09:00");
+    expect(formatDue(combineDateTime("2027-01-18", "09:00"), now)).toBe("18 Jan, Mon 09:00");
   });
 
   it("formats absolute dates beyond 6 days", () => {
-    expect(formatDue(combineDateTime("2027-01-19", "23:59"), now)).toBe("19 Jan 23:59");
-    expect(formatDue(combineDateTime("2027-12-05", "08:00"), now)).toBe("5 Dec 08:00");
+    expect(formatDue(combineDateTime("2027-01-19", "23:59"), now)).toBe("19 Jan, Tue 23:59");
+    expect(formatDue(combineDateTime("2027-12-05", "08:00"), now)).toBe("5 Dec, Sun 08:00");
   });
 
-  it("formats past dues as Yesterday or Nd overdue", () => {
-    expect(formatDue(combineDateTime("2027-01-11", "23:59"), now)).toBe("Yesterday");
-    expect(formatDue(combineDateTime("2027-01-09", "23:59"), now)).toBe("3d overdue");
-    expect(formatDue(combineDateTime("2027-01-10", "23:59"), now)).toBe("2d overdue");
+  it("formats past dues with Yesterday or Nd overdue", () => {
+    expect(formatDue(combineDateTime("2027-01-11", "23:59"), now)).toBe(
+      "Yesterday 11 Jan, Mon 23:59",
+    );
+    expect(formatDue(combineDateTime("2027-01-09", "23:59"), now)).toBe(
+      "9 Jan, Sat 23:59 · 3d overdue",
+    );
+    expect(formatDue(combineDateTime("2027-01-10", "23:59"), now)).toBe(
+      "10 Jan, Sun 23:59 · 2d overdue",
+    );
   });
 
   it("uses Today for earlier today", () => {
-    expect(formatDue(combineDateTime("2027-01-12", "08:00"), now)).toBe("Today 08:00");
+    expect(formatDue(combineDateTime("2027-01-12", "08:00"), now)).toBe(
+      "Today 12 Jan, Tue 08:00",
+    );
   });
 });
 
