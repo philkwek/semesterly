@@ -85,4 +85,5 @@ export const DEFAULT_SETTINGS: UserSettings = {
   notifyMinutesBefore: 60,
   canvas: { baseUrl: "https://canvas.nus.edu.sg", token: null, lastSyncAt: null, courseMap: {}, includeEvents: true },
   onboarded: false,
+  ai: { enabled: false },
 };

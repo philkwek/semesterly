@@ -1,0 +1,49 @@
+CS2999 Fictional Systems
+AY2026/2027 Semester 2
+Modular Credits: 4
+
+Module Description
+This module introduces the design, analysis and operation of fictional
+large-scale systems. Students work in small teams to specify requirements,
+build prototypes and evaluate system behaviour under realistic constraints.
+The module is assessed through continuous online quizzes, a midterm test, a
+staged team project and a final examination.
+
+Prerequisites: CS2040S and CS2103T (or equivalent).
+
+Assessment Components
+| Component                        | Weight | Schedule                               |
+|----------------------------------|--------|----------------------------------------|
+| Weekly online quizzes            | 10%    | Teaching Weeks 3, 4, 5 and 6           |
+| Project Phase 1: Proposal        | 10%    | Teaching Week 5, Thursday 23:59        |
+| Midterm Test                     | 20%    | Teaching Week 7, Thursday 18:00        |
+| Project Phase 2: Prototype Demo  | 15%    | Teaching Week 10, Wednesday 23:59      |
+| Project Phase 3: Final Report    | 15%    | Teaching Week 13, Friday 23:59         |
+| Final Examination                | 30%    | Exam Week 1, Monday 09:00              |
+| Total                            | 100%   |                                        |
+
+Weekly Online Quizzes
+Four graded online quizzes will be released in Teaching Weeks 3, 4, 5 and 6.
+Each quiz closes on Friday 23:59 of the same teaching week. There is no quiz
+during recess week. The four quizzes together carry 10% of the final grade.
+
+Midterm Test
+The midterm test is held in Teaching Week 7 on Thursday 18:00 and covers the
+material from Teaching Weeks 1 to 6. It contributes 20% of the final grade.
+
+Team Project
+Students form teams of four and complete three graded milestones:
+- Phase 1: Proposal (10%) - submit by Thursday 23:59 of Teaching Week 5.
+- Phase 2: Prototype Demo (15%) - in-class demo on Wednesday of Teaching
+  Week 10; submit the demo slides by 23:59 on the same day.
+- Phase 3: Final Report (15%) - submit by Friday 23:59 of Teaching Week 13.
+Project milestones are graded as a team; individual contribution is recorded
+through peer evaluation.
+
+Final Examination
+The final examination is held in Exam Week 1 on Monday 09:00. It lasts two
+hours, is closed book, and contributes 30% of the final grade.
+
+Academic Integrity
+All submitted work must be your own or your team's. Please refer to the
+university's academic integrity policy for details.

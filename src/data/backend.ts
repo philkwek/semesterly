@@ -81,6 +81,12 @@ export function mergeSettings(raw: unknown): UserSettings {
           : DEFAULT_SETTINGS.canvas.includeEvents,
     },
     onboarded: typeof source.onboarded === "boolean" ? source.onboarded : DEFAULT_SETTINGS.onboarded,
+    ai: {
+      enabled:
+        isRecord(source.ai) && typeof source.ai.enabled === "boolean"
+          ? source.ai.enabled
+          : DEFAULT_SETTINGS.ai.enabled,
+    },
   };
 }
 
@@ -98,6 +104,7 @@ export function cloneSettings(settings: UserSettings): UserSettings {
     ...settings,
     reminders,
     canvas: { ...settings.canvas, courseMap: { ...(settings.canvas.courseMap ?? {}) } },
+    ai: { ...settings.ai },
   };
 }
 

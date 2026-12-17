@@ -200,6 +200,12 @@ export interface UserSettings {
   notifyMinutesBefore: number;
   canvas: CanvasSettings;
   onboarded: boolean;
+  /** AI assist (SoCLaaS). Off by default; enabling it is the user's consent to send text to the gateway. */
+  ai: AiSettings;
+}
+
+export interface AiSettings {
+  enabled: boolean;
 }
 
 // ---------- Normalised integration payloads (server -> client) ----------
