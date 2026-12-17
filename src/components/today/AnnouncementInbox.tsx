@@ -10,6 +10,7 @@ import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useAnnouncementWatcher } from "@/hooks/useAnnouncementWatcher";
 import { useSemester } from "@/hooks/useSemester";
 import { suggestionToNewTask } from "@/lib/ai/announcementWatch";
+import { safeHttpUrl } from "@/lib/ai/validate";
 import { KIND_META } from "@/lib/colors";
 import type {
   AnnouncementSuggestion,
@@ -225,7 +226,7 @@ export function AnnouncementInbox() {
           <ul className="flex flex-col divide-hairline">
             {sorted.map((item) => {
               const mod = moduleById(item.moduleId);
-              const htmlUrl = item.htmlUrl.trim();
+              const htmlUrl = safeHttpUrl(item.htmlUrl);
               const taskForItem =
                 item.type === "update"
                   ? data.tasks.find((task) => task.id === item.taskId)

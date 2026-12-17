@@ -148,7 +148,7 @@ export async function runAnnouncementWatcher(
           postedAt: announcement.postedAt,
         },
         moduleCode,
-        tasks: taskContextFor(ctx.tasks, moduleId, ctx.now),
+        tasks: taskContextFor(ctx.tasks, moduleId),
         semester,
         now,
       };

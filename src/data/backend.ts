@@ -1,6 +1,8 @@
 // Storage backend contract used by the data provider.
 // Two implementations exist: LocalBackend (localStorage) and FirestoreBackend.
 
+import { AI_LIMITS } from "@/lib/ai/contract";
+import { safeHttpUrl } from "@/lib/ai/validate";
 import {
   TASK_KINDS,
   type AnnouncementSuggestion,
@@ -47,8 +49,8 @@ export function emptyData(): BackendData {
   };
 }
 
-const MAX_SEEN_ANNOUNCEMENTS = 300;
-const MAX_INBOX = 30;
+const MAX_SEEN_ANNOUNCEMENTS = AI_LIMITS.seenAnnouncementsMax;
+const MAX_INBOX = AI_LIMITS.inboxMax;
 
 function str(value: unknown): string | null {
   return typeof value === "string" ? value : null;
@@ -65,7 +67,7 @@ export function parseAnnouncementSuggestion(raw: unknown): AnnouncementSuggestio
     id,
     announcementId,
     announcementTitle: str(raw.announcementTitle) ?? "",
-    htmlUrl: str(raw.htmlUrl) ?? "",
+    htmlUrl: safeHttpUrl(raw.htmlUrl),
     moduleId: str(raw.moduleId),
     quote: str(raw.quote) ?? "",
     createdAt,

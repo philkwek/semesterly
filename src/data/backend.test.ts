@@ -22,4 +22,24 @@ describe("mergeSettings announcement watcher fields", () => {
     expect(merged.canvas.seenAnnouncementIds).toBeUndefined();
     expect(merged.canvas.announcementInbox).toBeUndefined();
   });
+
+  it("strips unsafe htmlUrl schemes from stored inbox entries", () => {
+    const merged = mergeSettings({
+      canvas: {
+        announcementInbox: [
+          {
+            id: "9:0",
+            announcementId: 9,
+            htmlUrl: "javascript:alert(1)",
+            createdAt: "2027-01-01T00:00:00Z",
+            type: "create",
+            title: "Quiz",
+            kind: "quiz",
+            due: "2027-02-01T23:59:00+08:00",
+          },
+        ],
+      },
+    });
+    expect(merged.canvas.announcementInbox?.[0]?.htmlUrl).toBe("");
+  });
 });

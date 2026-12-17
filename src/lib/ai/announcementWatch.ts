@@ -5,6 +5,7 @@
 import type { AnnouncementChange, AnnouncementTaskContext } from "@/lib/ai/contract";
 import { AI_LIMITS } from "@/lib/ai/contract";
 import { resolveDateRef, toAiSemesterContext } from "@/lib/ai/dateRef";
+import { safeHttpUrl } from "@/lib/ai/validate";
 import type { NewTask } from "@/data/contract";
 import type {
   AnnouncementSuggestion,
@@ -106,9 +107,7 @@ function dueMs(due: ISODateTime | null): number | null {
 export function taskContextFor(
   tasks: Task[],
   moduleId: string | null,
-  now: Date,
 ): AnnouncementTaskContext[] {
-  void now;
   return tasks
     .filter((t) => t.status !== "done" && (moduleId === null || t.moduleId === moduleId))
     .map((task, index) => ({ task, index }))
@@ -157,18 +156,21 @@ export function buildSuggestions(
 ): AnnouncementSuggestion[] {
   const aiSemester = ctx.semester ? toAiSemesterContext(ctx.semester) : null;
   const createdAt = ctx.now.toISOString();
+  const posted = new Date(ctx.announcement.postedAt);
+  const dateAnchor = Number.isNaN(posted.getTime()) ? ctx.now : posted;
+  const htmlUrl = safeHttpUrl(ctx.announcement.htmlUrl);
   const suggestions: AnnouncementSuggestion[] = [];
 
   changes.forEach((change, index) => {
     const ref = change.type === "update" ? change.newDate : change.date;
-    const { due, allDay } = resolveDateRef(aiSemester, ref, ctx.now);
+    const { due, allDay } = resolveDateRef(aiSemester, ref, dateAnchor);
     if (due === null) return;
 
     const base = {
       id: `${ctx.announcement.id}:${index}`,
       announcementId: ctx.announcement.id,
       announcementTitle: ctx.announcement.title,
-      htmlUrl: ctx.announcement.htmlUrl,
+      htmlUrl,
       moduleId: ctx.moduleId,
       quote: change.quote,
       createdAt,
@@ -261,7 +263,7 @@ export function suggestionToNewTask(s: CreateSuggestion, semesterId: ID): NewTas
     focusDate: null,
     subtasks: [],
     source: "manual",
-    sourceRef: `ai:announcement:${s.announcementId}`,
+    sourceRef: `ai:announcement:${s.id}`,
     completedAt: null,
   };
 }

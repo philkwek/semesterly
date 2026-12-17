@@ -171,9 +171,22 @@ function parseWeightPercent(value: unknown): number | null {
   return n;
 }
 
-function cleanQuote(value: unknown): string {
+export function cleanQuote(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.trim().slice(0, MAX_QUOTE_CHARS).trim();
+}
+
+/** Returns `url` if it is an http(s) URL, or "" otherwise. */
+export function safeHttpUrl(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
 }
 
 /**

@@ -233,7 +233,7 @@ describe("taskContextFor", () => {
       makeTask({ id: "d", moduleId: "mod-other" }),
       makeTask({ id: "e", moduleId: null }),
     ];
-    expect(taskContextFor(tasks, "mod-cs2040s", NOW).map((t) => t.id)).toEqual(["a", "b"]);
+    expect(taskContextFor(tasks, "mod-cs2040s").map((t) => t.id)).toEqual(["a", "b"]);
   });
 
   it("includes every module's tasks when moduleId is null", () => {
@@ -243,7 +243,7 @@ describe("taskContextFor", () => {
       makeTask({ id: "c", moduleId: null }),
       makeTask({ id: "d", moduleId: "mod-other", status: "done" }),
     ];
-    expect(taskContextFor(tasks, null, NOW).map((t) => t.id).sort()).toEqual(["a", "b", "c"]);
+    expect(taskContextFor(tasks, null).map((t) => t.id).sort()).toEqual(["a", "b", "c"]);
   });
 
   it("sorts by due ascending with null dues last", () => {
@@ -254,7 +254,7 @@ describe("taskContextFor", () => {
       makeTask({ id: "early", due: at("2027-02-01") }),
       makeTask({ id: "tie", due: at("2027-02-01") }),
     ];
-    expect(taskContextFor(tasks, "mod-cs2040s", NOW).map((t) => t.id)).toEqual([
+    expect(taskContextFor(tasks, "mod-cs2040s").map((t) => t.id)).toEqual([
       "early",
       "tie",
       "late",
@@ -265,7 +265,7 @@ describe("taskContextFor", () => {
 
   it("maps only the context fields", () => {
     const task = makeTask({ id: "a", title: "Lab 2", kind: "lab", due: at("2027-02-01", "10:00") });
-    expect(taskContextFor([task], "mod-cs2040s", NOW)).toEqual([
+    expect(taskContextFor([task], "mod-cs2040s")).toEqual([
       { id: "a", title: "Lab 2", kind: "lab", due: at("2027-02-01", "10:00") },
     ]);
   });
@@ -277,7 +277,7 @@ describe("taskContextFor", () => {
         due: at("2027-02-01", `${String(8 + Math.floor(i / 6)).padStart(2, "0")}:${String((i % 6) * 10).padStart(2, "0")}`),
       }),
     );
-    const result = taskContextFor(tasks, "mod-cs2040s", NOW);
+    const result = taskContextFor(tasks, "mod-cs2040s");
     expect(result).toHaveLength(AI_LIMITS.announcementMaxTasks);
     expect(result[0].id).toBe("task-0");
     expect(result.map((t) => t.id)).not.toContain(`task-${AI_LIMITS.announcementMaxTasks}`);
@@ -446,6 +446,29 @@ describe("buildSuggestions", () => {
     ];
     const [s] = buildSuggestions(changes, ctx({ tasks: [task] }));
     expect(s).toMatchObject({ type: "update", oldDue: null, newDue: at("2027-02-05", "12:00") });
+  });
+
+  it("anchors relative dates to postedAt rather than now and strips unsafe htmlUrl", () => {
+    const postedMonday = makeAnnouncement({
+      id: 55,
+      postedAt: "2027-01-11T10:00:00+08:00", // Monday
+      htmlUrl: "javascript:alert(1)",
+    });
+    const changes: AnnouncementChange[] = [
+      {
+        type: "create",
+        title: "Pop quiz",
+        kind: "quiz",
+        date: { type: "relative", days: 1 },
+        quote: "Quiz tomorrow.",
+      },
+    ];
+    // NOW is Friday 15 Jan 2027, so relative +1 should resolve to Tuesday 12 Jan (postedAt + 1), not Saturday 16 Jan.
+    const [s] = buildSuggestions(changes, ctx({ announcement: postedMonday }));
+    expect(s).toMatchObject({
+      htmlUrl: "",
+      due: at("2027-01-12"),
+    });
   });
 
   it("keeps the original change index in ids after dropping earlier changes", () => {
@@ -637,7 +660,7 @@ describe("suggestionToNewTask", () => {
       focusDate: null,
       subtasks: [],
       source: "manual",
-      sourceRef: "ai:announcement:42",
+      sourceRef: "ai:announcement:42:0",
       completedAt: null,
     });
   });
@@ -648,6 +671,6 @@ describe("suggestionToNewTask", () => {
     const task = suggestionToNewTask(s, "sem-2");
     expect(task.moduleId).toBeNull();
     expect(task.semesterId).toBe("sem-2");
-    expect(task.sourceRef).toBe("ai:announcement:7");
+    expect(task.sourceRef).toBe("ai:announcement:7:1");
   });
 });
