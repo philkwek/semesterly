@@ -11,17 +11,20 @@ import { chatJson } from "@/lib/server/llm";
 
 const MAX_BODY_BYTES = 50_000;
 
+// Vercel function limit; must exceed the LLM timeout below.
+export const maxDuration = 60;
+
 export async function POST(request: Request): Promise<Response> {
   return handleAiPost<RuleAiRequest, RuleAiResponse>(request, {
     maxBytes: MAX_BODY_BYTES,
     parse: parseRuleRequest,
     run: async (req, signal) => {
       const result = await chatJson({
-        model: "fast",
+        model: "rule",
         messages: ruleMessages(req),
-        reasoningEffort: "low",
+        reasoningEffort: "none",
         maxTokens: 2500,
-        timeoutMs: 30_000,
+        timeoutMs: 45_000,
         signal,
         validate: (raw) => validateRuleAiResult(raw, req.modules.map((m) => m.code)),
       });
