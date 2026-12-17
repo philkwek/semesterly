@@ -448,7 +448,7 @@ function QuickAddSheetInner({
                     void handleParseWithAi();
                   }}
                 >
-                  {aiLoading ? "Parsing…" : "Parse with AI"}
+                  {aiLoading ? "Creating…" : "Create with AI"}
                 </Button>
               </div>
             )}

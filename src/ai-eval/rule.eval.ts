@@ -246,7 +246,7 @@ describe.skipIf(!process.env.SOCLAAS_API_KEY)("rule eval", () => {
       const started = performance.now();
       try {
         result = await chatJson<RuleAiResult>({
-          model: "text",
+          model: "fast",
           reasoningEffort: "low",
           messages: ruleMessages(buildRequest(testCase.text)),
           validate: (raw: unknown) => validateRuleAiResult(raw, MODULE_CODES),

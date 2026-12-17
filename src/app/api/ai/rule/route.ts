@@ -35,7 +35,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const result = await chatJson({
-      model: "text",
+      model: "fast",
       messages: ruleMessages(req),
       reasoningEffort: "low",
       maxTokens: 2500,

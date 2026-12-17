@@ -14,7 +14,7 @@ const CONFIG: LlmConfig = {
   baseUrl: "https://gateway.test/v1",
   apiKey: "secret-test-key",
   textModel: "deepseek-v4.1-flash",
-  fastModel: "gpt-oss-120b",
+  fastModel: "inkling2:mini",
   visionModel: "qwen3-vl:32b",
 };
 
@@ -89,7 +89,7 @@ describe("getLlmConfig / isAiConfigured", () => {
       apiKey: "k",
       textModel: "deepseek-v4.1-flash",
       visionModel: "qwen3-vl:32b",
-      fastModel: "gpt-oss-120b",
+      fastModel: "inkling2:mini",
     });
     expect(
       getLlmConfig({

@@ -7,8 +7,10 @@ import path from "node:path";
 export default defineConfig(() => {
   const loaded = loadEnv("development", process.cwd(), "");
   const testEnv: Record<string, string> = { TZ: "Asia/Singapore" };
-  for (const [key, value] of Object.entries(loaded)) {
-    if (key.startsWith("SOCLAAS_")) testEnv[key] = value;
+  // Shell variables win over .env files, so a model can be tried with e.g.
+  // SOCLAAS_FAST_MODEL=inkling2:mini npm run eval
+  for (const [key, value] of Object.entries({ ...loaded, ...process.env })) {
+    if (key.startsWith("SOCLAAS_") && value !== undefined) testEnv[key] = value;
   }
 
   return {

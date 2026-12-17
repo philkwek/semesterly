@@ -34,7 +34,7 @@ export interface ChatJsonOptions<T> extends LlmOptions {
 const DEFAULT_BASE_URL = "https://soclaas-api.comp.nus.edu.sg/v1";
 const DEFAULT_TEXT_MODEL = "deepseek-v4.1-flash";
 const DEFAULT_VISION_MODEL = "qwen3-vl:32b";
-const DEFAULT_FAST_MODEL = "gpt-oss-120b";
+const DEFAULT_FAST_MODEL = "inkling2:mini";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_TOKENS = 2048;
 
