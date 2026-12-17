@@ -50,12 +50,23 @@ function decodedBytes(dataUrl: string): number {
   return Math.floor((base64.length * 3) / 4) - padding;
 }
 
+function makeAbortError(): Error {
+  const err = new Error("Aborted");
+  err.name = "AbortError";
+  return err;
+}
+
 /**
  * Load a PDF in the browser, extract per-page text, and return rendering
  * helpers bound to the open document. The caller must call destroy().
  */
-export async function loadPdf(file: File | ArrayBuffer): Promise<LoadedPdf> {
+export async function loadPdf(
+  file: File | ArrayBuffer,
+  opts?: { signal?: AbortSignal },
+): Promise<LoadedPdf> {
+  if (opts?.signal?.aborted) throw makeAbortError();
   const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
+  if (opts?.signal?.aborted) throw makeAbortError();
   const pdfjs = await import("pdfjs-dist");
   configureWorker(pdfjs);
 
@@ -72,14 +83,22 @@ export async function loadPdf(file: File | ArrayBuffer): Promise<LoadedPdf> {
   const pages: PdfPageInfo[] = [];
   try {
     for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
+      if (opts?.signal?.aborted) throw makeAbortError();
       const page = await doc.getPage(pageNumber);
-      const content = await page.getTextContent();
       let text = "";
-      for (const item of content.items) {
-        if ("str" in item) {
-          text += item.str;
-          if (item.hasEOL) text += "\n";
+      try {
+        const content = await page.getTextContent();
+        for (const item of content.items) {
+          if ("str" in item) {
+            if (item.str.length > 0 && text.length > 0 && !/\s$/.test(text) && !/^\s/.test(item.str)) {
+              text += " ";
+            }
+            text += item.str;
+            if (item.hasEOL) text += "\n";
+          }
         }
+      } finally {
+        page.cleanup();
       }
       pages.push({
         pageNumber,
@@ -88,35 +107,40 @@ export async function loadPdf(file: File | ArrayBuffer): Promise<LoadedPdf> {
         likelyRelevant: isLikelyRelevant(text),
       });
     }
-  } catch {
+  } catch (err) {
     await loadingTask.destroy().catch(() => undefined);
+    if (err instanceof Error && err.name === "AbortError") throw err;
     throw new Error("Couldn't read this PDF");
   }
 
   /** Render one page onto a white canvas whose longest edge is maxEdge px. */
   async function renderPageToCanvas(pageNumber: number, maxEdge: number): Promise<HTMLCanvasElement> {
     const page = await doc.getPage(pageNumber);
-    const base = page.getViewport({ scale: 1 });
-    const longest = Math.max(base.width, base.height);
-    const scale = longest > 0 ? maxEdge / longest : 1;
-    const viewport = page.getViewport({ scale });
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(viewport.width));
-    canvas.height = Math.max(1, Math.round(viewport.height));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      releaseCanvas(canvas);
-      throw new Error("Couldn't read this PDF");
-    }
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
     try {
-      await page.render({ canvas, viewport, background: "#ffffff" }).promise;
-    } catch {
-      releaseCanvas(canvas);
-      throw new Error("Couldn't read this PDF");
+      const base = page.getViewport({ scale: 1 });
+      const longest = Math.max(base.width, base.height);
+      const scale = longest > 0 ? maxEdge / longest : 1;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        releaseCanvas(canvas);
+        throw new Error("Couldn't read this PDF");
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      try {
+        await page.render({ canvas, viewport, background: "#ffffff" }).promise;
+      } catch {
+        releaseCanvas(canvas);
+        throw new Error("Couldn't read this PDF");
+      }
+      return canvas;
+    } finally {
+      page.cleanup();
     }
-    return canvas;
   }
 
   return {

@@ -204,6 +204,8 @@ describe("validateRuleAiResult", () => {
       { type: "relativeToClass", lessonType: "tutorials", offsetDays: 0 },
       { type: "relativeToClass", lessonType: 3, offsetDays: 0 },
       { type: "relativeToClass", offsetDays: 0 },
+      { type: "relativeToClass", lessonType: "toString", offsetDays: 0 },
+      { type: "relativeToClass", lessonType: "constructor", offsetDays: 0 },
     ]) {
       expect(typeof validateRuleAiResult(baseRaw({ schedule }), CODES)).toBe("string");
     }

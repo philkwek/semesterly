@@ -27,12 +27,13 @@ const MIN_CONTAINMENT_CHARS = 6;
 const DUPLICATE_WINDOW_MS = 36 * 60 * 60 * 1000;
 
 function slugify(title: string): string {
-  return title
+  const slug = title
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, MAX_SLUG_CHARS)
     .replace(/-+$/g, "");
+  return slug || "item";
 }
 
 function uniqueSlug(base: string, used: Set<string>): string {
@@ -62,7 +63,7 @@ function notesFor(weight: number | null): string {
 }
 
 function normaliseTitle(title: string): string {
-  return title.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function titlesMatch(a: string, b: string): boolean {
@@ -72,7 +73,15 @@ function titlesMatch(a: string, b: string): boolean {
   if (na === nb) return true;
   const shorter = na.length <= nb.length ? na : nb;
   const longer = na.length <= nb.length ? nb : na;
-  return shorter.length >= MIN_CONTAINMENT_CHARS && longer.includes(shorter);
+  if (shorter.length < MIN_CONTAINMENT_CHARS) return false;
+  const idx = longer.indexOf(shorter);
+  if (idx === -1) return false;
+  const endsWithDigit = /\d$/.test(shorter);
+  const nextChar = longer[idx + shorter.length];
+  if (endsWithDigit && nextChar !== undefined && /\d/.test(nextChar)) {
+    return false;
+  }
+  return true;
 }
 
 function duesMatch(a: ISODateTime | null, b: ISODateTime | null): boolean {

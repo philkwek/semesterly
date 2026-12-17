@@ -57,7 +57,7 @@ export interface FetchAiStatusOptions {
   fetchImpl?: typeof fetch;
 }
 
-function isAbortError(error: unknown): boolean {
+export function isAbortError(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
@@ -124,7 +124,8 @@ export async function aiPost<TReq, TRes>(
   let raw: unknown = null;
   try {
     raw = await response.json();
-  } catch {
+  } catch (error) {
+    if (isAbortError(error)) throw error;
     if (response.ok) throw new AiClientError("ai_unavailable");
     raw = null;
   }
@@ -140,9 +141,10 @@ export async function aiPost<TReq, TRes>(
 
 /**
  * GETs /api/ai/status to check whether the current user may use AI assist.
- * Any failure (missing token, HTTP error, bad JSON, network) resolves to false.
+ * Returns null on transient network/5xx failures so callers can avoid caching
+ * temporary outages; missing token, 4xx, or malformed JSON returns false.
  */
-export async function fetchAiStatus(opts: FetchAiStatusOptions = {}): Promise<boolean> {
+export async function fetchAiStatus(opts: FetchAiStatusOptions = {}): Promise<boolean | null> {
   const getToken = opts.getToken ?? defaultTokenGetter;
   const fetchImpl = opts.fetchImpl ?? fetch;
   try {
@@ -152,12 +154,13 @@ export async function fetchAiStatus(opts: FetchAiStatusOptions = {}): Promise<bo
       method: "GET",
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (response.status >= 500) return null;
     if (!response.ok) return false;
     const raw: unknown = await response.json();
     if (typeof raw !== "object" || raw === null) return false;
     return (raw as AiStatusResponse).available === true;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -172,7 +175,7 @@ function extractCode(err: unknown): AiClientErrorCode | null {
   if (err instanceof AiClientError) return err.code;
   if (typeof err === "object" && err !== null && "code" in err) {
     const value = (err as { code?: unknown }).code;
-    if (typeof value === "string" && value in FRIENDLY_MESSAGES) {
+    if (typeof value === "string" && Object.hasOwn(FRIENDLY_MESSAGES, value)) {
       return value as AiClientErrorCode;
     }
   }

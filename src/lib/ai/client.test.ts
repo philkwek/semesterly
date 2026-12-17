@@ -138,14 +138,31 @@ describe("fetchAiStatus", () => {
     expect(await fetchAiStatus({ getToken: async () => null, fetchImpl })).toBe(false);
   });
 
-  it("returns false on HTTP error or rejected fetch", async () => {
+  it("returns null on 5xx or rejected fetch, and false on 4xx", async () => {
     const failingHttp = mockFetch(async () => jsonResponse({ available: true }, 500));
-    expect(await fetchAiStatus({ getToken, fetchImpl: failingHttp })).toBe(false);
+    expect(await fetchAiStatus({ getToken, fetchImpl: failingHttp })).toBeNull();
+
+    const forbiddenHttp = mockFetch(async () => jsonResponse({ available: false }, 403));
+    expect(await fetchAiStatus({ getToken, fetchImpl: forbiddenHttp })).toBe(false);
 
     const failingNetwork = mockFetch(async () => {
       throw new TypeError("Failed to fetch");
     });
-    expect(await fetchAiStatus({ getToken, fetchImpl: failingNetwork })).toBe(false);
+    expect(await fetchAiStatus({ getToken, fetchImpl: failingNetwork })).toBeNull();
+  });
+
+  it("rethrows AbortError when aborted while reading body", async () => {
+    const abortErr = Object.assign(new Error("Aborted"), { name: "AbortError" });
+    const fetchImpl = mockFetch(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw abortErr;
+      },
+    }) as unknown as Response);
+    await expect(aiPost("/api/ai/quickadd", { text: "hi" }, { getToken, fetchImpl })).rejects.toBe(
+      abortErr,
+    );
   });
 });
 
@@ -174,8 +191,9 @@ describe("aiErrorMessage", () => {
     );
   });
 
-  it("falls back to a generic message for unknown errors", () => {
+  it("falls back to a generic message for unknown errors including prototype keys", () => {
     expect(aiErrorMessage(new Error("boom"))).toBe("Something went wrong. Please try again.");
     expect(aiErrorMessage("nope")).toBe("Something went wrong. Please try again.");
+    expect(aiErrorMessage({ code: "toString" })).toBe("Something went wrong. Please try again.");
   });
 });

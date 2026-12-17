@@ -27,6 +27,7 @@ function fetchStatusOnce(uid: string): Promise<boolean> {
 
   const request = fetchAiStatus()
     .then((available) => {
+      if (available === null) return false;
       statusCache.set(uid, available);
       return available;
     })

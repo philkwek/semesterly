@@ -30,7 +30,7 @@ export type BuildRuleDraftResult =
   | { draft: RuleDraft; warnings: string[] }
   | { error: string };
 
-const ALLOWED_TOKENS = new Set(["module", "code", "week", "date", "n"]);
+const ALLOWED_TOKENS = new Set(["module", "code", "week", "date", "day", "n"]);
 const DEFAULT_DUE_TIME = "23:59";
 const DIFFERENT_SHIFT_WARNING =
   "Your classes shift to different weeks, so the rule weeks were not shifted — check it in the preview.";
@@ -154,13 +154,15 @@ export function buildRuleDraft(
   if (uniqueShifts.size === 1) {
     const shift = shifts[0];
     if (shift !== 0) shiftedWeeks = baseWeeks.map((week) => week + shift);
-    if (
-      shift === -1 &&
-      ctx.semester.recessAfterWeek > 0 &&
-      baseWeeks.includes(ctx.semester.recessAfterWeek + 1)
-    ) {
+    const hasRecess =
+      ctx.semester.recessAfterWeek > 0 && ctx.semester.recessAfterWeek < teachingWeeks;
+    if (shift === -1 && hasRecess && baseWeeks.includes(ctx.semester.recessAfterWeek + 1)) {
       warnings.push(
         `The task before week ${ctx.semester.recessAfterWeek + 1}'s class lands in week ${ctx.semester.recessAfterWeek}, not recess week — check it in the preview.`,
+      );
+    } else if (shift === 1 && hasRecess && baseWeeks.includes(ctx.semester.recessAfterWeek)) {
+      warnings.push(
+        `The task after week ${ctx.semester.recessAfterWeek}'s class lands in week ${ctx.semester.recessAfterWeek + 1}, not recess week — check it in the preview.`,
       );
     }
   } else {

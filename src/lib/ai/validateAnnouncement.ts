@@ -3,37 +3,18 @@
 // imports only types, constants and the shared DateRef validator.
 
 import type { AnnouncementAiResponse, AnnouncementChange } from "@/lib/ai/contract";
-import { TASK_KINDS, type TaskKind } from "@/lib/types";
-import { validateDateRef } from "./validate";
+import {
+  cleanText,
+  cleanTitle,
+  isRecord,
+  normaliseKind,
+  validateDateRef,
+} from "./validate";
 
 const MAX_CHANGES = 5;
 const MAX_TITLE_CHARS = 80;
 const MAX_REASON_CHARS = 80;
 const MAX_QUOTE_CHARS = 200;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function cleanText(value: unknown, maxChars: number): string {
-  if (typeof value !== "string") return "";
-  return value.trim().slice(0, maxChars).trim();
-}
-
-function cleanTitle(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  return trimmed.slice(0, MAX_TITLE_CHARS).trim();
-}
-
-function normaliseKind(value: unknown): TaskKind {
-  if (typeof value === "string") {
-    const lowered = value.trim().toLowerCase();
-    if ((TASK_KINDS as string[]).includes(lowered)) return lowered as TaskKind;
-  }
-  return "todo";
-}
 
 function parseChange(
   candidate: unknown,
@@ -57,7 +38,7 @@ function parseChange(
   }
 
   if (candidate.type === "create") {
-    const title = cleanTitle(candidate.title);
+    const title = cleanTitle(candidate.title, MAX_TITLE_CHARS);
     if (!title) return null;
     const date = validateDateRef(candidate.date);
     if (date.type === "unknown") return null;

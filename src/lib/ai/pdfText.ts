@@ -21,11 +21,6 @@ export function isLikelyRelevant(text: string): boolean {
   return RELEVANCE_PATTERN.test(text);
 }
 
-export interface PdfPageText {
-  pageNumber: number;
-  text: string;
-}
-
 /**
  * Join page texts in page order with "--- Page N ---" headers, trimmed and
  * truncated to `maxChars`. `truncated` is true when content was cut.

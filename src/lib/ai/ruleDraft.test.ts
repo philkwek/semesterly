@@ -441,6 +441,21 @@ describe("buildRuleDraft — relativeToClass schedule", () => {
     });
   });
 
+  it("warns when shifting +1 crosses recess week", () => {
+    const friday = makeSlot({ id: "slot-fri", lessonType: "Lecture", day: 5, weeks: [6, 7] });
+    const res = buildRuleDraft(
+      baseResult({
+        schedule: { type: "relativeToClass", lessonType: "Lecture", offsetDays: 3 },
+      }),
+      { modules: MODULES, slots: [friday], semester: SEM },
+    );
+    expect("draft" in res).toBe(true);
+    if ("draft" in res) {
+      expect(res.warnings).toHaveLength(1);
+      expect(res.warnings[0]).toContain("week 6");
+    }
+  });
+
   it("errors when shifting leaves no teaching weeks", () => {
     const lecture = makeSlot({ id: "slot-lec", lessonType: "Lecture", day: 1, weeks: [1] });
     const res = buildRuleDraft(
@@ -457,12 +472,12 @@ describe("buildRuleDraft — title template cleanup", () => {
   it("removes unsupported tokens and collapses spaces, keeping allowed tokens", () => {
     const res = buildRuleDraft(
       baseResult({
-        titleTemplate: "  {code}  {bogus} Prep   {module} {week} {date} {n} {Week} ",
+        titleTemplate: "  {code}  {bogus} Prep   {module} {week} {date} {day} {n} {Week} ",
         schedule: { type: "days", days: [1] },
       }),
       { modules: MODULES, slots: [], semester: SEM },
     );
-    expect(draftOf(res).titleTemplate).toBe("{code} Prep {module} {week} {date} {n}");
+    expect(draftOf(res).titleTemplate).toBe("{code} Prep {module} {week} {date} {day} {n}");
   });
 
   it("errors when the template is blank after cleanup", () => {

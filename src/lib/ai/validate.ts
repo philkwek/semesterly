@@ -17,11 +17,11 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const FENCED_RE = /^```(?:markdown|md)?[ \t]*\r?\n([\s\S]*?)\r?\n?[ \t]*```$/;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function toInteger(value: unknown): number | null {
+export function toInteger(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) && Number.isInteger(value) ? value : null;
   }
@@ -35,7 +35,7 @@ function toInteger(value: unknown): number | null {
   return null;
 }
 
-function toWeekday(value: unknown): Weekday | null {
+export function toWeekday(value: unknown): Weekday | null {
   const n = toInteger(value);
   return n !== null && n >= 1 && n <= 7 ? (n as Weekday) : null;
 }
@@ -56,7 +56,7 @@ function validISODate(value: unknown): string | null {
   return trimmed;
 }
 
-function validTime(value: unknown): string | null {
+export function validTime(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return TIME_RE.test(trimmed) ? trimmed : null;
@@ -126,14 +126,19 @@ export function validateDateRef(raw: unknown): DateRef {
   }
 }
 
-function cleanTitle(value: unknown): string | null {
+export function cleanText(value: unknown, maxChars: number): string {
+  if (typeof value !== "string") return "";
+  return value.trim().slice(0, maxChars).trim();
+}
+
+export function cleanTitle(value: unknown, maxChars: number = MAX_TITLE_CHARS): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
-  return trimmed.slice(0, MAX_TITLE_CHARS).trim();
+  return trimmed.slice(0, maxChars).trim();
 }
 
-function matchModuleCode(value: unknown, moduleCodes: string[]): string | null {
+export function matchModuleCode(value: unknown, moduleCodes: string[]): string | null {
   if (typeof value !== "string") return null;
   const needle = value.trim().toUpperCase();
   if (!needle) return null;
@@ -143,7 +148,7 @@ function matchModuleCode(value: unknown, moduleCodes: string[]): string | null {
   return null;
 }
 
-function normaliseKind(value: unknown): TaskKind {
+export function normaliseKind(value: unknown): TaskKind {
   if (typeof value === "string") {
     const lowered = value.trim().toLowerCase();
     if ((TASK_KINDS as string[]).includes(lowered)) return lowered as TaskKind;
@@ -151,7 +156,7 @@ function normaliseKind(value: unknown): TaskKind {
   return "todo";
 }
 
-function normalisePriority(value: unknown): Priority {
+export function normalisePriority(value: unknown): Priority {
   const n = toInteger(value);
   return n === 1 || n === 2 || n === 3 || n === 4 ? n : 3;
 }

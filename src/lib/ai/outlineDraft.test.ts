@@ -385,6 +385,17 @@ describe("buildOutlineDrafts: sorting", () => {
       "ai:outline:mod-cs2040s:quiz",
     ]);
   });
+
+  it("keeps distinct slugs for non-ASCII titles and does not match Assignment 1 to Assignment 10", () => {
+    const existing = [makeTask({ id: "t-1", title: "Assignment 1", due: null })];
+    const items = [
+      makeItem({ title: "Assignment 10", date: { type: "unknown" } }),
+      makeItem({ title: "作业一", date: { type: "unknown" } }),
+    ];
+    const drafts = build(items, existing);
+    expect(drafts[0].duplicateOfTaskId).toBeNull();
+    expect(drafts[1].sourceRef).toBe("ai:outline:mod-cs2040s:作业一");
+  });
 });
 
 describe("draftToNewTask", () => {
