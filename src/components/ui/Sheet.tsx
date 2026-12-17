@@ -280,7 +280,7 @@ export function Sheet({
   const dialog = (
     <AnimatePresence onExitComplete={() => setDismissedByDrag(false)}>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+        <div className="fixed inset-x-0 top-0 -bottom-40 z-50 flex items-end justify-center pb-40 sm:inset-0 sm:items-center sm:p-4">
           {/* Backdrop */}
           <motion.div
             onClick={close}
@@ -293,7 +293,10 @@ export function Sheet({
             className="absolute inset-0 cursor-default bg-black/30"
           />
 
-          {/* Outer transition wrapper (handles symmetric enter/exit without conflicting with dragY) */}
+          {/* Outer transition wrapper (handles symmetric enter/exit without conflicting with dragY).
+              The extra bottom padding on the overlay plus the wrapper's ::after overscan keep
+              the modal flush with the keyboard on iOS, where the fixed layer can stop slightly
+              short of the visible bottom and expose the page background. */}
           <motion.div
             initial={
               isDesktop
@@ -313,7 +316,7 @@ export function Sheet({
                   : { y: "100%", transition: { duration: 0.26, ease: [0.32, 0.72, 0, 1] } }
             }
             transition={isDesktop ? SPRING_DEFAULT : SPRING_SHEET}
-            className="relative z-10 flex w-full justify-center sm:max-w-lg"
+            className="relative z-10 flex w-full justify-center after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-surface after:content-[''] sm:max-w-lg sm:after:hidden"
           >
             {/* Panel */}
             <motion.div
