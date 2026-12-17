@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import clsx from "clsx";
 import { ChevronDown, Funnel, Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { Input, Menu, Tabs } from "@/components/ui";
+import { Collapse, Input, Tabs } from "@/components/ui";
 import { SPRING_SNAPPY } from "@/lib/motion";
-import type { MenuItem, TabOption } from "@/components/ui";
+import type { TabOption } from "@/components/ui";
 import { KIND_META, moduleColor } from "@/lib/colors";
 import type { ID, Module, TaskKind } from "@/lib/types";
 import type { TaskGroupBy } from "./TaskList";
@@ -50,11 +51,15 @@ const CHIP_CLASS =
 
 const CHIP_ACTIVE = "border-transparent bg-ink text-ink-fg";
 const CHIP_IDLE = "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text";
+const PANEL_CHIP_IDLE =
+  "border-border bg-surface-2 text-text-muted hover:border-border-strong hover:text-text";
 
 export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersProps) {
-  const currentKind = value.kind === "all" ? null : KIND_META[value.kind];
-  const CurrentKindIcon = currentKind?.icon ?? Funnel;
-  const currentKindLabel = currentKind?.label ?? "All kinds";
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  const activeFilterCount =
+    (value.kind === "all" ? 0 : 1) + value.moduleIds.length;
+  const hasActiveFilters = activeFilterCount > 0;
 
   const statusOptions: TabOption<TaskStatusFilter>[] = [
     { value: "all", label: "All", count: counts?.all },
@@ -62,12 +67,6 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
     { value: "doing", label: "In-progress", count: counts?.doing },
     { value: "done", label: "Done", count: counts?.done },
   ];
-
-  const kindMenuItems: MenuItem[] = KIND_OPTIONS.map((option) => ({
-    label: option.label,
-    icon: option.icon,
-    onSelect: () => onChange({ kind: option.value }),
-  }));
 
   const toggleModule = (id: ID) => {
     const selected = value.moduleIds.includes(id);
@@ -111,51 +110,120 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
           </AnimatePresence>
         </div>
 
-        <div className="flex h-11 shrink-0 items-center rounded-full border border-border bg-surface pl-3">
-          <span className="text-xs font-medium text-text-muted">{currentKindLabel}</span>
-          <Menu
-            trigger={
-              <span className="flex items-center gap-0.5">
-                <CurrentKindIcon className="h-4 w-4" aria-hidden="true" />
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            }
-            items={kindMenuItems}
-            align="end"
-            ariaLabel={`Filter by kind: ${currentKindLabel}`}
-          />
-        </div>
-      </div>
-
-      <div className="-mx-1 flex flex-wrap items-center gap-1.5 px-1 py-0.5">
         <button
           type="button"
-          aria-pressed={value.moduleIds.length === 0}
-          onClick={() => onChange({ moduleIds: [] })}
-          className={clsx(CHIP_CLASS, value.moduleIds.length === 0 ? CHIP_ACTIVE : CHIP_IDLE)}
+          aria-expanded={panelOpen}
+          aria-controls="task-filter-panel"
+          aria-label={
+            hasActiveFilters ? `Filters, ${activeFilterCount} active` : "Filters"
+          }
+          onClick={() => setPanelOpen((open) => !open)}
+          className={clsx(
+            "pressable inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+            hasActiveFilters ? CHIP_ACTIVE : CHIP_IDLE,
+          )}
         >
-          All modules
-        </button>
-        {modules.map((mod) => {
-          const selected = value.moduleIds.includes(mod.id);
-          const colors = moduleColor(mod.color);
-          return (
-            <button
-              key={mod.id}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => toggleModule(mod.id)}
-              className={clsx(CHIP_CLASS, "font-mono", selected ? CHIP_ACTIVE : CHIP_IDLE)}
+          <Funnel className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Filters</span>
+          {hasActiveFilters && (
+            <span
+              className="num inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink-fg/15 px-1 text-[11px] font-medium leading-none"
+              aria-hidden="true"
             >
-              <span
-                className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", colors.dot)}
-                aria-hidden="true"
-              />
-              {mod.code}
-            </button>
-          );
-        })}
+              {activeFilterCount}
+            </span>
+          )}
+          <ChevronDown
+            className={clsx(
+              "h-3.5 w-3.5 transition-transform duration-200 ease-[var(--ease-out)]",
+              panelOpen && "rotate-180",
+            )}
+            aria-hidden="true"
+          />
+        </button>
       </div>
+
+      <Collapse open={panelOpen}>
+        <div
+          id="task-filter-panel"
+          className="surface-card flex flex-col gap-3 p-3 sm:flex-row sm:gap-5 sm:p-4"
+        >
+          <section className="min-w-0 flex-1" aria-label="Task type">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="label-mono">Task type</span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ kind: "all", moduleIds: [] })}
+                  className="pressable rounded-lg px-1.5 py-0.5 text-xs font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {KIND_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const selected = value.kind === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onChange({ kind: option.value })}
+                    className={clsx(CHIP_CLASS, selected ? CHIP_ACTIVE : PANEL_CHIP_IDLE)}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <div className="hidden w-px shrink-0 self-stretch bg-hairline sm:block" aria-hidden="true" />
+
+          <section className="min-w-0 flex-1" aria-label="Modules">
+            <span className="label-mono mb-2 block">Modules</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={value.moduleIds.length === 0}
+                onClick={() => onChange({ moduleIds: [] })}
+                className={clsx(
+                  CHIP_CLASS,
+                  value.moduleIds.length === 0 ? CHIP_ACTIVE : PANEL_CHIP_IDLE,
+                )}
+              >
+                All modules
+              </button>
+              {modules.map((mod) => {
+                const selected = value.moduleIds.includes(mod.id);
+                const colors = moduleColor(mod.color);
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleModule(mod.id)}
+                    className={clsx(
+                      CHIP_CLASS,
+                      "font-mono",
+                      selected ? CHIP_ACTIVE : PANEL_CHIP_IDLE,
+                    )}
+                  >
+                    <span
+                      className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", colors.dot)}
+                      aria-hidden="true"
+                    />
+                    {mod.code}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      </Collapse>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs<TaskStatusFilter>
