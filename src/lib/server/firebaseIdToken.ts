@@ -18,6 +18,7 @@ export async function verifyIdToken(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ idToken }),
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`ID token rejected (${res.status})`);
 

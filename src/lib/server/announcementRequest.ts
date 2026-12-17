@@ -8,24 +8,21 @@ import type {
 } from "@/lib/ai/contract";
 import { AI_LIMITS } from "@/lib/ai/contract";
 import { TASK_KINDS, type TaskKind } from "@/lib/types";
-import { parseSemesterContext, type ParseResult } from "./aiRequests";
+import {
+  cleanSingleLine,
+  invalidInput,
+  isIsoDateTime,
+  isRecord,
+  MAX_MODULE_FIELD_CHARS,
+  parseSemesterContext,
+  type ParseResult,
+} from "./aiRequests";
 
-export type AnnouncementParseResult = ParseResult<AnnouncementAiRequest>;
+type AnnouncementParseResult = ParseResult<AnnouncementAiRequest>;
 
-function invalidInput(message: string): AnnouncementParseResult {
-  return { error: "invalid_input", message };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseDateTime(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed || Number.isNaN(Date.parse(trimmed))) return null;
-  return trimmed;
-}
+const MAX_TITLE_CHARS = 200;
+const MAX_TASK_ID_CHARS = 120;
+const MAX_TASK_TITLE_CHARS = 200;
 
 function parseTasks(raw: unknown): AnnouncementTaskContext[] {
   if (!Array.isArray(raw)) return [];
@@ -34,9 +31,9 @@ function parseTasks(raw: unknown): AnnouncementTaskContext[] {
     if (tasks.length >= AI_LIMITS.announcementMaxTasks) break;
     if (!isRecord(entry)) continue;
     if (typeof entry.id !== "string" || typeof entry.title !== "string") continue;
-    const id = entry.id.trim();
+    const id = cleanSingleLine(entry.id, MAX_TASK_ID_CHARS);
     if (!id) continue;
-    const title = entry.title.trim();
+    const title = cleanSingleLine(entry.title, MAX_TASK_TITLE_CHARS);
     if (!title) continue;
     const kindRaw = typeof entry.kind === "string" ? entry.kind.trim() : "";
     if (!(TASK_KINDS as string[]).includes(kindRaw)) continue;
@@ -44,7 +41,7 @@ function parseTasks(raw: unknown): AnnouncementTaskContext[] {
     if (entry.due === undefined || entry.due === null) {
       due = null;
     } else {
-      const parsedDue = parseDateTime(entry.due);
+      const parsedDue = isIsoDateTime(entry.due);
       if (!parsedDue) continue;
       due = parsedDue;
     }
@@ -65,7 +62,7 @@ export function parseAnnouncementRequest(raw: unknown): AnnouncementParseResult 
   if (typeof announcementRaw.title !== "string") {
     return invalidInput("announcement.title must be a string");
   }
-  const title = announcementRaw.title.trim();
+  const title = cleanSingleLine(announcementRaw.title, MAX_TITLE_CHARS);
   if (!title) return invalidInput("announcement.title must not be blank");
 
   if (typeof announcementRaw.message !== "string") {
@@ -73,23 +70,22 @@ export function parseAnnouncementRequest(raw: unknown): AnnouncementParseResult 
   }
   const message = announcementRaw.message.slice(0, AI_LIMITS.announcementMaxChars);
 
-  const postedAt = parseDateTime(announcementRaw.postedAt);
+  const postedAt = isIsoDateTime(announcementRaw.postedAt);
   if (!postedAt) {
-    return invalidInput("announcement.postedAt must be a parseable date-time string");
+    return invalidInput("announcement.postedAt must be an ISO date-time string");
   }
 
   let moduleCode: string | null;
   if (raw.moduleCode === undefined || raw.moduleCode === null) {
     moduleCode = null;
   } else if (typeof raw.moduleCode === "string") {
-    const trimmed = raw.moduleCode.trim();
-    moduleCode = trimmed.length > 0 ? trimmed : null;
+    moduleCode = cleanSingleLine(raw.moduleCode, MAX_MODULE_FIELD_CHARS);
   } else {
     return invalidInput("moduleCode must be a string or null");
   }
 
-  const now = parseDateTime(raw.now);
-  if (!now) return invalidInput("now must be a parseable date-time string");
+  const now = isIsoDateTime(raw.now);
+  if (!now) return invalidInput("now must be an ISO date-time string");
 
   return {
     value: {

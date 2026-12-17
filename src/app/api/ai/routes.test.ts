@@ -12,6 +12,7 @@ vi.mock("@/lib/server/llm", async (importOriginal) => {
     ...actual,
     chatJson: vi.fn(),
     chatText: vi.fn(),
+    isAiConfigured: vi.fn(() => true),
   };
 });
 
@@ -24,13 +25,15 @@ vi.mock("@/lib/server/aiGuard", async (importOriginal) => {
 });
 
 import { requireAiUser } from "@/lib/server/aiGuard";
-import { AiUnavailableError, chatJson, chatText } from "@/lib/server/llm";
+import { AiUnavailableError, chatJson, chatText, isAiConfigured } from "@/lib/server/llm";
 import { POST as outlinePOST } from "./outline/route";
 import { POST as quickAddPOST } from "./quickadd/route";
+import { GET as statusGET } from "./status/route";
 import { POST as transcribePOST } from "./transcribe/route";
 
 const chatJsonMock = chatJson as unknown as ReturnType<typeof vi.fn>;
 const chatTextMock = chatText as unknown as ReturnType<typeof vi.fn>;
+const isAiConfiguredMock = isAiConfigured as unknown as ReturnType<typeof vi.fn>;
 const requireAiUserMock = requireAiUser as unknown as ReturnType<typeof vi.fn>;
 
 const SEM: AiSemesterContext = {
@@ -261,7 +264,7 @@ describe("POST /api/ai/transcribe", () => {
     const opts = chatTextMock.mock.calls[0][0] as TranscribeCall;
     expect(opts.model).toBe("vision");
     expect(opts.maxTokens).toBe(4000);
-    expect(opts.timeoutMs).toBe(60_000);
+    expect(opts.timeoutMs).toBe(55_000);
     expect(opts.messages[0].role).toBe("system");
     expect(opts.messages[1].content).toEqual([
       { type: "text", text: "Page 3" },
@@ -334,7 +337,7 @@ describe("POST /api/ai/outline", () => {
     expect(opts.model).toBe("text");
     expect(opts.reasoningEffort).toBe("none");
     expect(opts.maxTokens).toBe(8000);
-    expect(opts.timeoutMs).toBe(90_000);
+    expect(opts.timeoutMs).toBe(55_000);
     expect(opts.messages[0].role).toBe("system");
     expect(opts.messages[1]).toEqual({ role: "user", content: OUTLINE_BODY.text });
     expect(opts.validate({ items: [] })).toEqual({ items: [] });
@@ -347,5 +350,35 @@ describe("POST /api/ai/outline", () => {
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await bodyOf(response)).toMatchObject({ error: "ai_unavailable" });
+  });
+});
+
+describe("GET /api/ai/status", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isAiConfiguredMock.mockReturnValue(true);
+    requireAiUserMock.mockResolvedValue({ uid: "user-1" });
+  });
+
+  it("returns available: false immediately when AI is not configured", async () => {
+    isAiConfiguredMock.mockReturnValue(false);
+    const response = await statusGET(new Request("http://localhost:3000/api/ai/status"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await bodyOf(response)).toEqual({ available: false });
+    expect(requireAiUserMock).not.toHaveBeenCalled();
+  });
+
+  it("returns available: true when configured and allowlisted", async () => {
+    const response = await statusGET(new Request("http://localhost:3000/api/ai/status"));
+    expect(response.status).toBe(200);
+    expect(await bodyOf(response)).toEqual({ available: true });
+  });
+
+  it("returns available: false when requireAiUser rejects", async () => {
+    requireAiUserMock.mockResolvedValue(Response.json({ error: "forbidden" }, { status: 403 }));
+    const response = await statusGET(new Request("http://localhost:3000/api/ai/status"));
+    expect(response.status).toBe(200);
+    expect(await bodyOf(response)).toEqual({ available: false });
   });
 });

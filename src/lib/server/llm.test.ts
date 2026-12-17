@@ -265,4 +265,31 @@ describe("chatJson", () => {
     expect(calls).toHaveLength(2);
     spy.mockRestore();
   });
+
+  it("retries once on empty content and unreadable 200 body", async () => {
+    const emptyFetch = makeFetch((_u, _i, idx) =>
+      idx === 0
+        ? new Response(JSON.stringify({ choices: [{ message: { content: "  " } }] }), { status: 200 })
+        : completion("recovered"),
+    );
+    expect(await chatText(baseOpts({ fetchImpl: emptyFetch.fetchImpl }))).toBe("recovered");
+    expect(emptyFetch.calls).toHaveLength(2);
+
+    const badBodyFetch = makeFetch((_u, _i, idx) =>
+      idx === 0 ? new Response("not json", { status: 200 }) : completion("ok"),
+    );
+    expect(await chatText(baseOpts({ fetchImpl: badBodyFetch.fetchImpl }))).toBe("ok");
+    expect(badBodyFetch.calls).toHaveLength(2);
+  });
+
+  it("stops immediately when the caller AbortSignal is aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchImpl, calls } = makeFetch(() => completion("hi"));
+    const error = await captureError(chatText(baseOpts({ fetchImpl, signal: controller.signal })));
+    expect(error.status).toBeNull();
+    expect(calls).toHaveLength(0);
+    spy.mockRestore();
+  });
 });

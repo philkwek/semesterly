@@ -16,25 +16,44 @@ export type ParseResult<T> =
   | { value: T }
   | { error: AiErrorCode; message: string };
 
-const MAX_MODULES = 60;
-const MAX_MODULE_FIELD_CHARS = 100;
+export const MAX_MODULES = 60;
+export const MAX_MODULE_FIELD_CHARS = 100;
+const MAX_SEMESTER_NAME_CHARS = 120;
 const MAX_TEACHING_WEEKS = 30;
 const MAX_EXAM_WEEKS = 6;
 const MAX_PAGE_NUMBER = 2000;
 const SCHOOLS: readonly School[] = ["NUS", "NTU", "SMU", "Other"];
 const IMAGE_PREFIXES = ["data:image/jpeg;base64,", "data:image/png;base64,"] as const;
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_DATETIME_RE =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
-function invalidInput<T>(message: string): ParseResult<T> {
+export function invalidInput<T>(message: string): ParseResult<T> {
   return { error: "invalid_input", message };
 }
 
-function tooLarge<T>(message: string): ParseResult<T> {
+export function tooLarge<T>(message: string): ParseResult<T> {
   return { error: "too_large", message };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Strips CR/LF for single-line system-prompt fields and caps length. */
+export function cleanSingleLine(value: unknown, maxChars: number): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(/[\r\n]+/g, " ").trim().slice(0, maxChars).trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+/** Validates an ISO-8601 date-time string with explicit Z or ±HH:MM offset. */
+export function isIsoDateTime(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!ISO_DATETIME_RE.test(trimmed) || Number.isNaN(Date.parse(trimmed))) return null;
+  return trimmed;
 }
 
 function isIntegerInRange(value: unknown, min: number, max: number): value is number {
@@ -75,7 +94,7 @@ function isSchool(value: unknown): value is School {
 export function parseSemesterContext(raw: unknown): AiSemesterContext | null {
   if (!isRecord(raw)) return null;
 
-  const name = nonBlankString(raw.name);
+  const name = cleanSingleLine(raw.name, MAX_SEMESTER_NAME_CHARS);
   if (!name) return null;
 
   const startDate = validISODate(raw.startDate);
@@ -105,16 +124,17 @@ export function parseSemesterContext(raw: unknown): AiSemesterContext | null {
   };
 }
 
-function parseModules(raw: unknown): { code: string; name: string }[] {
+export function parseModules(raw: unknown): { code: string; name: string }[] {
   if (!Array.isArray(raw)) return [];
   const modules: { code: string; name: string }[] = [];
   for (const entry of raw) {
     if (modules.length >= MAX_MODULES) break;
     if (!isRecord(entry)) continue;
     if (typeof entry.code !== "string" || typeof entry.name !== "string") continue;
-    const code = entry.code.trim();
+    const code = cleanSingleLine(entry.code, MAX_MODULE_FIELD_CHARS);
     if (!code) continue;
-    modules.push({ code, name: entry.name.trim() });
+    const name = cleanSingleLine(entry.name, MAX_MODULE_FIELD_CHARS) ?? "";
+    modules.push({ code, name });
   }
   return modules;
 }
@@ -130,9 +150,9 @@ export function parseQuickAddRequest(raw: unknown): ParseResult<QuickAddAiReques
     return tooLarge(`text must be at most ${AI_LIMITS.quickAddMaxChars} characters`);
   }
 
-  const now = raw.now;
-  if (typeof now !== "string" || now.trim().length === 0 || Number.isNaN(Date.parse(now))) {
-    return invalidInput("now must be a parseable date-time string");
+  const now = isIsoDateTime(raw.now);
+  if (!now) {
+    return invalidInput("now must be an ISO date-time string");
   }
 
   return {
@@ -140,7 +160,7 @@ export function parseQuickAddRequest(raw: unknown): ParseResult<QuickAddAiReques
       text,
       modules: parseModules(raw.modules),
       semester: parseSemesterContext(raw.semester),
-      now: now.trim(),
+      now,
     },
   };
 }
@@ -160,7 +180,11 @@ export function parseTranscribeRequest(raw: unknown): ParseResult<TranscribeRequ
   if (!prefix) {
     return invalidInput("image must be a JPEG or PNG base64 data URL");
   }
-  if (decodedBase64Bytes(image.slice(prefix.length)) > AI_LIMITS.maxImageBytes) {
+  const payload = image.slice(prefix.length);
+  if (payload.length === 0 || !BASE64_RE.test(payload)) {
+    return invalidInput("image must contain valid non-empty base64 data");
+  }
+  if (decodedBase64Bytes(payload) > AI_LIMITS.maxImageBytes) {
     return tooLarge(`image must be at most ${AI_LIMITS.maxImageBytes} bytes`);
   }
 

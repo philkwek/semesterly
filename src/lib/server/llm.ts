@@ -23,6 +23,7 @@ export interface LlmOptions {
   reasoningEffort?: LlmReasoningEffort;
   maxTokens?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
   config?: LlmConfig;
   fetchImpl?: typeof fetch;
 }
@@ -111,28 +112,34 @@ function buildPayload(
   return payload;
 }
 
-async function fetchWithTimeout(
-  fetchImpl: typeof fetch,
-  url: string,
-  init: RequestInit,
+function raceWithTimeout<T>(
+  promise: Promise<T>,
   timeoutMs: number,
-): Promise<Response> {
-  const controller = new AbortController();
+  onTimeout: () => void,
+  externalSignal?: AbortSignal,
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      controller.abort();
+      onTimeout();
       reject(new Error("Request timed out"));
     }, timeoutMs);
+    if (externalSignal) {
+      onAbort = () => reject(new Error("Request aborted"));
+      if (externalSignal.aborted) {
+        onAbort();
+      } else {
+        externalSignal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
   });
-  try {
-    return await Promise.race([
-      fetchImpl(url, { ...init, signal: controller.signal }),
-      timeoutPromise,
-    ]);
-  } finally {
+  return Promise.race([promise, timeoutPromise]).finally(() => {
     if (timer !== undefined) clearTimeout(timer);
-  }
+    if (externalSignal && onAbort) {
+      externalSignal.removeEventListener("abort", onAbort);
+    }
+  });
 }
 
 async function attemptCompletion(
@@ -140,27 +147,69 @@ async function attemptCompletion(
   url: string,
   init: RequestInit,
   timeoutMs: number,
+  externalSignal?: AbortSignal,
 ): Promise<AttemptOutcome> {
+  if (externalSignal?.aborted || timeoutMs <= 0) {
+    return { ok: false, retry: false, status: null, reason: "aborted" };
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const start = Date.now();
+  const signal = externalSignal
+    ? AbortSignal.any([controller.signal, externalSignal])
+    : controller.signal;
+
   let res: Response;
   try {
-    res = await fetchWithTimeout(fetchImpl, url, init, timeoutMs);
+    res = await raceWithTimeout(
+      fetchImpl(url, { ...init, signal }),
+      timeoutMs,
+      () => {
+        timedOut = true;
+        controller.abort();
+      },
+      externalSignal,
+    );
   } catch {
-    // Network error or timeout: retryable.
-    return { ok: false, retry: true, status: null };
+    return { ok: false, retry: !externalSignal?.aborted, status: null };
   }
 
   if (!res.ok) {
+    void res.body?.cancel();
     // Only 5xx responses are retried; 4xx is final.
     return { ok: false, retry: res.status >= 500, status: res.status };
   }
 
+  const remaining = timeoutMs - (Date.now() - start);
+  if (remaining <= 0) {
+    controller.abort();
+    return { ok: false, retry: true, status: null };
+  }
+
   let data: unknown;
   try {
-    data = await res.json();
+    data = await raceWithTimeout(
+      res.json(),
+      remaining,
+      () => {
+        timedOut = true;
+        controller.abort();
+      },
+      externalSignal,
+    );
   } catch {
+    if (externalSignal?.aborted) {
+      return { ok: false, retry: false, status: res.status, reason: "aborted" };
+    }
     // The gateway occasionally answers 200 with an unreadable or error body
-    // (upstream hiccup): retry once like a 5xx.
-    return { ok: false, retry: true, status: res.status, reason: "unreadable_body" };
+    // (upstream hiccup), or stalls mid-body until timed out: retry once.
+    return {
+      ok: false,
+      retry: true,
+      status: timedOut ? null : res.status,
+      reason: timedOut ? undefined : "unreadable_body",
+    };
   }
   const content = (data as ChatCompletionResponse | null)?.choices?.[0]?.message?.content;
   if (typeof content !== "string" || content.trim() === "") {
@@ -185,14 +234,17 @@ function fail(
   throw new AiUnavailableError(`AI gateway request failed (${suffix})`, status);
 }
 
-async function completeRaw(opts: LlmOptions, extra: ExtraBody): Promise<string> {
+async function completeRaw(
+  opts: LlmOptions,
+  extra: ExtraBody,
+  deadline: number,
+): Promise<string> {
   const config = opts.config ?? getLlmConfig();
   if (!config) {
     throw new AiUnavailableError("AI is not configured", null);
   }
 
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const url = `${config.baseUrl}/chat/completions`;
   const payload = buildPayload(config, opts.model, opts, extra);
   const init: RequestInit = {
@@ -204,13 +256,30 @@ async function completeRaw(opts: LlmOptions, extra: ExtraBody): Promise<string> 
     body: JSON.stringify(payload),
   };
 
-  const first = await attemptCompletion(fetchImpl, url, init, timeoutMs);
+  const remainingForFirst = deadline - Date.now();
+  const firstBudget = Math.max(1, Math.floor(remainingForFirst * 0.6));
+  const first = await attemptCompletion(
+    fetchImpl,
+    url,
+    init,
+    firstBudget,
+    opts.signal,
+  );
   if (first.ok) return first.content ?? "";
 
-  if (first.retry) {
-    const second = await attemptCompletion(fetchImpl, url, init, timeoutMs);
-    if (second.ok) return second.content ?? "";
-    fail(config, opts.model, second.status, second.reason);
+  if (first.retry && !opts.signal?.aborted) {
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      const second = await attemptCompletion(
+        fetchImpl,
+        url,
+        init,
+        remaining,
+        opts.signal,
+      );
+      if (second.ok) return second.content ?? "";
+      fail(config, opts.model, second.status, second.reason);
+    }
   }
   fail(config, opts.model, first.status, first.reason);
 }
@@ -261,31 +330,48 @@ function parseAndValidate<T>(
 
 /** Sends a chat completion request and returns the trimmed text reply. */
 export async function chatText(opts: LlmOptions): Promise<string> {
-  return completeRaw(opts, {});
+  const deadline = Date.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return completeRaw(opts, {}, deadline);
 }
 
 /** Sends a JSON-mode request, parses and validates it, retrying once on bad output. */
 export async function chatJson<T>(opts: ChatJsonOptions<T>): Promise<T> {
+  const deadline = Date.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const extra: ExtraBody = { response_format: { type: "json_object" } };
-  const firstRaw = await completeRaw(opts, extra);
+  const firstRaw = await completeRaw(opts, extra, deadline);
   const first = parseAndValidate(firstRaw, opts.validate);
   if (first.ok) return first.value;
 
-  const retryMessages: ChatMessage[] = [
-    ...opts.messages,
-    { role: "assistant", content: firstRaw },
-    {
-      role: "user",
-      content: `That reply was invalid (${first.error}). Reply with only the corrected JSON.`,
-    },
-  ];
-  const secondRaw = await completeRaw({ ...opts, messages: retryMessages }, extra);
-  const second = parseAndValidate(secondRaw, opts.validate);
-  if (second.ok) return second.value;
-
+  const remaining = deadline - Date.now();
   const config = opts.config ?? getLlmConfig();
+  if (remaining > 0 && !opts.signal?.aborted) {
+    const retryMessages: ChatMessage[] = [
+      ...opts.messages,
+      { role: "assistant", content: firstRaw },
+      {
+        role: "user",
+        content: `That reply was invalid (${first.error}). Reply with only the corrected JSON.`,
+      },
+    ];
+    const secondRaw = await completeRaw(
+      { ...opts, messages: retryMessages },
+      extra,
+      deadline,
+    );
+    const second = parseAndValidate(secondRaw, opts.validate);
+    if (second.ok) return second.value;
+
+    if (config) {
+      const detail = typeof second.error === "string" ? second.error.slice(0, 120) : "invalid";
+      console.error(
+        `[ai] invalid model output model=${modelIdFor(config, opts.model)} reason=${detail}`,
+      );
+    }
+    throw new AiUnavailableError("AI returned an invalid response", null);
+  }
+
   if (config) {
-    const detail = typeof second.error === "string" ? second.error.slice(0, 120) : "invalid";
+    const detail = typeof first.error === "string" ? first.error.slice(0, 120) : "invalid";
     console.error(
       `[ai] invalid model output model=${modelIdFor(config, opts.model)} reason=${detail}`,
     );

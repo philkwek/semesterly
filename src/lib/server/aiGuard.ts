@@ -13,11 +13,8 @@ export function aiError(code: AiErrorCode, message: string, status: number): Res
   );
 }
 
-/** Env map used by AI routes; accepts process.env or a plain test object. */
-export type AiGuardEnv = Record<string, string | undefined>;
-
 /** Parses the comma-separated AI_ALLOWED_UIDS env var into a set of uids. */
-export function allowedUids(env: AiGuardEnv = process.env): Set<string> {
+export function allowedUids(env: LlmEnv = process.env): Set<string> {
   const raw = env.AI_ALLOWED_UIDS ?? "";
   const uids = raw
     .split(",")
@@ -28,7 +25,7 @@ export function allowedUids(env: AiGuardEnv = process.env): Set<string> {
 
 export interface RequireAiUserDeps {
   verify?: (token: string) => Promise<string>;
-  env?: AiGuardEnv;
+  env?: LlmEnv;
 }
 
 function bearerToken(request: Request): string | null {
@@ -51,7 +48,7 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
  * (NODE_ENV development — production builds always set "production"),
  * AI_DEV_BYPASS=1 in the server env, and a request addressed to localhost.
  */
-export function devBypassAllowed(request: Request, env: LlmEnv): boolean {
+function devBypassAllowed(request: Request, env: LlmEnv): boolean {
   if (env.NODE_ENV !== "development" || env.AI_DEV_BYPASS !== "1") return false;
   try {
     return LOCAL_HOSTS.has(new URL(request.url).hostname);
@@ -104,7 +101,17 @@ export async function readJsonBody(
   request: Request,
   maxBytes: number,
 ): Promise<{ body: unknown } | Response> {
-  const text = await request.text();
+  const contentLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return aiError("too_large", "Request body is too large", 413);
+  }
+
+  let text: string;
+  try {
+    text = await request.text();
+  } catch {
+    return aiError("invalid_input", "Could not read request body", 400);
+  }
   const byteLength = new TextEncoder().encode(text).length;
   if (byteLength > maxBytes) {
     return aiError("too_large", "Request body is too large", 413);

@@ -4,12 +4,17 @@
 
 import type { AiStatusResponse } from "@/lib/ai/contract";
 import { requireAiUser } from "@/lib/server/aiGuard";
-
-// Note: `next.config.ts` enables `cacheComponents`, so route segment configs
-// such as `export const dynamic` are not supported. We send Cache-Control:
-// no-store instead.
+import { isAiConfigured } from "@/lib/server/llm";
 
 export async function GET(request: Request): Promise<Response> {
+  if (!isAiConfigured()) {
+    const body: AiStatusResponse = { available: false };
+    return Response.json(body, {
+      status: 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   const auth = await requireAiUser(request);
   const body: AiStatusResponse = { available: !(auth instanceof Response) };
   return Response.json(body, {

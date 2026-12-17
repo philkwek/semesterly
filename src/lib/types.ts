@@ -134,6 +134,18 @@ export interface Task {
 export type LessonType =
   | "Lecture" | "Tutorial" | "Laboratory" | "Recitation" | "Sectional Teaching" | "Seminar-Style Module Class" | "Workshop" | "Other";
 
+/** All lesson types in canonical order. */
+export const LESSON_TYPES: readonly LessonType[] = [
+  "Lecture",
+  "Tutorial",
+  "Laboratory",
+  "Recitation",
+  "Sectional Teaching",
+  "Seminar-Style Module Class",
+  "Workshop",
+  "Other",
+];
+
 /** A weekly class from the timetable (shown on the calendar, not a task). */
 export interface ClassSlot {
   id: ID;
