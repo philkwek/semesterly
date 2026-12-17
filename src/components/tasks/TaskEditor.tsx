@@ -26,11 +26,9 @@ import {
   Switch,
   Textarea,
   TimePicker,
-  useToast,
 } from "@/components/ui";
 import type { SelectOption } from "@/components/ui";
 import { useData } from "@/data/provider";
-import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useSemester } from "@/hooks/useSemester";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
 import { combineDateTime, toISODate } from "@/lib/dates";
@@ -48,24 +46,13 @@ import type {
   TaskReminder,
   TaskStatus,
 } from "@/lib/types";
-import { BreakdownSheet } from "./BreakdownSheet";
 import { TaskDetails, TaskSourceNotices } from "./TaskDetails";
 import { TaskReminderField } from "./TaskReminderField";
 import { initialTaskReminder, prepareReminderForSave } from "./reminderFormat";
 import { useTaskActions } from "./useTaskActions";
 
 const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
-const BREAKDOWN_KINDS: TaskKind[] = ["assignment", "exam", "lab", "quiz"];
 const PRIORITIES: Priority[] = [1, 2, 3, 4];
-
-/** AI breakdown is offered for doable kinds with a future due date. */
-function canBreakDownTask(task: Task, now: Date): boolean {
-  if (!BREAKDOWN_KINDS.includes(task.kind)) return false;
-  if (task.status === "done") return false;
-  if (!task.due) return false;
-  const dueMs = new Date(task.due).getTime();
-  return Number.isFinite(dueMs) && dueMs > now.getTime();
-}
 
 const STATUS_OPTIONS: SelectOption<TaskStatus>[] = [
   { value: "todo", label: "Not done" },
@@ -176,8 +163,6 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
   const { moduleById, rules, now } = useSemester();
   const { ready, tasks, updateTask } = useData();
   const { remove, setStatus } = useTaskActions();
-  const ai = useAiAvailable();
-  const { toast } = useToast();
   const today = toISODate(now);
 
   const liveTask = task ? tasks.find((item) => item.id === task.id) ?? null : null;
@@ -186,7 +171,6 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
 
   const [mode, setMode] = useState<"view" | "edit">(() => (task ? "view" : "edit"));
   const [deleting, setDeleting] = useState(false);
-  const [breakdownOpen, setBreakdownOpen] = useState(false);
 
   useEffect(() => {
     if (taskMissing) onClose();
@@ -206,15 +190,6 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
       subtask.id === subtaskId ? { ...subtask, done } : subtask,
     );
     void updateTask(resolvedTask.id, { subtasks });
-  };
-
-  const canBreakDown =
-    ai.enabled && resolvedTask !== null && canBreakDownTask(resolvedTask, now);
-
-  const handleAcceptBreakdown = (subtasks: Subtask[]) => {
-    if (!resolvedTask) return;
-    void updateTask(resolvedTask.id, { subtasks: [...resolvedTask.subtasks, ...subtasks] });
-    toast({ title: `Added ${subtasks.length} step${subtasks.length === 1 ? "" : "s"}` });
   };
 
   const handleDelete = async () => {
@@ -279,33 +254,22 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
   );
 
   return (
-    <>
-      <Sheet open={open} onClose={onClose} title="Task" className="sm:max-w-xl" footer={viewFooter}>
-        {resolvedTask && (
-          <TaskDetails
-            task={resolvedTask}
-            module={moduleById(resolvedTask.moduleId)}
-            automationRule={automationRule}
-            now={now}
-            today={today}
-            onToggleSubtask={handleToggleSubtask}
-            onSetStatus={(next) => {
-              void setStatus(resolvedTask, next);
-            }}
-            onAddNotes={() => setMode("edit")}
-            onBreakDown={canBreakDown ? () => setBreakdownOpen(true) : undefined}
-          />
-        )}
-      </Sheet>
-      {resolvedTask && canBreakDown && (
-        <BreakdownSheet
-          open={breakdownOpen}
+    <Sheet open={open} onClose={onClose} title="Task" className="sm:max-w-xl" footer={viewFooter}>
+      {resolvedTask && (
+        <TaskDetails
           task={resolvedTask}
-          onClose={() => setBreakdownOpen(false)}
-          onAccept={handleAcceptBreakdown}
+          module={moduleById(resolvedTask.moduleId)}
+          automationRule={automationRule}
+          now={now}
+          today={today}
+          onToggleSubtask={handleToggleSubtask}
+          onSetStatus={(next) => {
+            void setStatus(resolvedTask, next);
+          }}
+          onAddNotes={() => setMode("edit")}
         />
       )}
-    </>
+    </Sheet>
   );
 }
 

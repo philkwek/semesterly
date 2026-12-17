@@ -71,8 +71,6 @@ export const AI_LIMITS = {
   imageJpegQuality: 0.75,
   /** Max characters for one plain-English automation description. */
   ruleMaxChars: 500,
-  /** Max characters of task notes sent for a breakdown (longer notes are cut). */
-  breakdownNotesMaxChars: 4000,
   /** Announcement body sent to the model (plain text). */
   announcementMaxChars: 6000,
   /** Open tasks of the announcement's module sent as candidates for updates. */
@@ -210,31 +208,6 @@ export interface RuleAiResult {
 
 export interface RuleAiResponse {
   result: RuleAiResult;
-}
-
-// ---------- POST /api/ai/breakdown (task -> 3-5 steps, DeepSeek) ----------
-
-export interface BreakdownRequest {
-  title: string;
-  /** Task notes, e.g. the Canvas assignment description (cut to AI_LIMITS.breakdownNotesMaxChars). */
-  notes: string;
-  kind: TaskKind;
-  moduleCode: string | null;
-  due: ISODateTime;
-  now: ISODateTime;
-  /** Titles of subtasks the task already has, so the model only adds what's missing (max 20). */
-  existingSteps: string[];
-}
-
-export interface BreakdownStep {
-  /** Short imperative step, e.g. "Draft the introduction". */
-  title: string;
-  /** Relative effort, > 0; shares are normalised in code. */
-  effortShare: number;
-}
-
-export interface BreakdownResponse {
-  steps: BreakdownStep[];
 }
 
 // ---------- Phase 3: Canvas announcement watcher (POST /api/ai/announcement) ----------
