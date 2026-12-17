@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isLocalDemoMode } from "@/data/demoSeed";
 import { useAuth, useData } from "@/data/provider";
 import { fetchAiStatus } from "@/lib/ai/client";
 
@@ -43,7 +44,10 @@ function fetchStatusOnce(uid: string): Promise<boolean> {
 export function useAiAvailable(): AiAvailableState {
   const auth = useAuth();
   const data = useData();
-  const uid = auth.mode === "firebase" ? auth.user?.uid ?? null : null;
+  // Local demo mode (`next dev`) asks the server too; it only says yes when
+  // AI_DEV_BYPASS=1 is set for local testing.
+  const uid =
+    auth.mode === "firebase" ? auth.user?.uid ?? null : isLocalDemoMode() ? "dev-local" : null;
 
   const [status, setStatus] = useState<{ uid: string; allowed: boolean } | null>(() => {
     if (!uid) return null;

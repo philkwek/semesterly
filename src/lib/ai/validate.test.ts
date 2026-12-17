@@ -406,3 +406,19 @@ describe("validateTranscription", () => {
     expect(validateTranscription({ text: "x" })).toBe("");
   });
 });
+
+describe("validateDateRef weekday", () => {
+  it("keeps a valid weekday ref with next and time", () => {
+    expect(validateDateRef({ type: "weekday", day: 2, next: true, time: "14:00" })).toEqual({
+      type: "weekday",
+      day: 2,
+      next: true,
+      time: "14:00",
+    });
+  });
+  it("drops next unless it is true, and rejects bad days", () => {
+    expect(validateDateRef({ type: "weekday", day: "5", next: "yes" })).toEqual({ type: "weekday", day: 5 });
+    expect(validateDateRef({ type: "weekday", day: 0 })).toEqual({ type: "unknown" });
+  });
+});
+

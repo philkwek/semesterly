@@ -6,6 +6,7 @@ import { dateForTeachingWeekday, teachingWeekStart } from "@/lib/academic";
 import {
   addDays,
   combineDateTime,
+  isoWeekday,
   parseISODate,
   startOfDay,
   toISODate,
@@ -137,6 +138,14 @@ export function resolveDateRef(
         if (!isIntegerInRange(day, 1, 7)) return nullResult();
         const date = addDays(periodMonday, weekOffset * 7 + (day - 1));
         return withDate(date, input.time);
+      }
+
+      case "weekday": {
+        if (!isIntegerInRange(input.day, 1, 7)) return nullResult();
+        if (!(now instanceof Date) || Number.isNaN(now.getTime())) return nullResult();
+        let ahead = (input.day - isoWeekday(now) + 7) % 7;
+        if (ahead === 0 && input.next === true) ahead = 7;
+        return withDate(addDays(startOfDay(now), ahead), input.time);
       }
 
       case "relative": {

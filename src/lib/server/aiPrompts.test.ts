@@ -79,12 +79,13 @@ describe("DATE_REF_SPEC", () => {
     expect(DATE_REF_SPEC).toContain('"type":"absolute"');
     expect(DATE_REF_SPEC).toContain('"type":"teachingWeek"');
     expect(DATE_REF_SPEC).toContain('"type":"special"');
+    expect(DATE_REF_SPEC).toContain('"type":"weekday"');
     expect(DATE_REF_SPEC).toContain('"type":"relative"');
     expect(DATE_REF_SPEC).toContain('"type":"unknown"');
     expect(DATE_REF_SPEC).toContain('{"type":"teachingWeek","week":7,"day":5,"time":"23:59"}');
     expect(DATE_REF_SPEC).toContain('{"type":"special","period":"recess","weekOffset":1,"day":4}');
     expect(DATE_REF_SPEC).toContain("day 1=Mon..7=Sun");
-    expect(DATE_REF_SPEC).toContain("NEVER convert week-based references into calendar dates");
+    expect(DATE_REF_SPEC).toContain("NEVER convert week-based or weekday references into calendar dates");
   });
 });
 

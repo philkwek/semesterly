@@ -20,6 +20,12 @@ export type DateRef =
    * For "exam", weekOffset 0 = exam week 1. day defaults to 1 (Monday).
    */
   | { type: "special"; period: "recess" | "reading" | "exam"; weekOffset?: number; day?: Weekday; time?: HHmm }
+  /**
+   * A named weekday from today. next false/absent = the soonest one, today
+   * included ("friday", "this fri"); next true = strictly after today, within
+   * 7 days ("next tuesday"). Resolved in code, like the quick-add parser.
+   */
+  | { type: "weekday"; day: Weekday; next?: boolean; time?: HHmm }
   /** Relative to the request's `now` / `today` (e.g. "in 3 days" = 3, "tomorrow" = 1). */
   | { type: "relative"; days: number; time?: HHmm }
   | { type: "unknown" };
@@ -54,6 +60,13 @@ export const AI_LIMITS = {
   imageMaxEdge: 1024,
   imageJpegQuality: 0.75,
 } as const;
+
+/**
+ * Placeholder bearer token the app sends in local demo mode (`next dev`
+ * without Firebase). The server accepts it only under `next dev` with
+ * AI_DEV_BYPASS=1 and a localhost request; everywhere else it is rejected.
+ */
+export const DEV_BYPASS_TOKEN = "dev-local-bypass";
 
 // ---------- GET /api/ai/status ----------
 

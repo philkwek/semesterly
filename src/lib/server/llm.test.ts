@@ -14,6 +14,7 @@ const CONFIG: LlmConfig = {
   baseUrl: "https://gateway.test/v1",
   apiKey: "secret-test-key",
   textModel: "deepseek-v4.1-flash",
+  fastModel: "gpt-oss-120b",
   visionModel: "qwen3-vl:32b",
 };
 
@@ -88,6 +89,7 @@ describe("getLlmConfig / isAiConfigured", () => {
       apiKey: "k",
       textModel: "deepseek-v4.1-flash",
       visionModel: "qwen3-vl:32b",
+      fastModel: "gpt-oss-120b",
     });
     expect(
       getLlmConfig({
@@ -95,12 +97,14 @@ describe("getLlmConfig / isAiConfigured", () => {
         SOCLAAS_BASE_URL: "https://example.test/v1///",
         SOCLAAS_MODEL: "custom-text",
         SOCLAAS_VISION_MODEL: "custom-vision",
+        SOCLAAS_FAST_MODEL: "custom-fast",
       }),
     ).toEqual({
       baseUrl: "https://example.test/v1",
       apiKey: "k",
       textModel: "custom-text",
       visionModel: "custom-vision",
+      fastModel: "custom-fast",
     });
     expect(isAiConfigured({ SOCLAAS_API_KEY: "k" })).toBe(true);
   });

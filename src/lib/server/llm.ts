@@ -9,9 +9,11 @@ export interface LlmConfig {
   apiKey: string;
   textModel: string;
   visionModel: string;
+  /** Low-latency model for interactive calls (quick add). */
+  fastModel: string;
 }
 
-export type LlmModelKind = "text" | "vision";
+export type LlmModelKind = "text" | "vision" | "fast";
 
 export type LlmReasoningEffort = "none" | "low" | "high";
 
@@ -32,6 +34,7 @@ export interface ChatJsonOptions<T> extends LlmOptions {
 const DEFAULT_BASE_URL = "https://soclaas-api.comp.nus.edu.sg/v1";
 const DEFAULT_TEXT_MODEL = "deepseek-v4.1-flash";
 const DEFAULT_VISION_MODEL = "qwen3-vl:32b";
+const DEFAULT_FAST_MODEL = "gpt-oss-120b";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_TOKENS = 2048;
 
@@ -57,7 +60,8 @@ export function getLlmConfig(env: LlmEnv = process.env): LlmConfig | null {
   const baseUrl = (env.SOCLAAS_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "");
   const textModel = env.SOCLAAS_MODEL?.trim() || DEFAULT_TEXT_MODEL;
   const visionModel = env.SOCLAAS_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL;
-  return { baseUrl, apiKey, textModel, visionModel };
+  const fastModel = env.SOCLAAS_FAST_MODEL?.trim() || DEFAULT_FAST_MODEL;
+  return { baseUrl, apiKey, textModel, visionModel, fastModel };
 }
 
 /** True when a SoCLaaS API key is configured on the server. */
@@ -81,7 +85,9 @@ interface AttemptOutcome {
 type ExtraBody = Record<string, unknown>;
 
 function modelIdFor(config: LlmConfig, model: LlmModelKind): string {
-  return model === "vision" ? config.visionModel : config.textModel;
+  if (model === "vision") return config.visionModel;
+  if (model === "fast") return config.fastModel;
+  return config.textModel;
 }
 
 function buildPayload(
@@ -98,8 +104,8 @@ function buildPayload(
     stream: false,
     ...extra,
   };
-  // Only the text model supports reasoning_effort.
-  if (model === "text" && opts.reasoningEffort) {
+  // The vision model has no reasoning; text and fast models accept reasoning_effort.
+  if (model !== "vision" && opts.reasoningEffort) {
     payload.reasoning_effort = opts.reasoningEffort;
   }
   return payload;

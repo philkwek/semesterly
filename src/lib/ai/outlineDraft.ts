@@ -141,7 +141,8 @@ export function buildOutlineDrafts(
       notes: notesFor(weight),
       sourceRef,
       duplicateOfTaskId,
-      selected: duplicateOfTaskId === null && due !== null,
+      // Past deadlines start unticked: importing mid-semester shouldn't add a pile of overdue tasks.
+      selected: duplicateOfTaskId === null && due !== null && Date.parse(due) >= ctx.now.getTime(),
     });
   }
 

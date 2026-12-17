@@ -108,6 +108,14 @@ export function validateDateRef(raw: unknown): DateRef {
       }
       return withTime(base, raw.time);
     }
+    case "weekday": {
+      const day = toInteger(raw.day);
+      if (day === null || day < 1 || day > 7) return { type: "unknown" };
+      const base: DateRef = raw.next === true
+        ? { type: "weekday", day: day as Weekday, next: true }
+        : { type: "weekday", day: day as Weekday };
+      return withTime(base, raw.time);
+    }
     case "relative": {
       const days = toInteger(raw.days);
       if (days === null) return { type: "unknown" };

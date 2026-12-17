@@ -238,3 +238,29 @@ describe("resolveDateRef: unknown and invalid input", () => {
     expect(resolveDateRef(nus, badSpecial, NOW)).toEqual(NONE);
   });
 });
+
+describe("resolveDateRef weekday", () => {
+  // Friday 15 Jan 2027, 10:00 local.
+  const friday = new Date(2027, 0, 15, 10, 0);
+  it("plain weekday is the soonest one, today included", () => {
+    expect(resolveDateRef(null, { type: "weekday", day: 5 }, friday)).toEqual({
+      due: combineDateTime("2027-01-15", "23:59"),
+      allDay: true,
+    });
+    expect(resolveDateRef(null, { type: "weekday", day: 2 }, friday).due).toBe(
+      combineDateTime("2027-01-19", "23:59"),
+    );
+  });
+  it("next skips today", () => {
+    expect(resolveDateRef(null, { type: "weekday", day: 5, next: true }, friday).due).toBe(
+      combineDateTime("2027-01-22", "23:59"),
+    );
+    expect(
+      resolveDateRef(null, { type: "weekday", day: 2, next: true, time: "14:00" }, friday),
+    ).toEqual({ due: combineDateTime("2027-01-19", "14:00"), allDay: false });
+  });
+  it("rejects an invalid day", () => {
+    expect(resolveDateRef(null, { type: "weekday", day: 9 as never }, friday).due).toBeNull();
+  });
+});
+

@@ -173,7 +173,7 @@ describe("POST /api/ai/quickadd", () => {
     expect(chatJsonMock).not.toHaveBeenCalled();
   });
 
-  it("returns the result and calls the text model with reasoningEffort none", async () => {
+  it("returns the result and calls the fast model with reasoningEffort low", async () => {
     chatJsonMock.mockResolvedValue(QUICK_ADD_RESULT);
 
     const response = await quickAddPOST(postRequest("/api/ai/quickadd", QUICK_ADD_BODY));
@@ -183,8 +183,8 @@ describe("POST /api/ai/quickadd", () => {
 
     expect(chatJsonMock).toHaveBeenCalledTimes(1);
     const opts = chatJsonMock.mock.calls[0][0] as QuickAddCall;
-    expect(opts.model).toBe("text");
-    expect(opts.reasoningEffort).toBe("none");
+    expect(opts.model).toBe("fast");
+    expect(opts.reasoningEffort).toBe("low");
     expect(opts.maxTokens).toBe(400);
     expect(opts.timeoutMs).toBe(15_000);
     expect(opts.messages[0].role).toBe("system");

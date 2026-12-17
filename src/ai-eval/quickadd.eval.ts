@@ -134,7 +134,8 @@ describe.skipIf(!process.env.SOCLAAS_API_KEY)("quick-add eval", () => {
       const started = performance.now();
       try {
         result = await chatJson<QuickAddAiResult>({
-          model: "text",
+          model: "fast",
+          reasoningEffort: "low",
           messages: quickAddMessages(buildRequest(testCase.text)),
           validate: (raw: unknown) => validateQuickAddAiResult(raw, MODULE_CODES),
         });

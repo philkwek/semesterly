@@ -132,3 +132,35 @@ describe("aiError / aiUnavailable", () => {
     });
   });
 });
+
+describe("dev bypass (local demo mode)", () => {
+  const DEV_ENV = { ...ENV, NODE_ENV: "development", AI_DEV_BYPASS: "1" };
+  const bypass = (url = "http://localhost:3000/api/ai/status") =>
+    new Request(url, { headers: { authorization: "Bearer dev-local-bypass" } });
+
+  it("accepts the bypass token under next dev with AI_DEV_BYPASS=1 on localhost", async () => {
+    const verify = vi.fn(async () => "uid-1");
+    expect(await requireAiUser(bypass(), { verify, env: DEV_ENV })).toEqual({ uid: "dev-local" });
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("rejects it in production builds, without the flag, or off localhost", async () => {
+    const verify = vi.fn(async () => "uid-1");
+    const cases: [Request, Record<string, string>][] = [
+      [bypass(), { ...DEV_ENV, NODE_ENV: "production" }],
+      [bypass(), { ...ENV, NODE_ENV: "development" }],
+      [bypass("http://192.168.1.5:3000/api/ai/status"), DEV_ENV],
+    ];
+    for (const [request, env] of cases) {
+      const result = await requireAiUser(request, { verify, env });
+      expect((result as Response).status).toBe(401);
+    }
+  });
+
+  it("still needs the gateway key", async () => {
+    const result = await requireAiUser(bypass(), {
+      env: { NODE_ENV: "development", AI_DEV_BYPASS: "1" },
+    });
+    expect((result as Response).status).toBe(403);
+  });
+});

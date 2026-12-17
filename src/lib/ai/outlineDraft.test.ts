@@ -106,6 +106,13 @@ describe("buildOutlineDrafts: basic mapping", () => {
     });
   });
 
+  it("leaves deadlines that have already passed unticked", () => {
+    const later = new Date(2027, 1, 1, 9, 0); // after week 3 Friday
+    const drafts = build([makeItem()], [], later);
+    expect(drafts[0].due).toBe(at("2027-01-29", "23:59"));
+    expect(drafts[0].selected).toBe(false);
+  });
+
   it("marks an undated draft unselected and resolves unknown dates to null", () => {
     const drafts = build([makeItem({ date: { type: "unknown" } })]);
     expect(drafts[0].due).toBeNull();

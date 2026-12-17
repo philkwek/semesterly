@@ -20,13 +20,16 @@ export const DATE_REF_SPEC = `Dates: return a DateRef JSON object, never prose. 
 - {"type":"absolute","date":"YYYY-MM-DD","time":"HH:mm"} — a calendar date (infer the year from the semester if omitted).
 - {"type":"teachingWeek","week":N,"day":D,"time":"HH:mm"} — teaching week N, day D.
 - {"type":"special","period":"recess"|"reading"|"exam","weekOffset":K,"day":D,"time":"HH:mm"} — weekOffset 0 = that week, 1 = the week after it; day defaults to 1 (Monday).
+- {"type":"weekday","day":D,"next":true,"time":"HH:mm"} — a named weekday: omit "next" for the soonest one (today counts), "next":true for "next <day>".
 - {"type":"relative","days":N,"time":"HH:mm"} — N days from today (e.g. tomorrow = 1).
 - {"type":"unknown"} — when the date is unclear.
-Rules: NEVER convert week-based references into calendar dates yourself. Teaching weeks do not count recess week. day 1=Mon..7=Sun. Omit "time" when no time is given.
+Rules: NEVER convert week-based or weekday references into calendar dates yourself. Teaching weeks do not count recess week. day 1=Mon..7=Sun. Omit "time" when no time is given.
 Examples:
 "Week 7 Friday 2359" -> {"type":"teachingWeek","week":7,"day":5,"time":"23:59"}
 "the Thursday after recess week" -> {"type":"special","period":"recess","weekOffset":1,"day":4}
 "14 Feb, 6pm" -> {"type":"absolute","date":"YYYY-02-14","time":"18:00"} (year inferred from the semester)
+"by friday" -> {"type":"weekday","day":5}
+"next tue 2pm" -> {"type":"weekday","day":2,"next":true,"time":"14:00"}
 "tomorrow" -> {"type":"relative","days":1}
 "whenever" -> {"type":"unknown"}`;
 
@@ -80,7 +83,7 @@ export function outlineMessages(req: OutlineRequest): ChatMessage[] {
     `Extract graded deliverables and key dates from the module outline for ${req.moduleCode} ${req.moduleName}.`,
     "Include assignments, projects and their milestones, quizzes, midterms, finals, presentations and lab submissions. Do NOT include ungraded weekly lectures or tutorials unless they are graded.",
     'Expand "weekly quiz in weeks 3-12" into individual items when weeks are listed; return at most 60 items total.',
-    "For each item return title, kind, weightPercent (percentage of final grade if stated, else null), date (DateRef) and sourceQuote (short verbatim snippet copied from the input).",
+    "For each item return title, kind, weightPercent (this item's own percentage of the final grade; when one weight covers several items, e.g. 4 quizzes worth 10% in total, divide it evenly (2.5); null if not stated), date (DateRef) and sourceQuote (short verbatim snippet copied from the input).",
     `kind: one of ${KIND_LIST}.`,
     DATE_REF_SPEC,
     `Semester:\n${describeSemester(req.semester)}`,

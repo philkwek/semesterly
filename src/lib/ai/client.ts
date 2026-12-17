@@ -2,8 +2,9 @@
 // never reaches the browser: every request carries only the signed-in user's
 // Firebase ID token as a Bearer credential.
 
+import { isLocalDemoMode } from "@/data/demoSeed";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
-import type { AiErrorCode, AiErrorResponse, AiStatusResponse } from "./contract";
+import { DEV_BYPASS_TOKEN, type AiErrorCode, type AiErrorResponse, type AiStatusResponse } from "./contract";
 
 export type AiClientErrorCode = AiErrorCode | "network" | "not_signed_in";
 
@@ -32,6 +33,9 @@ export type TokenGetter = () => Promise<string | null>;
 
 /** Returns the signed-in user's Firebase ID token, or null when unavailable. */
 export async function defaultTokenGetter(): Promise<string | null> {
+  // Local demo mode under `next dev`: the server honours this only with
+  // AI_DEV_BYPASS=1 (see aiGuard.devBypassAllowed); otherwise AI stays hidden.
+  if (isLocalDemoMode()) return DEV_BYPASS_TOKEN;
   if (!isFirebaseConfigured()) return null;
   try {
     const user = getFirebase().auth.currentUser;

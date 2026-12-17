@@ -34,9 +34,9 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const result = await chatJson({
-      model: "text",
+      model: "fast",
       messages: quickAddMessages(req),
-      reasoningEffort: "none",
+      reasoningEffort: "low",
       maxTokens: 400,
       timeoutMs: 15_000,
       validate: (raw) => validateQuickAddAiResult(raw, req.modules.map((m) => m.code)),
