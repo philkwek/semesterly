@@ -171,6 +171,17 @@
     scroll-behavior: smooth;
   }
 
+  /* iOS 26 can lay an installed (standalone) PWA out a status-bar height short of
+     the screen, so fixed bottom chrome (sheets, tab bar) stops above the bottom and
+     reveals page content underneath. Giving <html> a full-screen floor makes iOS
+     grant the full viewport. Capped by the top safe-area inset so opaque status
+     bars don't cause the page to scroll behind it. */
+  @media (display-mode: standalone) {
+    html {
+      min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+    }
+  }
+
   /* Native controls (checkbox, radio, range, date picker) and the text caret follow the accent. */
   html {
     accent-color: var(--accent);
