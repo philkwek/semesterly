@@ -18,11 +18,11 @@ import {
 } from "@/lib/timetableLayout";
 import type { ClassSlot, Module, Weekday } from "@/lib/types";
 
-const ROW_LANE_HEIGHT = 88;
-const BLOCK_HEIGHT = 80;
-const BLOCK_TOP_INSET = 4;
-const VERTICAL_HOUR_HEIGHT = 56;
-const MIN_VERTICAL_BLOCK_HEIGHT = 28;
+const TRACKS_PER_HOUR = 12; // 5-minute grid tracks for horizontal lanes
+const HORIZONTAL_HOUR_MIN_WIDTH = 120;
+const VERTICAL_HOUR_HEIGHT = 104;
+const MIN_VERTICAL_BLOCK_HEIGHT = 88;
+const VERTICAL_LANE_MIN_WIDTH = 132;
 
 export interface TimetableViewProps {
   orientation: "horizontal" | "vertical";
@@ -49,7 +49,6 @@ function HorizontalTimetable({
   days,
   hours,
   startHour,
-  endHour,
   slotsByDay,
   todayWeekday,
   teachingWeeks,
@@ -58,15 +57,14 @@ function HorizontalTimetable({
   days: Weekday[];
   hours: number[];
   startHour: number;
-  endHour: number;
   slotsByDay: Map<Weekday, LaidOutSlot[]>;
   todayWeekday: Weekday;
   teachingWeeks: number;
   moduleById: (id: string | null) => Module | null;
 }) {
   const startMin = startHour * 60;
-  const totalMinutes = (endHour - startHour) * 60;
-  const minWidth = Math.max(680, hours.length * 72 + 56);
+  const totalTracks = hours.length * TRACKS_PER_HOUR;
+  const minWidth = Math.max(680, hours.length * HORIZONTAL_HOUR_MIN_WIDTH + 56);
 
   return (
     <div className="surface-card overflow-hidden">
@@ -95,7 +93,11 @@ function HorizontalTimetable({
             {days.map((day) => {
               const laidOut = slotsByDay.get(day) ?? [];
               const maxLanes = laidOut.reduce((max, item) => Math.max(max, item.lanes), 1);
-              const rowHeight = maxLanes * ROW_LANE_HEIGHT;
+              const laneRows: LaidOutSlot[][] = Array.from({ length: maxLanes }, () => []);
+              for (const item of laidOut) {
+                const index = Math.min(Math.max(item.lane, 0), maxLanes - 1);
+                laneRows[index].push(item);
+              }
               const isToday = day === todayWeekday;
 
               return (
@@ -109,10 +111,7 @@ function HorizontalTimetable({
                     <span className="label-mono text-[11px]">{WEEKDAY_SHORT[day]}</span>
                   </div>
 
-                  <div
-                    className={clsx("relative flex-1", isToday && "bg-accent-soft/15")}
-                    style={{ height: rowHeight }}
-                  >
+                  <div className={clsx("relative flex-1", isToday && "bg-accent-soft/15")}>
                     {/* Hour gridlines */}
                     <div
                       className="pointer-events-none absolute inset-0 grid"
@@ -124,62 +123,81 @@ function HorizontalTimetable({
                       ))}
                     </div>
 
-                    {/* Class blocks */}
-                    {laidOut.map((item) => {
-                      const { slot } = item;
-                      const mod = moduleById(slot.moduleId);
-                      const c = mod ? moduleColor(mod.color) : null;
-                      const leftPct = Math.max(0, ((item.startMin - startMin) / totalMinutes) * 100);
-                      const widthPct = Math.max(
-                        0,
-                        ((item.endMin - item.startMin) / totalMinutes) * 100,
-                      );
-                      const weekTag = formatCompactWeeks(slot.weeks, teachingWeeks);
-
-                      return (
-                        <Link
-                          key={slot.id}
-                          href={`/modules/${slot.moduleId}`}
-                          title={slotTooltip(slot, mod)}
+                    {/* Class lanes in normal grid flow so wrapped text expands the row */}
+                    <div className="relative z-[5] flex flex-col">
+                      {laneRows.map((laneItems, laneIndex) => (
+                        <div
+                          key={laneIndex}
+                          className="grid min-h-[84px] py-1"
                           style={{
-                            left: `calc(${leftPct}% + 2px)`,
-                            width: `calc(${widthPct}% - 4px)`,
-                            top: item.lane * ROW_LANE_HEIGHT + BLOCK_TOP_INSET,
-                            height: BLOCK_HEIGHT,
+                            gridTemplateColumns: `repeat(${totalTracks}, minmax(0, 1fr))`,
                           }}
-                          className={clsx(
-                            "pressable absolute z-[5] flex flex-col justify-start overflow-hidden rounded-[10px] border px-2 py-1.5 text-left transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                            c
-                              ? clsx(c.soft, c.border, c.text)
-                              : "border-hairline bg-surface-2 text-text",
-                          )}
                         >
-                          <div className="flex min-w-0 items-center gap-1">
-                            <span
-                              className={clsx(
-                                "h-1.5 w-1.5 shrink-0 rounded-full",
-                                c ? c.dot : "bg-text-muted",
-                              )}
-                              aria-hidden="true"
-                            />
-                            <span className="truncate font-mono text-[12px] font-semibold leading-tight">
-                              {mod ? mod.code : "Module"}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 truncate text-[12px] font-medium leading-tight">
-                            {lessonLabel(slot)}
-                          </p>
-                          <p className="num mt-0.5 truncate text-[11px] leading-tight opacity-80">
-                            {slot.venue || `${slot.start}–${slot.end}`}
-                          </p>
-                          {weekTag && (
-                            <p className="num mt-0.5 truncate text-[10px] font-medium leading-tight opacity-75">
-                              {weekTag}
-                            </p>
-                          )}
-                        </Link>
-                      );
-                    })}
+                          {laneItems.map((item) => {
+                            const { slot } = item;
+                            const mod = moduleById(slot.moduleId);
+                            const c = mod ? moduleColor(mod.color) : null;
+                            const startTrack = Math.max(
+                              1,
+                              Math.min(
+                                totalTracks,
+                                Math.floor((item.startMin - startMin) / 5) + 1,
+                              ),
+                            );
+                            const endTrack = Math.max(
+                              startTrack + 1,
+                              Math.min(
+                                totalTracks + 1,
+                                Math.ceil((item.endMin - startMin) / 5) + 1,
+                              ),
+                            );
+                            const weekTag = formatCompactWeeks(slot.weeks, teachingWeeks);
+
+                            return (
+                              <Link
+                                key={slot.id}
+                                href={`/modules/${slot.moduleId}`}
+                                title={slotTooltip(slot, mod)}
+                                style={{
+                                  gridColumn: `${startTrack} / ${endTrack}`,
+                                  gridRow: 1,
+                                }}
+                                className={clsx(
+                                  "pressable mx-0.5 flex min-w-0 flex-col justify-start rounded-[10px] border px-2 py-1.5 text-left transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                                  c
+                                    ? clsx(c.soft, c.border, c.text)
+                                    : "border-hairline bg-surface-2 text-text",
+                                )}
+                              >
+                                <div className="flex min-w-0 items-center gap-1">
+                                  <span
+                                    className={clsx(
+                                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                                      c ? c.dot : "bg-text-muted",
+                                    )}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="break-words font-mono text-[12px] font-semibold leading-tight">
+                                    {mod ? mod.code : "Module"}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 break-words text-[12px] font-medium leading-tight">
+                                  {lessonLabel(slot)}
+                                </p>
+                                <p className="num mt-0.5 break-words text-[11px] leading-tight opacity-80">
+                                  {slot.venue || `${slot.start}–${slot.end}`}
+                                </p>
+                                {weekTag && (
+                                  <p className="num mt-0.5 break-words text-[10px] font-medium leading-tight opacity-75">
+                                    {weekTag}
+                                  </p>
+                                )}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );
@@ -212,12 +230,17 @@ function VerticalTimetable({
 }) {
   const startMin = startHour * 60;
   const totalHeight = (endHour - startHour) * VERTICAL_HOUR_HEIGHT;
-  const columns = `3rem repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))`;
+  const dayColumnTracks = days.map((day) => {
+    const laidOut = slotsByDay.get(day) ?? [];
+    const maxLanes = laidOut.reduce((max, item) => Math.max(max, item.lanes), 1);
+    return `minmax(${maxLanes * VERTICAL_LANE_MIN_WIDTH}px, ${maxLanes}fr)`;
+  });
+  const columns = `3rem ${dayColumnTracks.join(" ")}`;
 
   return (
     <div className="surface-card overflow-hidden">
       <div className="max-h-[70dvh] min-h-[24rem] overflow-auto sm:max-h-[calc(100dvh-15rem)]">
-        <div className="min-w-[540px]">
+        <div className="min-w-fit">
           {/* Sticky day header */}
           <div className="material sticky top-0 z-30 border-b-[0.5px] border-hairline">
             <div className="grid" style={{ gridTemplateColumns: columns }}>
@@ -284,7 +307,7 @@ function VerticalTimetable({
                     const rawTop = ((item.startMin - startMin) / 60) * VERTICAL_HOUR_HEIGHT;
                     const top = Math.min(rawTop, totalHeight - MIN_VERTICAL_BLOCK_HEIGHT);
                     const rawHeight = ((item.endMin - item.startMin) / 60) * VERTICAL_HOUR_HEIGHT;
-                    const height = Math.min(
+                    const minHeight = Math.min(
                       Math.max(rawHeight, MIN_VERTICAL_BLOCK_HEIGHT),
                       totalHeight - top,
                     );
@@ -297,12 +320,12 @@ function VerticalTimetable({
                         title={slotTooltip(slot, mod)}
                         style={{
                           top,
-                          height,
+                          minHeight,
                           left: `calc(${(item.lane / item.lanes) * 100}% + 2px)`,
                           width: `calc(${(1 / item.lanes) * 100}% - 4px)`,
                         }}
                         className={clsx(
-                          "pressable absolute z-[5] overflow-hidden rounded-[8px] border px-1.5 py-1 text-left text-[12px] leading-tight transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                          "pressable absolute z-[5] flex flex-col justify-start rounded-[8px] border px-1.5 py-1 text-left text-[12px] leading-tight transition-shadow hover:z-20 hover:shadow-card focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                           c
                             ? clsx(c.soft, c.border, c.text)
                             : "border-hairline bg-surface-2 text-text",
@@ -316,14 +339,14 @@ function VerticalTimetable({
                             )}
                             aria-hidden="true"
                           />
-                          <span className="truncate font-mono font-semibold">
+                          <span className="break-words font-mono font-semibold">
                             {mod ? mod.code : "Module"}
                           </span>
                         </div>
-                        <p className="truncate font-medium">{lessonLabel(slot)}</p>
-                        {slot.venue && <p className="truncate opacity-80">{slot.venue}</p>}
+                        <p className="break-words font-medium">{lessonLabel(slot)}</p>
+                        {slot.venue && <p className="break-words opacity-80">{slot.venue}</p>}
                         {weekTag && (
-                          <p className="num truncate text-[10px] font-medium opacity-75">
+                          <p className="num break-words text-[10px] font-medium opacity-75">
                             {weekTag}
                           </p>
                         )}
@@ -430,7 +453,6 @@ export function TimetableView({ orientation, activeWeekOnly }: TimetableViewProp
           days={days}
           hours={hours}
           startHour={startHour}
-          endHour={endHour}
           slotsByDay={slotsByDay}
           todayWeekday={todayWeekday}
           teachingWeeks={teachingWeeks}
