@@ -5,21 +5,28 @@ import type { ISODate } from "@/lib/types";
 export const CALENDAR_VIEW_STORAGE_KEY = "semesterly:calendar-view";
 
 export type CalendarViewMode = "month" | "week" | "timetable" | "agenda";
+export type TimetableOrientation = "horizontal" | "vertical";
 
 export interface CalendarViewPrefs {
   view: CalendarViewMode;
   showClasses: boolean;
   /** Local calendar date "YYYY-MM-DD" currently in view. */
   date: ISODate;
+  timetableOrientation: TimetableOrientation;
 }
 
 type ReadStorage = Pick<Storage, "getItem">;
 type WriteStorage = Pick<Storage, "setItem">;
 
 const VALID_VIEWS: readonly CalendarViewMode[] = ["month", "week", "timetable", "agenda"];
+const VALID_ORIENTATIONS: readonly TimetableOrientation[] = ["horizontal", "vertical"];
 
 function isCalendarViewMode(value: unknown): value is CalendarViewMode {
   return typeof value === "string" && (VALID_VIEWS as readonly string[]).includes(value);
+}
+
+function isTimetableOrientation(value: unknown): value is TimetableOrientation {
+  return typeof value === "string" && (VALID_ORIENTATIONS as readonly string[]).includes(value);
 }
 
 function isValidISODate(value: unknown): value is ISODate {
@@ -60,6 +67,9 @@ export function loadCalendarViewPrefs(storage?: ReadStorage): Partial<CalendarVi
     if (isCalendarViewMode(record.view)) prefs.view = record.view;
     if (typeof record.showClasses === "boolean") prefs.showClasses = record.showClasses;
     if (isValidISODate(record.date)) prefs.date = record.date;
+    if (isTimetableOrientation(record.timetableOrientation)) {
+      prefs.timetableOrientation = record.timetableOrientation;
+    }
 
     return Object.keys(prefs).length > 0 ? prefs : null;
   } catch {
@@ -75,6 +85,7 @@ export function saveCalendarViewPrefs(prefs: CalendarViewPrefs, storage?: WriteS
     view: prefs.view,
     showClasses: prefs.showClasses,
     date: prefs.date,
+    timetableOrientation: prefs.timetableOrientation,
   };
 
   try {

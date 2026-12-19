@@ -31,7 +31,7 @@ import {
   visibleWeekDays,
 } from "@/lib/calendarItems";
 import { loadCalendarViewPrefs, saveCalendarViewPrefs } from "@/lib/calendarViewPrefs";
-import type { CalendarViewMode } from "@/lib/calendarViewPrefs";
+import type { CalendarViewMode, TimetableOrientation } from "@/lib/calendarViewPrefs";
 import { addDays, parseISODate, startOfDay, toISODate } from "@/lib/dates";
 import type { Task } from "@/lib/types";
 import { AgendaView } from "./AgendaView";
@@ -90,12 +90,12 @@ export function CalendarView() {
   const [navCounter, setNavCounter] = useState(0);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [orientationOverride, setOrientationOverride] = useState<"horizontal" | "vertical" | null>(
-    null,
+  const [orientationOverride, setOrientationOverride] = useState<TimetableOrientation | null>(
+    () => storedPrefs?.timetableOrientation ?? null,
   );
   const [thisWeekOnly, setThisWeekOnly] = useState(false);
 
-  const timetableOrientation: "horizontal" | "vertical" =
+  const timetableOrientation: TimetableOrientation =
     orientationOverride ?? (isDesktop ? "horizontal" : "vertical");
 
   // Default: month on desktop, agenda on mobile first load.
@@ -103,7 +103,12 @@ export function CalendarView() {
     viewOverride ?? urlView ?? storedPrefs?.view ?? (isDesktop ? "month" : "agenda");
 
   const commit = useCallback(
-    (nextView: CalendarViewMode, nextDate: Date, nextShowClasses: boolean) => {
+    (
+      nextView: CalendarViewMode,
+      nextDate: Date,
+      nextShowClasses: boolean,
+      nextTimetableOrientation: TimetableOrientation,
+    ) => {
       const params = new URLSearchParams();
       params.set("view", nextView);
       params.set("date", toISODate(nextDate));
@@ -112,6 +117,7 @@ export function CalendarView() {
         view: nextView,
         showClasses: nextShowClasses,
         date: toISODate(nextDate),
+        timetableOrientation: nextTimetableOrientation,
       });
     },
     [pathname, router],
@@ -121,18 +127,18 @@ export function CalendarView() {
     (date: Date) => {
       const next = startOfDay(date);
       setSelectedDate(next);
-      commit(view, next, showClasses);
+      commit(view, next, showClasses, timetableOrientation);
     },
-    [commit, showClasses, view],
+    [commit, showClasses, timetableOrientation, view],
   );
 
   const handleViewChange = useCallback(
     (next: CalendarViewMode) => {
       setNavDirection(0);
       setViewOverride(next);
-      commit(next, selectedDate, showClasses);
+      commit(next, selectedDate, showClasses, timetableOrientation);
     },
-    [commit, selectedDate, showClasses],
+    [commit, selectedDate, showClasses, timetableOrientation],
   );
 
   const handleToggleClasses = useCallback(() => {
@@ -142,10 +148,23 @@ export function CalendarView() {
         view,
         showClasses: next,
         date: toISODate(selectedDate),
+        timetableOrientation,
       });
       return next;
     });
-  }, [selectedDate, view]);
+  }, [selectedDate, timetableOrientation, view]);
+
+  const handleToggleOrientation = useCallback(() => {
+    const next: TimetableOrientation =
+      timetableOrientation === "horizontal" ? "vertical" : "horizontal";
+    setOrientationOverride(next);
+    saveCalendarViewPrefs({
+      view,
+      showClasses,
+      date: toISODate(selectedDate),
+      timetableOrientation: next,
+    });
+  }, [selectedDate, showClasses, timetableOrientation, view]);
 
   const weekDays = useMemo(
     () =>
@@ -333,11 +352,7 @@ export function CalendarView() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.92 }}
                 transition={SPRING_SNAPPY}
-                onClick={() =>
-                  setOrientationOverride(
-                    timetableOrientation === "horizontal" ? "vertical" : "horizontal",
-                  )
-                }
+                onClick={handleToggleOrientation}
                 aria-label={
                   timetableOrientation === "horizontal"
                     ? "Switch to vertical layout"

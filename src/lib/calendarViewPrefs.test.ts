@@ -31,6 +31,7 @@ const fullPrefs: CalendarViewPrefs = {
   view: "month",
   showClasses: true,
   date: "2027-02-15",
+  timetableOrientation: "vertical",
 };
 
 describe("calendarViewPrefs", () => {
@@ -94,6 +95,31 @@ describe("calendarViewPrefs", () => {
       showClasses: false,
       date: "2027-02-15",
     });
+
+    storage.data.set(
+      CALENDAR_VIEW_STORAGE_KEY,
+      JSON.stringify({
+        view: "timetable",
+        showClasses: false,
+        date: "2027-02-15",
+        timetableOrientation: "vertical",
+      }),
+    );
+    expect(loadCalendarViewPrefs(storage)).toEqual({
+      view: "timetable",
+      showClasses: false,
+      date: "2027-02-15",
+      timetableOrientation: "vertical",
+    });
+
+    storage.data.set(
+      CALENDAR_VIEW_STORAGE_KEY,
+      JSON.stringify({
+        view: "timetable",
+        timetableOrientation: "diagonal",
+      }),
+    );
+    expect(loadCalendarViewPrefs(storage)).toEqual({ view: "timetable" });
   });
 
   it("returns null when reading throws and does not throw when writing throws", () => {
