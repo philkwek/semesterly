@@ -20,8 +20,8 @@ import type { ClassSlot, Module, Weekday } from "@/lib/types";
 
 const TRACKS_PER_HOUR = 12; // 5-minute grid tracks for horizontal lanes
 const HORIZONTAL_HOUR_MIN_WIDTH = 120;
-const VERTICAL_HOUR_HEIGHT = 104;
-const MIN_VERTICAL_BLOCK_HEIGHT = 88;
+const VERTICAL_HOUR_HEIGHT = 76;
+const MIN_VERTICAL_BLOCK_HEIGHT = 64;
 const VERTICAL_LANE_MIN_WIDTH = 132;
 
 export interface TimetableViewProps {
@@ -344,7 +344,9 @@ function VerticalTimetable({
                           </span>
                         </div>
                         <p className="break-words font-medium">{lessonLabel(slot)}</p>
-                        {slot.venue && <p className="break-words opacity-80">{slot.venue}</p>}
+                        {slot.venue && (
+                          <p className="break-words text-[11px] opacity-80">{slot.venue}</p>
+                        )}
                         {weekTag && (
                           <p className="num break-words text-[10px] font-medium opacity-75">
                             {weekTag}
