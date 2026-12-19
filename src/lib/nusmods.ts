@@ -19,7 +19,7 @@ export const ABBR_TO_LESSON_TYPE: Record<string, LessonType> = {
   LAB: "Lab",
   REC: "Recitation",
   SEC: "Sectional Teaching",
-  SEM: "Seminar-Style Module Class",
+  SEM: "Seminar",
   WS: "Workshop",
 };
 
@@ -30,7 +30,8 @@ const LESSON_TYPE_BY_LOWER: Record<string, LessonType> = {
   lab: "Lab",
   recitation: "Recitation",
   "sectional teaching": "Sectional Teaching",
-  "seminar-style module class": "Seminar-Style Module Class",
+  seminar: "Seminar",
+  "seminar-style module class": "Seminar",
   workshop: "Workshop",
   other: "Other",
 };

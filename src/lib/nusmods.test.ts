@@ -147,7 +147,7 @@ describe("ABBR_TO_LESSON_TYPE", () => {
       LAB: "Lab",
       REC: "Recitation",
       SEC: "Sectional Teaching",
-      SEM: "Seminar-Style Module Class",
+      SEM: "Seminar",
       WS: "Workshop",
     });
   });
@@ -214,7 +214,7 @@ describe("parseNusmodsShareUrl", () => {
         BB2000: { Lecture: "2" },
         CC3000: { Tutorial: "3" },
         DD4000: { Tutorial: "4" },
-        EE5000: { "Seminar-Style Module Class": "5" },
+        EE5000: { Seminar: "5" },
         FF6000: { Workshop: "6" },
       },
     });
