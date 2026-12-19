@@ -68,11 +68,14 @@ function HorizontalTimetable({
 
   return (
     <div className="surface-card overflow-hidden">
-      <div className="overflow-x-auto">
+      <div className="max-h-[70dvh] overflow-auto sm:max-h-[calc(100dvh-15rem)]">
         <div style={{ minWidth }}>
-          {/* Hour header */}
-          <div className="flex border-b-[0.5px] border-hairline bg-surface-2/40">
-            <div className="w-14 shrink-0" aria-hidden="true" />
+          {/* Sticky hour header */}
+          <div className="material sticky top-0 z-30 flex border-b-[0.5px] border-hairline">
+            <div
+              className="sticky left-0 z-40 w-14 shrink-0 border-r-[0.5px] border-hairline bg-surface"
+              aria-hidden="true"
+            />
             <div
               className="grid flex-1"
               style={{ gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` }}
@@ -80,7 +83,7 @@ function HorizontalTimetable({
               {hours.map((hour) => (
                 <div
                   key={hour}
-                  className="num border-l-[0.5px] border-hairline px-2 py-2 text-[11px] leading-none text-text-faint"
+                  className="num border-l-[0.5px] border-hairline px-2 py-2 text-[11px] leading-none text-text-faint first:border-l-0"
                 >
                   {String(hour).padStart(2, "0")}:00
                 </div>
@@ -104,11 +107,17 @@ function HorizontalTimetable({
                 <div key={day} className="flex">
                   <div
                     className={clsx(
-                      "flex w-14 shrink-0 items-center justify-center border-r-[0.5px] border-hairline px-2",
-                      isToday ? "bg-accent-soft/60 text-accent" : "text-text-muted",
+                      "sticky left-0 z-[25] flex w-14 shrink-0 items-center justify-center border-r-[0.5px] border-hairline bg-surface px-2",
+                      isToday ? "text-accent" : "text-text-muted",
                     )}
                   >
-                    <span className="label-mono text-[11px]">{WEEKDAY_SHORT[day]}</span>
+                    {isToday && (
+                      <span
+                        className="pointer-events-none absolute inset-0 bg-accent-soft/60"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="label-mono relative text-[11px]">{WEEKDAY_SHORT[day]}</span>
                   </div>
 
                   <div className={clsx("relative flex-1", isToday && "bg-accent-soft/15")}>
@@ -244,14 +253,18 @@ function VerticalTimetable({
           {/* Sticky day header */}
           <div className="material sticky top-0 z-30 border-b-[0.5px] border-hairline">
             <div className="grid" style={{ gridTemplateColumns: columns }}>
-              <div aria-hidden="true" />
-              {days.map((day) => {
+              <div
+                className="sticky left-0 z-40 border-r-[0.5px] border-hairline bg-surface"
+                aria-hidden="true"
+              />
+              {days.map((day, index) => {
                 const isToday = day === todayWeekday;
                 return (
                   <div
                     key={day}
                     className={clsx(
-                      "flex items-center justify-center border-l-[0.5px] border-hairline px-1 py-2.5",
+                      "flex items-center justify-center px-1 py-2.5",
+                      index > 0 && "border-l-[0.5px] border-hairline",
                       isToday && "bg-accent-soft/60",
                     )}
                   >
@@ -266,7 +279,11 @@ function VerticalTimetable({
 
           {/* Time grid */}
           <div className="grid pt-2" style={{ gridTemplateColumns: columns }}>
-            <div className="relative" style={{ height: totalHeight }} aria-hidden="true">
+            <div
+              className="sticky left-0 z-[25] border-r-[0.5px] border-hairline bg-surface"
+              style={{ height: totalHeight }}
+              aria-hidden="true"
+            >
               {hours.map((hour) => (
                 <span
                   key={hour}
@@ -278,7 +295,7 @@ function VerticalTimetable({
               ))}
             </div>
 
-            {days.map((day) => {
+            {days.map((day, index) => {
               const laidOut = slotsByDay.get(day) ?? [];
               const isToday = day === todayWeekday;
 
@@ -286,7 +303,8 @@ function VerticalTimetable({
                 <div
                   key={day}
                   className={clsx(
-                    "relative border-l-[0.5px] border-hairline",
+                    "relative",
+                    index > 0 && "border-l-[0.5px] border-hairline",
                     isToday && "bg-accent-soft/15",
                   )}
                   style={{ height: totalHeight }}
