@@ -103,7 +103,7 @@ interface SlotSeed {
 const SLOT_SEEDS: SlotSeed[] = [
   { id: SLOT.cs2040sLecture, moduleId: MOD.cs2040s, lessonType: "Lecture", classNo: "1", day: 1, start: "10:00", end: "12:00", venue: "LT19", weeks: weeks(1, 13), source: "nusmods" },
   { id: SLOT.cs2040sTutorial, moduleId: MOD.cs2040s, lessonType: "Tutorial", classNo: "T01", day: 3, start: "10:00", end: "11:00", venue: "COM1-0203", weeks: weeks(1, 13), source: "nusmods" },
-  { id: "demo-slot-cs2040s-lab", moduleId: MOD.cs2040s, lessonType: "Laboratory", classNo: "L01", day: 4, start: "14:00", end: "16:00", venue: "COM1-B103", weeks: [1, 3, 5, 7, 9, 11, 13], source: "nusmods" },
+  { id: "demo-slot-cs2040s-lab", moduleId: MOD.cs2040s, lessonType: "Lab", classNo: "L01", day: 4, start: "14:00", end: "16:00", venue: "COM1-B103", weeks: [1, 3, 5, 7, 9, 11, 13], source: "nusmods" },
   { id: SLOT.cs2103tLecture, moduleId: MOD.cs2103t, lessonType: "Lecture", classNo: "1", day: 2, start: "14:00", end: "16:00", venue: "LT15", weeks: weeks(1, 13), source: "nusmods" },
   { id: "demo-slot-cs2103t-tutorial", moduleId: MOD.cs2103t, lessonType: "Tutorial", classNo: "T02", day: 4, start: "10:00", end: "12:00", venue: "COM2-0108", weeks: weeks(1, 13), source: "nusmods" },
   { id: "demo-slot-ma1521-lecture", moduleId: MOD.ma1521, lessonType: "Lecture", classNo: "1", day: 1, start: "14:00", end: "16:00", venue: "LT27", weeks: weeks(1, 13), source: "nusmods" },

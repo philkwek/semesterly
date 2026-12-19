@@ -37,7 +37,7 @@ const REQ: RuleAiRequest = {
     },
     {
       moduleCode: "MA1521",
-      lessonType: "Laboratory",
+      lessonType: "Lab",
       day: 5,
       start: "09:00",
       end: "10:00",
@@ -59,7 +59,7 @@ describe("ruleMessages", () => {
     const system = systemContent(ruleMessages(REQ));
     expect(system).toContain("CS2040S Tutorial Tue 10:00-11:00 weeks 3-13");
     expect(system).toContain("CS2040S Lecture Mon 14:00-16:00 weeks 1-6, 8-10");
-    expect(system).toContain("MA1521 Laboratory Fri 09:00-10:00 week 4");
+    expect(system).toContain("MA1521 Lab Fri 09:00-10:00 week 4");
   });
 
   it("includes module codes and names, semester facts and the output shape", () => {

@@ -57,7 +57,7 @@ function suggestionForSlot(slot: ClassSlot): SlotSuggestion | null {
         templateId: "tutorial-prep",
         label: "Remind me to prepare tutorial each week",
       };
-    case "Laboratory":
+    case "Lab":
       return {
         templateId: "weekly-lab",
         label: "Remind me to prepare for lab each week",

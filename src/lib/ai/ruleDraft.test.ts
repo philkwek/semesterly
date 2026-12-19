@@ -257,7 +257,7 @@ describe("buildRuleDraft — relativeToClass schedule", () => {
   it("shifts by +1 when the task lands in the next week", () => {
     const sundayLab = makeSlot({
       id: "slot-sun",
-      lessonType: "Laboratory",
+      lessonType: "Lab",
       day: 7,
       weeks: [1, 2, 3, 13],
     });
@@ -265,7 +265,7 @@ describe("buildRuleDraft — relativeToClass schedule", () => {
       baseResult({
         titleTemplate: "{code} Lab {week}",
         kind: "lab",
-        schedule: { type: "relativeToClass", lessonType: "Laboratory", offsetDays: 1 },
+        schedule: { type: "relativeToClass", lessonType: "Lab", offsetDays: 1 },
       }),
       { modules: MODULES, slots: [sundayLab], semester: SEM },
     );

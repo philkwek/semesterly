@@ -170,7 +170,7 @@ describe("parseRuleRequest", () => {
           { ...SLOT, weeks: [3, "4"] },
           { ...SLOT, weeks: [0, 31] },
           { ...SLOT, week: [1] },
-          { ...SLOT, moduleCode: "MA1521", lessonType: "Laboratory", day: 5, weeks: [] },
+          { ...SLOT, moduleCode: "MA1521", lessonType: "Lab", day: 5, weeks: [] },
         ],
       }),
     );
@@ -178,7 +178,7 @@ describe("parseRuleRequest", () => {
       SLOT,
       {
         moduleCode: "MA1521",
-        lessonType: "Laboratory",
+        lessonType: "Lab",
         day: 5,
         start: "10:00",
         end: "11:00",
@@ -191,7 +191,7 @@ describe("parseRuleRequest", () => {
     const lessonTypes = [
       "Lecture",
       "Tutorial",
-      "Laboratory",
+      "Lab",
       "Recitation",
       "Sectional Teaching",
       "Seminar-Style Module Class",

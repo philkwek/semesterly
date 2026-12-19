@@ -55,7 +55,7 @@ export function ruleMessages(req: RuleAiRequest): ChatMessage[] {
     'notes: optional extra plain-text notes; "" when none.',
     "weeks: teaching week numbers the reminder runs, or null for the default (the class's weeks for relativeToClass, else every teaching week).",
     'dueTime: local 24h "HH:mm" the task is due, or null for the default (class start for relativeToClass offsetDays 0, else 23:59).',
-    'schedule: either {"type":"days","days":[1..7]} for fixed weekdays, or {"type":"relativeToClass","lessonType":"Tutorial"|"Lecture"|"Laboratory"|"Recitation"|"Sectional Teaching"|"Seminar-Style Module Class"|"Workshop"|"Other","offsetDays":-6..6} to anchor to the module\'s classes of that lesson type (offsetDays -1 = day before each class, 0 = class day, +1 = day after). Prefer relativeToClass whenever the user anchors to a class ("before each tutorial", "after every lecture", "on lab days").',
+    'schedule: either {"type":"days","days":[1..7]} for fixed weekdays, or {"type":"relativeToClass","lessonType":"Tutorial"|"Lecture"|"Lab"|"Recitation"|"Sectional Teaching"|"Seminar-Style Module Class"|"Workshop"|"Other","offsetDays":-6..6} to anchor to the module\'s classes of that lesson type (offsetDays -1 = day before each class, 0 = class day, +1 = day after). Prefer relativeToClass whenever the user anchors to a class ("before each tutorial", "after every lecture", "on lab days").',
     "day 1=Mon..7=Sun. NEVER compute calendar dates or weekdays from the timetable yourself — the app resolves them.",
     `Modules:\n${modules}`,
     `Classes:\n${classes}`,
@@ -65,7 +65,7 @@ export function ruleMessages(req: RuleAiRequest): ChatMessage[] {
       '"prep for CS2040S tutorials the night before" -> {"moduleCode":"CS2040S","titleTemplate":"{code} Tutorial {week} prep","kind":"tutorial","priority":3,"notes":"","weeks":null,"dueTime":null,"schedule":{"type":"relativeToClass","lessonType":"Tutorial","offsetDays":-1}}',
       '"every sunday 8pm review MA1521 weeks 1-6" -> {"moduleCode":"MA1521","titleTemplate":"{code} Review {week}","kind":"reading","priority":3,"notes":"","weeks":[1,2,3,4,5,6],"dueTime":"20:00","schedule":{"type":"days","days":[7]}}',
       '"assign CS2040S problem sets every friday 2359" -> {"moduleCode":"CS2040S","titleTemplate":"{code} Problem Set {week}","kind":"assignment","priority":3,"notes":"","weeks":null,"dueTime":"23:59","schedule":{"type":"days","days":[5]}}',
-      '"submit each CS2040S lab on lab day" -> {"moduleCode":"CS2040S","titleTemplate":"{code} Lab {week}","kind":"lab","priority":3,"notes":"","weeks":null,"dueTime":null,"schedule":{"type":"relativeToClass","lessonType":"Laboratory","offsetDays":0}}',
+      '"submit each CS2040S lab on lab day" -> {"moduleCode":"CS2040S","titleTemplate":"{code} Lab {week}","kind":"lab","priority":3,"notes":"","weeks":null,"dueTime":null,"schedule":{"type":"relativeToClass","lessonType":"Lab","offsetDays":0}}',
     ].join("\n"),
     "Reply with JSON only.",
   ].join("\n\n");

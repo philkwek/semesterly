@@ -318,7 +318,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Sheet title: `Edit class` / `Add class`
 - Description: `{code} · weekly class` / `Weekly class`
 - Labels: `Lesson type`, `Class no.`, `Day`, `Starts`, `Ends`, `Venue`, `Weeks`
-- Lesson types: `Lecture`, `Tutorial`, `Laboratory`, `Recitation`, `Sectional Teaching`, `Seminar-Style Module Class`, `Workshop`, `Other`
+- Lesson types: `Lecture`, `Tutorial`, `Lab`, `Recitation`, `Sectional Teaching`, `Seminar-Style Module Class`, `Workshop`, `Other`
 - Placeholders: `e.g. 1`, `e.g. I3-AUD`
 - Errors: `Set a start and end time.`, `End time must be after start time.`, `Pick at least one teaching week.`
 - Buttons: `Delete`, `Cancel`, `Save changes`, `Add class`

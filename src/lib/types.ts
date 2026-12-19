@@ -134,13 +134,13 @@ export interface Task {
 }
 
 export type LessonType =
-  | "Lecture" | "Tutorial" | "Laboratory" | "Recitation" | "Sectional Teaching" | "Seminar-Style Module Class" | "Workshop" | "Other";
+  | "Lecture" | "Tutorial" | "Lab" | "Recitation" | "Sectional Teaching" | "Seminar-Style Module Class" | "Workshop" | "Other";
 
 /** All lesson types in canonical order. */
 export const LESSON_TYPES: readonly LessonType[] = [
   "Lecture",
   "Tutorial",
-  "Laboratory",
+  "Lab",
   "Recitation",
   "Sectional Teaching",
   "Seminar-Style Module Class",

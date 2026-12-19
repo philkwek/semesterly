@@ -27,7 +27,7 @@ import type { ClassSlot, ID, LessonType, Weekday } from "@/lib/types";
 const LESSON_TYPES: LessonType[] = [
   "Lecture",
   "Tutorial",
-  "Laboratory",
+  "Lab",
   "Recitation",
   "Sectional Teaching",
   "Seminar-Style Module Class",

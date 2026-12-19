@@ -144,7 +144,7 @@ describe("ABBR_TO_LESSON_TYPE", () => {
       TUT: "Tutorial",
       TUT2: "Tutorial",
       PTUT: "Tutorial",
-      LAB: "Laboratory",
+      LAB: "Lab",
       REC: "Recitation",
       SEC: "Sectional Teaching",
       SEM: "Seminar-Style Module Class",
@@ -161,7 +161,7 @@ describe("parseNusmodsShareUrl", () => {
       semester: 2,
       selections: {
         CS2040S: { Lecture: "1", Tutorial: "05", Recitation: "03" },
-        CS2100: { Lecture: "1", Tutorial: "12", Laboratory: "12" },
+        CS2100: { Lecture: "1", Tutorial: "12", Lab: "12" },
         ES2660: { "Sectional Teaching": "G04" },
       },
     });
@@ -322,7 +322,7 @@ describe("mapNusmodsModule", () => {
   it("maps all lesson types and weekdays; classNo comparison is case-insensitive", () => {
     const dto = mapNusmodsModule(CS2040S_JSON, 2, {
       Tutorial: "12",
-      Laboratory: "12",
+      Lab: "12",
       Recitation: "03",
       "Sectional Teaching": "g04",
       Workshop: "1",
@@ -338,7 +338,7 @@ describe("mapNusmodsModule", () => {
       venue: "COM1-0201",
       weeks: [1, 2, 3],
     });
-    expect(byType.Laboratory).toMatchObject({
+    expect(byType.Lab).toMatchObject({
       classNo: "12",
       day: 5,
       start: "14:00",
