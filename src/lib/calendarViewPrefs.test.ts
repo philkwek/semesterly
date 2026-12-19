@@ -84,6 +84,16 @@ describe("calendarViewPrefs", () => {
       showClasses: false,
       date: "2027-02-15",
     });
+
+    storage.data.set(
+      CALENDAR_VIEW_STORAGE_KEY,
+      JSON.stringify({ view: "timetable", showClasses: false, date: "2027-02-15" }),
+    );
+    expect(loadCalendarViewPrefs(storage)).toEqual({
+      view: "timetable",
+      showClasses: false,
+      date: "2027-02-15",
+    });
   });
 
   it("returns null when reading throws and does not throw when writing throws", () => {

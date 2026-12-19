@@ -4,7 +4,7 @@ import type { ISODate } from "@/lib/types";
 
 export const CALENDAR_VIEW_STORAGE_KEY = "semesterly:calendar-view";
 
-export type CalendarViewMode = "month" | "week" | "agenda";
+export type CalendarViewMode = "month" | "week" | "timetable" | "agenda";
 
 export interface CalendarViewPrefs {
   view: CalendarViewMode;
@@ -16,7 +16,7 @@ export interface CalendarViewPrefs {
 type ReadStorage = Pick<Storage, "getItem">;
 type WriteStorage = Pick<Storage, "setItem">;
 
-const VALID_VIEWS: readonly CalendarViewMode[] = ["month", "week", "agenda"];
+const VALID_VIEWS: readonly CalendarViewMode[] = ["month", "week", "timetable", "agenda"];
 
 function isCalendarViewMode(value: unknown): value is CalendarViewMode {
   return typeof value === "string" && (VALID_VIEWS as readonly string[]).includes(value);
