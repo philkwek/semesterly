@@ -10,8 +10,11 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  Columns3,
   GraduationCap,
+  LayoutGrid,
   List,
+  Rows3,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, PageHeader, Tabs } from "@/components/ui";
@@ -34,6 +37,7 @@ import type { Task } from "@/lib/types";
 import { AgendaView } from "./AgendaView";
 import { CalendarSkeleton } from "./CalendarSkeleton";
 import { MonthView } from "./MonthView";
+import { TimetableView } from "./TimetableView";
 import { WeekView } from "./WeekView";
 import { useMediaQuery } from "./calendarUtils";
 
@@ -42,6 +46,7 @@ export type { CalendarViewMode } from "@/lib/calendarViewPrefs";
 const VIEW_TABS: TabOption<CalendarViewMode>[] = [
   { value: "month", label: "Month", icon: CalendarDays },
   { value: "week", label: "Week", icon: CalendarRange },
+  { value: "timetable", label: "Timetable", icon: LayoutGrid },
   { value: "agenda", label: "Agenda", icon: List },
 ];
 
@@ -50,7 +55,9 @@ const ICON_BUTTON =
   "pressable inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 function parseViewParam(value: string | null): CalendarViewMode | null {
-  return value === "month" || value === "week" || value === "agenda" ? value : null;
+  return value === "month" || value === "week" || value === "timetable" || value === "agenda"
+    ? value
+    : null;
 }
 
 function parseDateParam(value: string | null): Date | null {
@@ -83,6 +90,13 @@ export function CalendarView() {
   const [navCounter, setNavCounter] = useState(0);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [orientationOverride, setOrientationOverride] = useState<"horizontal" | "vertical" | null>(
+    null,
+  );
+  const [thisWeekOnly, setThisWeekOnly] = useState(false);
+
+  const timetableOrientation: "horizontal" | "vertical" =
+    orientationOverride ?? (isDesktop ? "horizontal" : "vertical");
 
   // Default: month on desktop, agenda on mobile first load.
   const view: CalendarViewMode =
@@ -178,6 +192,10 @@ export function CalendarView() {
   let title: string;
   let subtitle: string | undefined;
 
+  const currentAcademicWeek = semester ? getAcademicWeek(semester, now) : null;
+  const currentTeachingWeek =
+    currentAcademicWeek?.kind === "teaching" ? currentAcademicWeek.week : null;
+
   if (view === "month") {
     title = format(selectedDate, "MMMM yyyy");
     subtitle = semester?.name;
@@ -189,6 +207,15 @@ export function CalendarView() {
         ? weekLabel(academic)
         : null;
     title = range;
+    subtitle = [weekText, semester?.name].filter(Boolean).join(" · ") || undefined;
+  } else if (view === "timetable") {
+    const weekText =
+      currentAcademicWeek &&
+      currentAcademicWeek.kind !== "before" &&
+      currentAcademicWeek.kind !== "after"
+        ? weekLabel(currentAcademicWeek)
+        : null;
+    title = "Timetable";
     subtitle = [weekText, semester?.name].filter(Boolean).join(" · ") || undefined;
   } else {
     title = "Agenda";
@@ -212,36 +239,38 @@ export function CalendarView() {
         inlineActions
         titleClassName="text-[20px] text-balance min-[400px]:text-[24px]"
         actions={
-          <div className="flex items-center gap-1 sm:gap-1.5">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label={prevLabel}
-              className={ICON_BUTTON}
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="px-3 text-sm sm:h-11 sm:px-4 sm:text-[15px]"
-              onClick={() => {
-                setNavDirection(0);
-                setNavCounter((c) => c + 1);
-                goToDate(now);
-              }}
-            >
-              Today
-            </Button>
-            <button
-              type="button"
-              onClick={() => navigate(1)}
-              aria-label={nextLabel}
-              className={ICON_BUTTON}
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+          view === "timetable" ? undefined : (
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label={prevLabel}
+                className={ICON_BUTTON}
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="px-3 text-sm sm:h-11 sm:px-4 sm:text-[15px]"
+                onClick={() => {
+                  setNavDirection(0);
+                  setNavCounter((c) => c + 1);
+                  goToDate(now);
+                }}
+              >
+                Today
+              </Button>
+              <button
+                type="button"
+                onClick={() => navigate(1)}
+                aria-label={nextLabel}
+                className={ICON_BUTTON}
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )
         }
       />
 
@@ -250,31 +279,87 @@ export function CalendarView() {
           options={VIEW_TABS}
           value={view}
           onChange={handleViewChange}
-          ariaLabel="Calendar view"
+          ariaLabel="Schedule view"
           size="sm"
         />
-        <AnimatePresence>
-          {view === "month" && (
-            <motion.button
-              type="button"
-              initial={{ opacity: 0, scale: 0.92 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.92 }}
-              transition={SPRING_SNAPPY}
-              aria-pressed={showClasses}
-              onClick={handleToggleClasses}
-              className={clsx(
-                "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                showClasses
-                  ? "bg-ink text-ink-fg"
-                  : "bg-surface text-text-muted shadow-card hover:bg-surface-2 hover:text-text",
-              )}
-            >
-              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-              Show classes
-            </motion.button>
-          )}
-        </AnimatePresence>
+        <div className="flex flex-wrap items-center gap-2">
+          <AnimatePresence>
+            {view === "month" && (
+              <motion.button
+                key="show-classes"
+                type="button"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={SPRING_SNAPPY}
+                aria-pressed={showClasses}
+                onClick={handleToggleClasses}
+                className={clsx(
+                  "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  showClasses
+                    ? "bg-ink text-ink-fg"
+                    : "bg-surface text-text-muted shadow-card hover:bg-surface-2 hover:text-text",
+                )}
+              >
+                <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                Show classes
+              </motion.button>
+            )}
+            {view === "timetable" && currentTeachingWeek !== null && (
+              <motion.button
+                key="this-week-only"
+                type="button"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={SPRING_SNAPPY}
+                aria-pressed={thisWeekOnly}
+                onClick={() => setThisWeekOnly((current) => !current)}
+                className={clsx(
+                  "pressable inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                  thisWeekOnly
+                    ? "bg-ink text-ink-fg"
+                    : "bg-surface text-text-muted shadow-card hover:bg-surface-2 hover:text-text",
+                )}
+              >
+                Week {currentTeachingWeek} only
+              </motion.button>
+            )}
+            {view === "timetable" && (
+              <motion.button
+                key="orientation-toggle"
+                type="button"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.92 }}
+                transition={SPRING_SNAPPY}
+                onClick={() =>
+                  setOrientationOverride(
+                    timetableOrientation === "horizontal" ? "vertical" : "horizontal",
+                  )
+                }
+                aria-label={
+                  timetableOrientation === "horizontal"
+                    ? "Switch to vertical layout"
+                    : "Switch to horizontal layout"
+                }
+                className="pressable inline-flex h-11 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-medium text-text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              >
+                {timetableOrientation === "horizontal" ? (
+                  <>
+                    <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Horizontal
+                  </>
+                ) : (
+                  <>
+                    <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Vertical
+                  </>
+                )}
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       {!semester && (
@@ -308,6 +393,12 @@ export function CalendarView() {
             />
           )}
           {view === "week" && <WeekView days={weekDays} onOpenTask={openTask} />}
+          {view === "timetable" && (
+            <TimetableView
+              orientation={timetableOrientation}
+              activeWeekOnly={thisWeekOnly ? currentTeachingWeek : null}
+            />
+          )}
           {view === "agenda" && (
             <AgendaView selectedDate={selectedDate} onOpenTask={openTask} />
           )}

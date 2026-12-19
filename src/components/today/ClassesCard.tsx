@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { format } from "date-fns";
 import clsx from "clsx";
 import { CalendarClock, Coffee, MapPin } from "lucide-react";
@@ -32,12 +33,18 @@ export function ClassesCard() {
         <div className="flex min-w-0 items-center gap-1.5">
           <CalendarClock className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
           <h2 className="label-mono truncate">Today&apos;s classes</h2>
+          {classes.length > 0 && (
+            <span className="num shrink-0 text-xs text-text-muted">
+              · {classes.length}
+            </span>
+          )}
         </div>
-        {classes.length > 0 && (
-          <span className="num shrink-0 text-xs text-text-muted">
-            {classes.length} {classes.length === 1 ? "class" : "classes"}
-          </span>
-        )}
+        <Link
+          href="/schedule?view=timetable"
+          className="pressable inline-flex min-h-11 shrink-0 items-center rounded-full px-2.5 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          Timetable
+        </Link>
       </div>
 
       <Card bare className="overflow-hidden">
