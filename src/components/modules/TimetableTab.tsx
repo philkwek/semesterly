@@ -64,7 +64,7 @@ function suggestionForSlot(slot: ClassSlot): SlotSuggestion | null {
       };
     case "Recitation":
     case "Sectional Teaching":
-    case "Seminar-Style Module Class":
+    case "Seminar":
       return {
         templateId: "tutorial-prep",
         label: "Remind me to prepare each week",

@@ -30,7 +30,7 @@ const LESSON_TYPES: LessonType[] = [
   "Lab",
   "Recitation",
   "Sectional Teaching",
-  "Seminar-Style Module Class",
+  "Seminar",
   "Workshop",
   "Other",
 ];
