@@ -55,7 +55,7 @@ export function ruleMessages(req: RuleAiRequest): ChatMessage[] {
     'notes: optional extra plain-text notes; "" when none.',
     "weeks: teaching week numbers the reminder runs, or null for the default (the class's weeks for relativeToClass, else every teaching week).",
     'dueTime: local 24h "HH:mm" the task is due, or null for the default (class start for relativeToClass offsetDays 0, else 23:59).',
-    'schedule: either {"type":"days","days":[1..7]} for fixed weekdays, or {"type":"relativeToClass","lessonType":"Tutorial"|"Lecture"|"Lab"|"Recitation"|"Sectional Teaching"|"Seminar-Style Module Class"|"Workshop"|"Other","offsetDays":-6..6} to anchor to the module\'s classes of that lesson type (offsetDays -1 = day before each class, 0 = class day, +1 = day after). Prefer relativeToClass whenever the user anchors to a class ("before each tutorial", "after every lecture", "on lab days").',
+    'schedule: either {"type":"days","days":[1..7]} for fixed weekdays, or {"type":"relativeToClass","lessonType":"Tutorial"|"Lecture"|"Lab"|"Recitation"|"Sectional Teaching"|"Seminar"|"Workshop"|"Other","offsetDays":-6..6} to anchor to the module\'s classes of that lesson type (offsetDays -1 = day before each class, 0 = class day, +1 = day after). Prefer relativeToClass whenever the user anchors to a class ("before each tutorial", "after every lecture", "on lab days").',
     "day 1=Mon..7=Sun. NEVER compute calendar dates or weekdays from the timetable yourself — the app resolves them.",
     `Modules:\n${modules}`,
     `Classes:\n${classes}`,

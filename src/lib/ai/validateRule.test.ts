@@ -157,9 +157,9 @@ describe("validateRuleAiResult", () => {
       ["recitation", "Recitation"],
       ["sectional", "Sectional Teaching"],
       ["Sectional Teaching", "Sectional Teaching"],
-      ["seminar", "Seminar-Style Module Class"],
-      ["seminar-style module class", "Seminar-Style Module Class"],
-      ["Seminar Style Module Class", "Seminar-Style Module Class"],
+      ["seminar", "Seminar"],
+      ["seminar-style module class", "Seminar"],
+      ["Seminar Style Module Class", "Seminar"],
       ["workshop", "Workshop"],
     ];
     for (const [input, expected] of cases) {

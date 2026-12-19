@@ -194,7 +194,7 @@ describe("parseRuleRequest", () => {
       "Lab",
       "Recitation",
       "Sectional Teaching",
-      "Seminar-Style Module Class",
+      "Seminar",
       "Workshop",
       "Other",
     ];

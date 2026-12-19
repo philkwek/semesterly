@@ -34,9 +34,9 @@ const LESSON_TYPE_ALIASES: Record<string, LessonType> = {
   recitation: "Recitation",
   sectional: "Sectional Teaching",
   "sectional teaching": "Sectional Teaching",
-  seminar: "Seminar-Style Module Class",
-  "seminar-style module class": "Seminar-Style Module Class",
-  "seminar style module class": "Seminar-Style Module Class",
+  seminar: "Seminar",
+  "seminar-style module class": "Seminar",
+  "seminar style module class": "Seminar",
   workshop: "Workshop",
   other: "Other",
 };
