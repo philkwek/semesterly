@@ -30,8 +30,8 @@ import {
   stepDay,
   visibleWeekDays,
 } from "@/lib/calendarItems";
-import { loadCalendarViewPrefs, saveCalendarViewPrefs } from "@/lib/calendarViewPrefs";
-import type { CalendarViewMode, TimetableOrientation } from "@/lib/calendarViewPrefs";
+import { loadScheduleViewPrefs, saveScheduleViewPrefs } from "@/lib/scheduleViewPrefs";
+import type { ScheduleViewMode, TimetableOrientation } from "@/lib/scheduleViewPrefs";
 import { addDays, parseISODate, startOfDay, toISODate } from "@/lib/dates";
 import type { Task } from "@/lib/types";
 import { AgendaView } from "./AgendaView";
@@ -41,9 +41,9 @@ import { TimetableView } from "./TimetableView";
 import { WeekView } from "./WeekView";
 import { useMediaQuery } from "./calendarUtils";
 
-export type { CalendarViewMode } from "@/lib/calendarViewPrefs";
+export type { ScheduleViewMode } from "@/lib/scheduleViewPrefs";
 
-const VIEW_TABS: TabOption<CalendarViewMode>[] = [
+const VIEW_TABS: TabOption<ScheduleViewMode>[] = [
   { value: "month", label: "Month", icon: CalendarDays },
   { value: "week", label: "Week", icon: CalendarRange },
   { value: "timetable", label: "Timetable", icon: LayoutGrid },
@@ -54,7 +54,7 @@ const VIEW_TABS: TabOption<CalendarViewMode>[] = [
 const ICON_BUTTON =
   "pressable inline-flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-card transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
-function parseViewParam(value: string | null): CalendarViewMode | null {
+function parseViewParam(value: string | null): ScheduleViewMode | null {
   return value === "month" || value === "week" || value === "timetable" || value === "agenda"
     ? value
     : null;
@@ -67,7 +67,7 @@ function parseDateParam(value: string | null): Date | null {
   return toISODate(parsed) === value ? parsed : null;
 }
 
-export function CalendarView() {
+export function ScheduleView() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -77,8 +77,8 @@ export function CalendarView() {
 
   const urlView = parseViewParam(searchParams.get("view"));
   const urlDate = parseDateParam(searchParams.get("date"));
-  const [storedPrefs] = useState(() => loadCalendarViewPrefs());
-  const [viewOverride, setViewOverride] = useState<CalendarViewMode | null>(null);
+  const [storedPrefs] = useState(() => loadScheduleViewPrefs());
+  const [viewOverride, setViewOverride] = useState<ScheduleViewMode | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(
     () =>
       urlDate ??
@@ -99,12 +99,12 @@ export function CalendarView() {
     orientationOverride ?? (isDesktop ? "horizontal" : "vertical");
 
   // Default: month on desktop, agenda on mobile first load.
-  const view: CalendarViewMode =
+  const view: ScheduleViewMode =
     viewOverride ?? urlView ?? storedPrefs?.view ?? (isDesktop ? "month" : "agenda");
 
   const commit = useCallback(
     (
-      nextView: CalendarViewMode,
+      nextView: ScheduleViewMode,
       nextDate: Date,
       nextShowClasses: boolean,
       nextTimetableOrientation: TimetableOrientation,
@@ -113,7 +113,7 @@ export function CalendarView() {
       params.set("view", nextView);
       params.set("date", toISODate(nextDate));
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-      saveCalendarViewPrefs({
+      saveScheduleViewPrefs({
         view: nextView,
         showClasses: nextShowClasses,
         date: toISODate(nextDate),
@@ -133,7 +133,7 @@ export function CalendarView() {
   );
 
   const handleViewChange = useCallback(
-    (next: CalendarViewMode) => {
+    (next: ScheduleViewMode) => {
       setNavDirection(0);
       setViewOverride(next);
       commit(next, selectedDate, showClasses, timetableOrientation);
@@ -144,7 +144,7 @@ export function CalendarView() {
   const handleToggleClasses = useCallback(() => {
     setShowClasses((current) => {
       const next = !current;
-      saveCalendarViewPrefs({
+      saveScheduleViewPrefs({
         view,
         showClasses: next,
         date: toISODate(selectedDate),
@@ -158,7 +158,7 @@ export function CalendarView() {
     const next: TimetableOrientation =
       timetableOrientation === "horizontal" ? "vertical" : "horizontal";
     setOrientationOverride(next);
-    saveCalendarViewPrefs({
+    saveScheduleViewPrefs({
       view,
       showClasses,
       date: toISODate(selectedDate),
@@ -294,7 +294,7 @@ export function CalendarView() {
       />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Tabs<CalendarViewMode>
+        <Tabs<ScheduleViewMode>
           options={VIEW_TABS}
           value={view}
           onChange={handleViewChange}
@@ -425,4 +425,4 @@ export function CalendarView() {
   );
 }
 
-export default CalendarView;
+export default ScheduleView;

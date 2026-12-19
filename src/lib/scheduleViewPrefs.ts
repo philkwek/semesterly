@@ -1,14 +1,15 @@
-// Persists the user's Calendar view choices on this device (localStorage).
+// Persists the user's Schedule view choices on this device (localStorage).
 
 import type { ISODate } from "@/lib/types";
 
-export const CALENDAR_VIEW_STORAGE_KEY = "semesterly:calendar-view";
+export const SCHEDULE_VIEW_STORAGE_KEY = "semesterly:schedule-view";
+const LEGACY_CALENDAR_VIEW_STORAGE_KEY = "semesterly:calendar-view";
 
-export type CalendarViewMode = "month" | "week" | "timetable" | "agenda";
+export type ScheduleViewMode = "month" | "week" | "timetable" | "agenda";
 export type TimetableOrientation = "horizontal" | "vertical";
 
-export interface CalendarViewPrefs {
-  view: CalendarViewMode;
+export interface ScheduleViewPrefs {
+  view: ScheduleViewMode;
   showClasses: boolean;
   /** Local calendar date "YYYY-MM-DD" currently in view. */
   date: ISODate;
@@ -18,10 +19,10 @@ export interface CalendarViewPrefs {
 type ReadStorage = Pick<Storage, "getItem">;
 type WriteStorage = Pick<Storage, "setItem">;
 
-const VALID_VIEWS: readonly CalendarViewMode[] = ["month", "week", "timetable", "agenda"];
+const VALID_VIEWS: readonly ScheduleViewMode[] = ["month", "week", "timetable", "agenda"];
 const VALID_ORIENTATIONS: readonly TimetableOrientation[] = ["horizontal", "vertical"];
 
-function isCalendarViewMode(value: unknown): value is CalendarViewMode {
+function isScheduleViewMode(value: unknown): value is ScheduleViewMode {
   return typeof value === "string" && (VALID_VIEWS as readonly string[]).includes(value);
 }
 
@@ -50,21 +51,23 @@ function getDefaultStorage(): Storage | undefined {
   }
 }
 
-export function loadCalendarViewPrefs(storage?: ReadStorage): Partial<CalendarViewPrefs> | null {
+export function loadScheduleViewPrefs(storage?: ReadStorage): Partial<ScheduleViewPrefs> | null {
   const store = storage ?? getDefaultStorage();
   if (!store) return null;
 
   try {
-    const raw = store.getItem(CALENDAR_VIEW_STORAGE_KEY);
+    // Fall back to the legacy key so saved choices survive the rename.
+    const raw =
+      store.getItem(SCHEDULE_VIEW_STORAGE_KEY) ?? store.getItem(LEGACY_CALENDAR_VIEW_STORAGE_KEY);
     if (!raw) return null;
 
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
 
     const record = parsed as Record<string, unknown>;
-    const prefs: Partial<CalendarViewPrefs> = {};
+    const prefs: Partial<ScheduleViewPrefs> = {};
 
-    if (isCalendarViewMode(record.view)) prefs.view = record.view;
+    if (isScheduleViewMode(record.view)) prefs.view = record.view;
     if (typeof record.showClasses === "boolean") prefs.showClasses = record.showClasses;
     if (isValidISODate(record.date)) prefs.date = record.date;
     if (isTimetableOrientation(record.timetableOrientation)) {
@@ -77,11 +80,11 @@ export function loadCalendarViewPrefs(storage?: ReadStorage): Partial<CalendarVi
   }
 }
 
-export function saveCalendarViewPrefs(prefs: CalendarViewPrefs, storage?: WriteStorage): void {
+export function saveScheduleViewPrefs(prefs: ScheduleViewPrefs, storage?: WriteStorage): void {
   const store = storage ?? getDefaultStorage();
   if (!store) return;
 
-  const next: CalendarViewPrefs = {
+  const next: ScheduleViewPrefs = {
     view: prefs.view,
     showClasses: prefs.showClasses,
     date: prefs.date,
@@ -89,7 +92,7 @@ export function saveCalendarViewPrefs(prefs: CalendarViewPrefs, storage?: WriteS
   };
 
   try {
-    store.setItem(CALENDAR_VIEW_STORAGE_KEY, JSON.stringify(next));
+    store.setItem(SCHEDULE_VIEW_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // localStorage may be unavailable (private mode, quota); preferences are best effort.
   }

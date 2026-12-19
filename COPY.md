@@ -195,7 +195,7 @@ Dynamic strings are shown with `{}` placeholders.
 
 ## Calendar
 
-**`src/components/calendar/CalendarView.tsx`**
+**`src/components/calendar/ScheduleView.tsx`**
 - View tabs: `Month`, `Week`, `Agenda`
 - Title (month): `{Month yyyy}`
 - Title (week): date range; subtitle: `{Week N} · {semester}`
@@ -660,7 +660,7 @@ Dynamic strings are shown with `{}` placeholders.
 **`src/lib/calendarItems.ts`**
 - Week codes: `W{n}`, `R`, `RW`, `E{n}`
 
-**`src/components/calendar/CalendarView.tsx`**
+**`src/components/calendar/ScheduleView.tsx`**
 - Month/week/agenda labels as above.
 
 ---
