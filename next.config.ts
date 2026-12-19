@@ -42,6 +42,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/calendar",
+        destination: "/schedule",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

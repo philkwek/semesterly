@@ -31,7 +31,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Today", icon: Sun },
   { href: "/tasks", label: "Tasks", icon: SquareCheck },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
+  { href: "/schedule", label: "Schedule", icon: CalendarDays },
   { href: "/modules", label: "Modules", icon: Layers },
   { href: "/automations", label: "Automations", icon: Repeat, mobileHidden: true },
   { href: "/settings", label: "Settings", icon: Settings },

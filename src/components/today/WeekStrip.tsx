@@ -68,10 +68,10 @@ export function WeekStrip() {
           <span className="num hidden text-xs text-text-muted sm:inline">{rangeLabel}</span>
         </div>
         <Link
-          href="/calendar"
+          href="/schedule"
           className="pressable inline-flex min-h-11 shrink-0 items-center rounded-full px-2.5 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          Open calendar
+          Open schedule
         </Link>
       </div>
 
@@ -86,8 +86,8 @@ export function WeekStrip() {
             return (
               <Link
                 key={iso}
-                href={`/calendar?date=${iso}&view=day`}
-                aria-label={`${format(date, "EEEE d MMMM")} — ${count} ${count === 1 ? "task" : "tasks"} due. Open day view.`}
+                href={`/schedule?date=${iso}&view=week`}
+                aria-label={`${format(date, "EEEE d MMMM")} — ${count} ${count === 1 ? "task" : "tasks"} due. Open week view.`}
                 aria-current={isToday ? "date" : undefined}
                 className={clsx(
                   "pressable group flex min-w-0 flex-col items-center gap-1 rounded-xl px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
