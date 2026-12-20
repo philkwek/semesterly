@@ -1,23 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import { X } from "lucide-react";
-import {
-  AnimatePresence,
-  animate,
-  motion,
-  useMotionValue,
-  useTransform,
-} from "motion/react";
-import {
-  FADE_FAST,
-  SPRING_DEFAULT,
-  SPRING_SHEET,
-  project,
-  rubberband,
-} from "@/lib/motion";
+import { AnimatePresence, motion } from "motion/react";
+import { FADE_FAST, SPRING_DEFAULT } from "@/lib/motion";
 
 export interface SheetProps {
   open: boolean;
@@ -55,32 +43,9 @@ function useMounted(): boolean {
   );
 }
 
-function useIsDesktop(): boolean {
-  return useSyncExternalStore(
-    (onStoreChange) => {
-      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-        return () => {};
-      }
-      const mql = window.matchMedia("(min-width: 640px)");
-      mql.addEventListener("change", onStoreChange);
-      return () => mql.removeEventListener("change", onStoreChange);
-    },
-    () =>
-      typeof window !== "undefined" && typeof window.matchMedia === "function"
-        ? window.matchMedia("(min-width: 640px)").matches
-        : false,
-    () => false,
-  );
-}
-
-interface PointerSample {
-  y: number;
-  t: number;
-}
-
 /**
- * Responsive modal: iOS-physics bottom sheet with 1:1 pointer-events drag-to-dismiss,
- * rubber-banding, and velocity handoff on mobile (<640px); centered materialize dialog on desktop.
+ * Responsive floating modal: centered materialize dialog (scale + blur + fade)
+ * on every viewport, inset from the screen edges on mobile.
  */
 export function Sheet({
   open,
@@ -94,7 +59,6 @@ export function Sheet({
   ariaLabel,
 }: SheetProps) {
   const mounted = useMounted();
-  const isDesktop = useIsDesktop();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -103,28 +67,9 @@ export function Sheet({
     onCloseRef.current = onClose;
   });
 
-  // 1:1 Pointer Events drag-to-dismiss state (mobile).
-  const dragY = useMotionValue(0);
-  const backdropScaleOpacity = useTransform(dragY, [0, 320], [1, 0.15]);
-  const dragSessionRef = useRef<{
-    pointerId: number;
-    startClientY: number;
-    startDragY: number;
-    samples: PointerSample[];
-  } | null>(null);
-  const [dismissedByDrag, setDismissedByDrag] = useState(false);
-
   const close = useCallback(() => {
     onCloseRef.current();
   }, []);
-
-  // Reset drag offset whenever the sheet opens.
-  useEffect(() => {
-    if (open) {
-      dragY.stop();
-      dragY.set(0);
-    }
-  }, [open, dragY]);
 
   // Escape, focus trap and body scroll lock.
   useEffect(() => {
@@ -189,98 +134,14 @@ export function Sheet({
     };
   }, [open, mounted]);
 
-  const handleDragPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isDesktop) return;
-    // Ignore clicks on interactive controls (e.g. Close button) inside the header.
-    if (
-      e.target instanceof Element &&
-      e.target.closest("button, a, input, select, textarea, [role='button']")
-    ) {
-      return;
-    }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    // Interruptible: stop any in-flight spring and continue from the live presentation value.
-    dragY.stop();
-    const now = performance.now();
-    dragSessionRef.current = {
-      pointerId: e.pointerId,
-      startClientY: e.clientY,
-      startDragY: dragY.get(),
-      samples: [{ y: e.clientY, t: now }],
-    };
-  };
-
-  const handleDragPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const session = dragSessionRef.current;
-    if (!session || session.pointerId !== e.pointerId) return;
-
-    const now = performance.now();
-    session.samples.push({ y: e.clientY, t: now });
-    // Keep a rolling 100ms window for release velocity.
-    while (session.samples.length > 2 && now - session.samples[0].t > 100) {
-      session.samples.shift();
-    }
-
-    const rawY = session.startDragY + (e.clientY - session.startClientY);
-    if (rawY >= 0) {
-      dragY.set(rawY);
-    } else {
-      // Soft rubber-band resistance when pulling upward past the resting detent.
-      dragY.set(rubberband(rawY, 180, 0.55));
-    }
-  };
-
-  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    const session = dragSessionRef.current;
-    if (!session || session.pointerId !== e.pointerId) return;
-    dragSessionRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-
-    const currentY = dragY.get();
-    const samples = session.samples;
-    let velocity = 0;
-    if (samples.length >= 2) {
-      const first = samples[0];
-      const last = samples[samples.length - 1];
-      const dt = (last.t - first.t) / 1000;
-      if (dt > 0.004) {
-        velocity = (last.y - first.y) / dt;
-      }
-    }
-
-    const panelHeight = panelRef.current?.offsetHeight ?? 400;
-    const projectedY = currentY + project(velocity, 0.992);
-    const shouldDismiss =
-      currentY > 12 &&
-      (projectedY > Math.min(panelHeight * 0.42, 160) || velocity > 650);
-
-    if (shouldDismiss) {
-      setDismissedByDrag(true);
-      animate(dragY, panelHeight + 48, {
-        type: "spring",
-        visualDuration: 0.26,
-        bounce: 0,
-        velocity,
-      });
-      close();
-    } else {
-      animate(dragY, 0, {
-        ...SPRING_SHEET,
-        velocity,
-      });
-    }
-  };
-
   if (!mounted) return null;
 
   const hasHeader = Boolean(title || description || !hideClose);
 
   const dialog = (
-    <AnimatePresence onExitComplete={() => setDismissedByDrag(false)}>
+    <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           {/* Backdrop */}
           <motion.div
             onClick={close}
@@ -289,31 +150,21 @@ export function Sheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={FADE_FAST}
-            style={!isDesktop ? { opacity: backdropScaleOpacity } : undefined}
             className="absolute inset-0 cursor-default bg-black/30"
           />
 
-          {/* Outer transition wrapper (handles symmetric enter/exit without conflicting with dragY) */}
+          {/* Outer transition wrapper */}
           <motion.div
-            initial={
-              isDesktop
-                ? { opacity: 0, scale: 0.95, filter: "blur(6px)" }
-                : { y: "100%" }
-            }
-            animate={
-              isDesktop
-                ? { opacity: 1, scale: 1, filter: "blur(0px)" }
-                : { y: 0 }
-            }
-            exit={
-              isDesktop
-                ? { opacity: 0, scale: 0.96, filter: "blur(4px)", transition: { duration: 0.16, ease: [0.32, 0.72, 0, 1] } }
-                : dismissedByDrag
-                  ? { opacity: 0, transition: { duration: 0.22 } }
-                  : { y: "100%", transition: { duration: 0.26, ease: [0.32, 0.72, 0, 1] } }
-            }
-            transition={isDesktop ? SPRING_DEFAULT : SPRING_SHEET}
-            className="relative z-10 flex w-full justify-center sm:max-w-lg"
+            initial={{ opacity: 0, scale: 0.95, filter: "blur(6px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={{
+              opacity: 0,
+              scale: 0.96,
+              filter: "blur(4px)",
+              transition: { duration: 0.16, ease: [0.32, 0.72, 0, 1] },
+            }}
+            transition={SPRING_DEFAULT}
+            className="relative z-10 flex w-full max-w-lg justify-center"
           >
             {/* Panel */}
             <motion.div
@@ -323,32 +174,14 @@ export function Sheet({
               aria-labelledby={title ? titleId : undefined}
               aria-label={!title ? (ariaLabel ?? "Dialog") : undefined}
               tabIndex={-1}
-              style={!isDesktop ? { y: dragY } : undefined}
               className={clsx(
-                "relative flex max-h-[90dvh] w-full flex-col overflow-hidden bg-surface text-text shadow-float outline-none",
-                "rounded-t-[22px] sm:rounded-[20px]",
+                "relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden bg-surface text-text shadow-float outline-none sm:max-h-[90dvh]",
+                "rounded-[20px]",
                 className,
               )}
             >
-              {/* Drag handle (mobile only) */}
-              <div
-                className="flex shrink-0 touch-none justify-center pb-1 pt-2.5 sm:hidden"
-                onPointerDown={handleDragPointerDown}
-                onPointerMove={handleDragPointerMove}
-                onPointerUp={finishDrag}
-                onPointerCancel={finishDrag}
-              >
-                <span className="h-[5px] w-9 rounded-full bg-border-strong" aria-hidden="true" />
-              </div>
-
               {hasHeader && (
-                <div
-                  onPointerDown={handleDragPointerDown}
-                  onPointerMove={handleDragPointerMove}
-                  onPointerUp={finishDrag}
-                  onPointerCancel={finishDrag}
-                  className="flex shrink-0 touch-none items-start justify-between gap-3 px-5 pb-3 pt-1 sm:touch-auto sm:pt-5"
-                >
+                <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-5">
                   <div className="min-w-0">
                     {title && (
                       <h2 id={titleId} className="font-display text-[17px] text-text">
@@ -372,12 +205,12 @@ export function Sheet({
                 </div>
               )}
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
                 {children}
               </div>
 
               {footer && (
-                <div className="shrink-0 border-t-[0.5px] border-hairline bg-surface px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:pb-3">
+                <div className="shrink-0 border-t-[0.5px] border-hairline bg-surface px-5 pb-3 pt-3">
                   {footer}
                 </div>
               )}
