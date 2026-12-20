@@ -301,8 +301,8 @@ export function ScheduleView() {
           ariaLabel="Schedule view"
           size="sm"
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <AnimatePresence>
+        <div className="relative flex flex-wrap items-center gap-2">
+          <AnimatePresence mode="popLayout">
             {view === "month" && (
               <motion.button
                 key="show-classes"
