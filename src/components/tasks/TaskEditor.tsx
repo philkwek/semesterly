@@ -485,6 +485,7 @@ function TaskEditSheet({
       title={task ? "Edit task" : "New task"}
       className="sm:max-w-xl"
       footer={footer}
+      fullScreenOnMobile
     >
       <form
         id={formId}
