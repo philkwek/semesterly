@@ -28,13 +28,6 @@ export const SPRING_TACTILE: Transition = {
   bounce: 0.22,
 };
 
-/** iOS bottom sheet enter and snap-back spring. */
-export const SPRING_SHEET: Transition = {
-  type: "spring",
-  visualDuration: 0.36,
-  bounce: 0.06,
-};
-
 /** Momentum-driven spring for toasts and flick releases. */
 export const SPRING_MOMENTUM: Transition = {
   type: "spring",
