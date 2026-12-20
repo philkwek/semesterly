@@ -90,14 +90,13 @@ Scale (use these, not ad-hoc sizes):
 ## Motion
 
 - Spring physics via `motion/react` (`src/lib/motion.ts`) and `<MotionProvider>`:
-  - `SPRING_DEFAULT` (critically damped, `visualDuration: 0.34`, `bounce: 0`): tabs, nav pills, desktop dialogs, accordions, layout reflows.
+  - `SPRING_DEFAULT` (critically damped, `visualDuration: 0.34`, `bounce: 0`): tabs, nav pills, dialogs, accordions, layout reflows.
   - `SPRING_SNAPPY` (`visualDuration: 0.22`, `bounce: 0`): menus, popovers, chevrons, clear buttons, view crossfades.
   - `SPRING_TACTILE` (`visualDuration: 0.28`, `bounce: 0.22`): switches, checkmarks, accent swatches, FAB & tab icon pops.
-  - `SPRING_SHEET` (`visualDuration: 0.36`, `bounce: 0.06`): mobile bottom sheet enter and snap-back.
   - `SPRING_MOMENTUM` (`visualDuration: 0.34`, `bounce: 0.16`): momentum-driven toasts and flick releases.
 - Animate compositor-friendly properties (`transform`, `opacity`) and `stroke-dashoffset`.
 - Press: `pressable` utility (`100ms` instant pointer-down) or `whileTap` springs.
-- Sheets slide from the bottom on mobile with 1:1 Pointer Events drag-to-dismiss, rubber-banding (`rubberband()`), and velocity projection (`project()`); on desktop they materialize (scale + blur + fade) and exit symmetrically.
+- Sheeted modals (`Sheet`) are floating dialogs at every viewport: they materialize (scale + blur + fade) inset from the screen edges on mobile and centered on desktop, and exit symmetrically.
 - Menus and popovers scale from their trigger (`origin-top-right` etc.).
 - Reduced motion: handled globally by `<MotionConfig reducedMotion="user">` and `globals.css`.
 
