@@ -96,7 +96,7 @@ Scale (use these, not ad-hoc sizes):
   - `SPRING_MOMENTUM` (`visualDuration: 0.34`, `bounce: 0.16`): momentum-driven toasts and flick releases.
 - Animate compositor-friendly properties (`transform`, `opacity`) and `stroke-dashoffset`.
 - Press: `pressable` utility (`100ms` instant pointer-down) or `whileTap` springs.
-- Sheeted modals (`Sheet`) are floating dialogs at every viewport: they materialize (scale + blur + fade) inset from the screen edges on mobile and centered on desktop, and exit symmetrically.
+- Sheeted modals (`Sheet`) are floating dialogs at every viewport: they materialize (scale + blur + fade) inset from the screen edges on mobile and centered on desktop, and exit symmetrically. In an installed iOS web app with the default status bar, dialogs compensate for the status-bar strip so they stay centred on the physical screen. `fullScreenOnMobile` makes a dialog fill the mobile viewport edge-to-edge (used for the full task editor).
 - Menus and popovers scale from their trigger (`origin-top-right` etc.).
 - Reduced motion: handled globally by `<MotionConfig reducedMotion="user">` and `globals.css`.
 
