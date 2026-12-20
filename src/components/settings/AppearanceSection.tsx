@@ -142,6 +142,7 @@ export function AppearanceSection() {
             onChange={handleWeekStart}
             ariaLabel="Start week on"
             size="sm"
+            className="self-start"
           />
         </Field>
       </div>
