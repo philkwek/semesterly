@@ -424,7 +424,7 @@ export function CanvasSection() {
     >
       {total > 0 && (
         <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-          <p className="text-sm font-medium text-text">
+          <p className="text-[15px] font-medium text-text">
             {total} item{total === 1 ? "" : "s"} to review
           </p>
           <Button size="sm" onClick={() => setReviewOpen(true)}>

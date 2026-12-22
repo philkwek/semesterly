@@ -126,7 +126,7 @@ export function SemesterSection() {
                   <h3 className="font-display truncate text-[15px] text-text">
                     {semester.name}
                   </h3>
-                  <p className="mt-1 text-xs text-text-muted">
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
                     {semester.school} ·{" "}
                     <span className="num">{semester.teachingWeeks}</span>{" "}
                     teaching weeks

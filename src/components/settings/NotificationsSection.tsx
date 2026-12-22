@@ -430,18 +430,18 @@ export function NotificationsSection() {
             </div>
           )}
           {permission === "granted" && anyReminderEnabled && (
-            <p className="text-xs leading-relaxed text-text-muted">
+            <p className="text-[13px] leading-relaxed text-text-muted">
               Browser notifications are on.
             </p>
           )}
           {permission === "denied" && (
-            <p className="text-xs leading-relaxed text-text-muted">
+            <p className="text-[13px] leading-relaxed text-text-muted">
               Notifications are blocked for this site. Allow them in your
               browser settings to turn reminders back on.
             </p>
           )}
           {permission === "unsupported" && (
-            <p className="text-xs leading-relaxed text-text-muted">
+            <p className="text-[13px] leading-relaxed text-text-muted">
               This browser does not support notifications.
             </p>
           )}

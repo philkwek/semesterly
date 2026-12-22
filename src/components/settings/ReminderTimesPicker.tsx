@@ -164,7 +164,7 @@ function ReminderKindRow({ kind, offsets, onUpdate }: ReminderKindRowProps) {
   return (
     <div className="border-t border-hairline py-3">
       <div className="flex items-start gap-3">
-        <span className="w-[84px] shrink-0 pt-3 text-sm font-medium leading-tight text-text sm:pt-2">
+        <span className="w-[84px] shrink-0 pt-3 text-[13px] font-medium leading-tight text-text sm:pt-2">
           {label}
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
