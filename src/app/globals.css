@@ -463,3 +463,18 @@ html[data-note-heading-font="sans"] {
     scroll-behavior: auto !important;
   }
 }
+
+/* iOS pans fixed elements up over the page when the keyboard is open and the
+   user scrolls, so hide the tab bar and "+" button while a text field has focus. */
+@media (width < 64rem) {
+  body:has(
+      :is(
+        textarea,
+        [contenteditable="true"],
+        input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [type="color"])
+      ):not([readonly]):focus
+    )
+    [data-mobile-chrome] {
+    display: none;
+  }
+}

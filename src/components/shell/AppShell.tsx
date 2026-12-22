@@ -245,6 +245,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* ---------- Mobile floating "+" ---------- */}
       <motion.button
         type="button"
+        data-mobile-chrome
         onClick={() => openQuickAdd()}
         aria-label="New task"
         whileTap={{ scale: 0.88 }}
@@ -260,6 +261,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* ---------- Mobile bottom tab bar ---------- */}
       <nav
+        data-mobile-chrome
         aria-label="Primary"
         className="material fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-hairline pb-safe lg:hidden"
       >
