@@ -550,6 +550,81 @@ describe("mergeCanvas: events", () => {
   });
 });
 
+describe("mergeCanvas: user edits and deletions", () => {
+  const edit = (ref: string, patch: Partial<Task>): Task[] =>
+    mergeCanvas(makeResponse(), baseCtx()).toUpsert.map((task) =>
+      task.sourceRef === ref ? { ...task, ...patch } : task,
+    );
+
+  it("keeps an edited field while updating an unedited one", () => {
+    const existing = edit("canvas:assignment:1001", {
+      title: "My title",
+      userEdited: ["title"],
+    });
+    const resp = makeResponse({
+      assignments: [{ ...assignments[0], name: "Renamed", dueAt: "2027-01-22T15:59:00.000Z" }],
+      events: [],
+    });
+    const result = mergeCanvas(resp, baseCtx(existing));
+    expect(result.toUpsert).toHaveLength(1);
+    expect(result.toUpsert[0].title).toBe("My title");
+    expect(result.toUpsert[0].due).toBe("2027-01-22T15:59:00.000Z");
+  });
+
+  it("yields no upsert when only edited fields differ", () => {
+    const existing = edit("canvas:assignment:1001", {
+      title: "My title",
+      due: null,
+      moduleId: null,
+      userEdited: ["title", "due", "moduleId"],
+    });
+    const result = mergeCanvas(makeResponse(), baseCtx(existing));
+    expect(result.toUpsert).toEqual([]);
+    expect(result.stats).toEqual({ created: 0, updated: 0, unchanged: 6 });
+  });
+
+  it("protects an event's start and allDay when due was edited", () => {
+    const existing = edit("canvas:event:evt-1", {
+      due: "2027-03-01T00:00:00+08:00",
+      start: "2027-03-01T00:00:00+08:00",
+      allDay: true,
+      userEdited: ["due"],
+    });
+    const result = mergeCanvas(makeResponse(), baseCtx(existing));
+    expect(result.toUpsert).toEqual([]);
+  });
+
+  it("still marks an edited task done when submitted", () => {
+    const existing = edit("canvas:assignment:1002", {
+      title: "My quiz",
+      status: "todo",
+      completedAt: null,
+      userEdited: ["title"],
+    });
+    const result = mergeCanvas(makeResponse(), baseCtx(existing));
+    const quiz = taskByRef(result.toUpsert, "canvas:assignment:1002");
+    expect(quiz.status).toBe("done");
+    expect(quiz.title).toBe("My quiz");
+  });
+
+  it("does not recreate an excluded assignment or event", () => {
+    const excludedRefs = ["canvas:assignment:1001", "canvas:event:evt-1"];
+    const result = mergeCanvas(makeResponse(), baseCtx([], { excludedRefs }));
+    expect(result.stats).toEqual({ created: 4, updated: 0, unchanged: 0 });
+    expect(result.toUpsert.map((t) => t.sourceRef)).not.toContain(excludedRefs[0]);
+    expect(result.toUpsert.map((t) => t.sourceRef)).not.toContain(excludedRefs[1]);
+  });
+
+  it("still updates an excluded ref that has an existing task", () => {
+    const existing = edit("canvas:assignment:1001", { title: "Old title" });
+    const result = mergeCanvas(
+      makeResponse(),
+      baseCtx(existing, { excludedRefs: ["canvas:assignment:1001"] }),
+    );
+    expect(taskByRef(result.toUpsert, "canvas:assignment:1001").title).toBe("Problem Set 1");
+  });
+});
+
 describe("mergeCanvas: unrelated tasks", () => {
   it("leaves tasks that are not in the Canvas payload untouched", () => {
     const userTask: Task = {

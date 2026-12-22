@@ -125,7 +125,7 @@ function sanitizeCourseMap(
 
 export function useCanvasSync(): UseCanvasSyncValue {
   const data = useData();
-  const { semester, modules, allModules, tasks } = useSemester();
+  const { semester, modules, allModules } = useSemester();
   const { settings, bulkUpsertTasks, updateSettings } = data;
   const ai = useAiAvailable();
   const watcher = useAnnouncementWatcher();
@@ -133,6 +133,12 @@ export function useCanvasSync(): UseCanvasSyncValue {
   const [syncing, setSyncing] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<CanvasSyncResult | null>(null);
+
+  // Read after the fetch, so tasks edited or deleted mid-sync are respected.
+  const latestRef = useRef({ tasks: data.tasks, excludedRefs: settings.canvas.excludedRefs });
+  useEffect(() => {
+    latestRef.current = { tasks: data.tasks, excludedRefs: settings.canvas.excludedRefs };
+  }, [data.tasks, settings.canvas.excludedRefs]);
 
   const sync = useCallback(
     async (overrides?: Partial<CanvasSettings>): Promise<CanvasSyncStats | null> => {
@@ -185,6 +191,8 @@ export function useCanvasSync(): UseCanvasSyncValue {
         }
 
         const mergeInput = filterIgnoredItems(raw, courseMap);
+        const latest = latestRef.current;
+        const tasks = latest.tasks.filter((t) => t.semesterId === semester.id);
         const { toUpsert, stats } = mergeCanvas(mergeInput, {
           semesterId: semester.id,
           modules,
@@ -192,6 +200,7 @@ export function useCanvasSync(): UseCanvasSyncValue {
           courseMap,
           includeEvents,
           now: new Date(),
+          excludedRefs: latest.excludedRefs,
         });
 
         await bulkUpsertTasks(toUpsert);
@@ -234,7 +243,6 @@ export function useCanvasSync(): UseCanvasSyncValue {
       semester,
       modules,
       allModules,
-      tasks,
       bulkUpsertTasks,
       updateSettings,
       ai.enabled,

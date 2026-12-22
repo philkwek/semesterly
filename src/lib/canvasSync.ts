@@ -66,6 +66,8 @@ export interface MergeCanvasContext {
   courseMap?: Record<string, ID>;
   includeEvents: boolean;
   now: Date;
+  /** sourceRefs the user deleted; never recreated. */
+  excludedRefs?: string[];
 }
 
 export interface MergeCanvasResult {
@@ -76,8 +78,10 @@ export interface MergeCanvasResult {
 /**
  * Merges Canvas assignments (and optionally calendar events) into tasks.
  * Existing tasks are matched by sourceRef and keep user-controlled fields
- * (id, status, focusDate, subtasks, notes, priority, reminder, createdAt) —
- * except that a submitted assignment marks the task done.
+ * (id, status, focusDate, subtasks, notes, priority, reminder, createdAt) and
+ * any field listed in `userEdited` ("due" also covers `start` and `allDay`) —
+ * except that a submitted assignment marks the task done. Refs in
+ * `excludedRefs` with no existing task are skipped.
  */
 export function mergeCanvas(
   resp: CanvasSyncResponse,
@@ -96,6 +100,7 @@ export function mergeCanvas(
     return courseToModule.get(courseId) ?? null;
   };
 
+  const excluded = new Set(ctx.excludedRefs);
   const byRef = new Map<string, Task>();
   for (const task of ctx.tasks) {
     if (task.sourceRef && !byRef.has(task.sourceRef)) byRef.set(task.sourceRef, task);
@@ -111,6 +116,7 @@ export function mergeCanvas(
     const due = assignment.dueAt ?? null;
 
     if (!prev) {
+      if (excluded.has(ref)) continue;
       const submitted = assignment.submitted;
       const task: Task = {
         id: idFromSourceRef(ref),
@@ -137,17 +143,18 @@ export function mergeCanvas(
     }
 
     const next: Task = { ...prev };
+    const edited = new Set(prev.userEdited);
     let changed = false;
 
-    if ((prev.title ?? "") !== title) {
+    if (!edited.has("title") && (prev.title ?? "") !== title) {
       next.title = title;
       changed = true;
     }
-    if ((prev.due ?? null) !== due) {
+    if (!edited.has("due") && (prev.due ?? null) !== due) {
       next.due = due;
       changed = true;
     }
-    if ((prev.moduleId ?? null) !== moduleId) {
+    if (!edited.has("moduleId") && (prev.moduleId ?? null) !== moduleId) {
       next.moduleId = moduleId;
       changed = true;
     }
@@ -179,6 +186,7 @@ export function mergeCanvas(
       const allDay = event.allDay;
 
       if (!prev) {
+        if (excluded.has(ref)) continue;
         const task: Task = {
           id: idFromSourceRef(ref),
           semesterId: ctx.semesterId,
@@ -204,25 +212,26 @@ export function mergeCanvas(
       }
 
       const next: Task = { ...prev };
+      const edited = new Set(prev.userEdited);
       let changed = false;
 
-      if ((prev.title ?? "") !== title) {
+      if (!edited.has("title") && (prev.title ?? "") !== title) {
         next.title = title;
         changed = true;
       }
-      if ((prev.due ?? null) !== due) {
+      if (!edited.has("due") && (prev.due ?? null) !== due) {
         next.due = due;
         changed = true;
       }
-      if ((prev.start ?? null) !== start) {
+      if (!edited.has("due") && (prev.start ?? null) !== start) {
         next.start = start;
         changed = true;
       }
-      if (prev.allDay !== allDay) {
+      if (!edited.has("due") && prev.allDay !== allDay) {
         next.allDay = allDay;
         changed = true;
       }
-      if ((prev.moduleId ?? null) !== moduleId) {
+      if (!edited.has("moduleId") && (prev.moduleId ?? null) !== moduleId) {
         next.moduleId = moduleId;
         changed = true;
       }
