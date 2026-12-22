@@ -39,6 +39,9 @@ const NAV_ITEMS: NavItem[] = [
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => !item.mobileHidden);
 
+/** Pages that show the mobile floating "+" (Today and Tasks). */
+const FLOATING_ADD_PATHS = ["/", "/tasks"];
+
 function isActivePath(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
   if (href === "/") return pathname === "/";
@@ -243,21 +246,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* ---------- Mobile floating "+" ---------- */}
-      <motion.button
-        type="button"
-        data-mobile-chrome
-        onClick={() => openQuickAdd()}
-        aria-label="New task"
-        whileTap={{ scale: 0.88 }}
-        transition={SPRING_TACTILE}
-        className={clsx(
-          "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full",
-          "bg-ink text-ink-fg shadow-float",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg lg:hidden",
-        )}
-      >
-        <Plus className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
-      </motion.button>
+      {pathname && FLOATING_ADD_PATHS.includes(pathname) && (
+        <motion.button
+          type="button"
+          data-mobile-chrome
+          onClick={() => openQuickAdd()}
+          aria-label="New task"
+          whileTap={{ scale: 0.88 }}
+          transition={SPRING_TACTILE}
+          className={clsx(
+            "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full",
+            "bg-ink text-ink-fg shadow-float",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg lg:hidden",
+          )}
+        >
+          <Plus className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
+        </motion.button>
+      )}
 
       {/* ---------- Mobile bottom tab bar ---------- */}
       <nav
