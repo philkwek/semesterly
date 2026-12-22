@@ -24,3 +24,11 @@ export type { MarkdownEditorProps } from "./MarkdownEditor";
 
 export { ModuleNotepad } from "./ModuleNotepad";
 export type { ModuleNotepadProps } from "./ModuleNotepad";
+
+export { NotesList } from "./NotesList";
+export type { NotesListProps } from "./NotesList";
+
+export { useCreateNote } from "./useCreateNote";
+export type { CreateNoteInput, UseCreateNoteResult } from "./useCreateNote";
+
+export { noteExcerpt } from "./noteText";
