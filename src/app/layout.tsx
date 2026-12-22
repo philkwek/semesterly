@@ -54,7 +54,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem("semesterly:them
 
 // iOS Safari ignores user-scalable=no for accessibility, so also cancel its
 // proprietary pinch gesture events and double-tap zoom. CSS touch-action handles the rest.
-const zoomGuardScript = `(function(){var p=function(e){e.preventDefault();};["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,p,{passive:false});});var last=0,lx=0,ly=0;document.addEventListener("touchend",function(e){var t=e.changedTouches&&e.changedTouches[0];if(!t)return;var now=Date.now(),dx=t.clientX-lx,dy=t.clientY-ly;if(now-last<=300&&dx*dx+dy*dy<900){e.preventDefault();}last=now;lx=t.clientX;ly=t.clientY;},{passive:false});})();`;
+const zoomGuardScript = `(function(){var p=function(e){e.preventDefault();};["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,p,{passive:false});});var last=0,lx=0,ly=0;document.addEventListener("touchend",function(e){var t=e.changedTouches&&e.changedTouches[0];if(!t)return;var now=Date.now(),dx=t.clientX-lx,dy=t.clientY-ly;if(now-last<=300&&dx*dx+dy*dy<900&&!(e.target.closest&&e.target.closest("button,a,input,select,textarea,label,[role=button]"))){e.preventDefault();}last=now;lx=t.clientX;ly=t.clientY;},{passive:false});})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

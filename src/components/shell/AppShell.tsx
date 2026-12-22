@@ -67,8 +67,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const pressedHrefRef = useRef<string | null>(null);
 
-  // Ignore a pending highlight as soon as the pathname moves away from the
-  // route it was started on, so the real pathname takes over immediately.
+  // Drop a pending highlight as soon as the pathname moves away from the route
+  // it was started on, so it cannot come back after browser Back.
+  if (pendingNav && pendingNav.fromPath !== pathname) setPendingNav(null);
   const highlightedPath =
     pendingNav && pendingNav.fromPath === pathname ? pendingNav.href : pathname;
 
@@ -141,6 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (event.key !== "n" && event.key !== "N") return;
       if (isTypingTarget(event.target)) return;
       if (event.repeat) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       event.preventDefault();
       openQuickAdd();
     };
