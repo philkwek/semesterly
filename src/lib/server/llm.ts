@@ -261,13 +261,11 @@ async function completeRaw(
     body: JSON.stringify(payload),
   };
 
-  const remainingForFirst = deadline - Date.now();
-  const firstBudget = Math.max(1, Math.floor(remainingForFirst * 0.6));
   const first = await attemptCompletion(
     fetchImpl,
     url,
     init,
-    firstBudget,
+    Math.max(1, deadline - Date.now()),
     opts.signal,
   );
   if (first.ok) return first.content ?? "";

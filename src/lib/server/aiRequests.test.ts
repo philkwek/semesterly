@@ -33,7 +33,7 @@ describe("parseSemesterContext", () => {
       expect(parseSemesterContext(cloneSem({ school }))?.school).toBe(school);
     }
     expect(parseSemesterContext(cloneSem({ teachingWeeks: 1, recessAfterWeek: 0, examWeeks: 0 }))).not.toBeNull();
-    expect(parseSemesterContext(cloneSem({ teachingWeeks: 30, recessAfterWeek: 30, examWeeks: 6 }))).not.toBeNull();
+    expect(parseSemesterContext(cloneSem({ teachingWeeks: 30, recessAfterWeek: 30, examWeeks: 12 }))).not.toBeNull();
     expect(parseSemesterContext(cloneSem({ recessAfterWeek: 13 }))).not.toBeNull();
   });
 
@@ -78,9 +78,9 @@ describe("parseSemesterContext", () => {
     expect(parseSemesterContext(cloneSem({ hasReadingWeek: undefined }))).toBeNull();
   });
 
-  it("enforces examWeeks 0..6 integers", () => {
+  it("enforces examWeeks 0..12 integers", () => {
     expect(parseSemesterContext(cloneSem({ examWeeks: -1 }))).toBeNull();
-    expect(parseSemesterContext(cloneSem({ examWeeks: 7 }))).toBeNull();
+    expect(parseSemesterContext(cloneSem({ examWeeks: 13 }))).toBeNull();
     expect(parseSemesterContext(cloneSem({ examWeeks: 1.5 }))).toBeNull();
     expect(parseSemesterContext(cloneSem({ examWeeks: "2" }))).toBeNull();
   });
@@ -334,12 +334,12 @@ describe("parseOutlineRequest", () => {
     });
   });
 
-  it("rejects missing, blank, non-string or overlong moduleName", () => {
-    for (const moduleName of [undefined, null, 12, "", "   ", "A".repeat(101)]) {
+  it("rejects a missing, blank or non-string moduleName and truncates a long one", () => {
+    for (const moduleName of [undefined, null, 12, "", "   "]) {
       const result = parseOutlineRequest(validRaw({ moduleName }));
       expect("error" in result && result.error).toBe("invalid_input");
     }
-    expect(parseOutlineRequest(validRaw({ moduleName: "A".repeat(100) }))).toMatchObject({
+    expect(parseOutlineRequest(validRaw({ moduleName: "A".repeat(101) }))).toMatchObject({
       value: { moduleName: "A".repeat(100) },
     });
   });

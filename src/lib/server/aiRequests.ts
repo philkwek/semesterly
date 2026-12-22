@@ -20,7 +20,7 @@ export const MAX_MODULES = 60;
 export const MAX_MODULE_FIELD_CHARS = 100;
 const MAX_SEMESTER_NAME_CHARS = 120;
 const MAX_TEACHING_WEEKS = 30;
-const MAX_EXAM_WEEKS = 6;
+const MAX_EXAM_WEEKS = 12;
 const MAX_PAGE_NUMBER = 2000;
 const SCHOOLS: readonly School[] = ["NUS", "NTU", "SMU", "Other"];
 const IMAGE_PREFIXES = ["data:image/jpeg;base64,", "data:image/png;base64,"] as const;
@@ -205,11 +205,8 @@ export function parseOutlineRequest(raw: unknown): ParseResult<OutlineRequest> {
     return invalidInput(`moduleCode must be at most ${MAX_MODULE_FIELD_CHARS} characters`);
   }
 
-  const moduleName = nonBlankString(raw.moduleName);
+  const moduleName = cleanSingleLine(raw.moduleName, MAX_MODULE_FIELD_CHARS);
   if (!moduleName) return invalidInput("moduleName must be a non-blank string");
-  if (moduleName.length > MAX_MODULE_FIELD_CHARS) {
-    return invalidInput(`moduleName must be at most ${MAX_MODULE_FIELD_CHARS} characters`);
-  }
 
   const semester = parseSemesterContext(raw.semester);
   if (!semester) return invalidInput("semester is required and must be valid");

@@ -175,13 +175,30 @@ describe("chatText", () => {
     }
   });
 
-  it("retries a timeout once then throws", async () => {
+  it("gives the first attempt the whole time budget", async () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fetchImpl, calls } = makeFetch(
+      () => new Promise<Response>((resolve) => setTimeout(() => resolve(completion("slow")), 45_000)),
+    );
+    const reply = chatText(baseOpts({ fetchImpl, timeoutMs: 55_000 })).catch(() => "failed");
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(await reply).toBe("slow");
+    expect(calls).toHaveLength(1);
+    spy.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("does not retry a timeout that used the whole budget", async () => {
+    vi.useFakeTimers();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { fetchImpl, calls } = makeFetch(() => new Promise<Response>(() => {}));
-    const error = await captureError(chatText(baseOpts({ fetchImpl, timeoutMs: 50 })));
-    expect(error.status).toBeNull();
-    expect(calls).toHaveLength(2);
+    const error = captureError(chatText(baseOpts({ fetchImpl, timeoutMs: 50 })));
+    await vi.advanceTimersByTimeAsync(50);
+    expect((await error).status).toBeNull();
+    expect(calls).toHaveLength(1);
     spy.mockRestore();
+    vi.useRealTimers();
   });
 
   it("never leaks the API key in thrown errors or console.error", async () => {
