@@ -325,6 +325,16 @@ Dynamic strings are shown with `{}` placeholders.
 - Clip toggle: `Show more`, `Show less`
 - Editor and empty placeholder: `Add notes`; aria: `Notepad`
 
+**`src/components/notes/MarkdownEditor.tsx`**
+- Mode tabs: `Write`, `Preview`; aria: `Note mode`
+
+**`src/components/notes/FormatToolbar.tsx`**
+- Toolbar aria: `Formatting`
+- Buttons (aria and tooltip): `Bold`, `Italic`, `Strikethrough`, `Heading 1`, `Heading 2`, `Heading 3`, `Bullet list`, `Numbered list`, `Task list`, `Quote`, `Inline code`, `Code block`, `Link`
+
+**`src/components/notes/livePreview.ts`**
+- Checkbox aria: `Mark as done`, `Mark as not done`
+
 **`src/components/notes/NotesList.tsx`**
 - Group header: `Notes`
 - Button: `New note`
