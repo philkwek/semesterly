@@ -462,3 +462,28 @@ describe("runAnnouncementWatcher", () => {
     expect(result.added).toBe(1);
   });
 });
+
+describe("runAnnouncementWatcher with a course set to not linked", () => {
+  it("sends no module for it", async () => {
+    const modules: (string | null)[] = [];
+    await runAnnouncementWatcher(
+      [makeAnnouncement()],
+      {
+        seen: [],
+        inbox: [],
+        courseMap: { "100": "" },
+        modules: [makeModule({ canvasCourseId: 100 })],
+        tasks: [],
+        semester: SEM,
+        now: NOW,
+      },
+      {
+        post: async (req) => {
+          modules.push(req.moduleCode);
+          return { changes: [] };
+        },
+      },
+    );
+    expect(modules).toEqual([null]);
+  });
+});

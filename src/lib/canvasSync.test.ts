@@ -321,7 +321,7 @@ describe("mergeCanvas: creating tasks", () => {
       title: "Public Holiday",
       kind: "event",
       moduleId: null,
-      due: "2027-02-08T00:00:00+08:00",
+      due: "2027-02-08T23:59:00+08:00",
       start: "2027-02-08T00:00:00+08:00",
       allDay: true,
     });
@@ -1062,5 +1062,57 @@ describe("mergeCanvas: pending list and linked tasks", () => {
     expect(result.pendingUpsert).toHaveLength(1);
     expect(result.pendingUpsert[0].ref).toBe("canvas:assignment:1001");
     expect(result.stats.added).toBe(1);
+  });
+});
+
+describe("mergeCanvas: semester dates, all-day events and unlinked courses", () => {
+  const semester: Semester = {
+    id: "sem-1",
+    name: "AY26/27 Sem 2",
+    school: "NUS",
+    startDate: "2027-01-11",
+    teachingWeeks: 13,
+    recessAfterWeek: 6,
+    hasReadingWeek: true,
+    examWeeks: 2,
+    createdAt: "2026-12-01T00:00:00+08:00",
+  };
+  const dated = (dueAt: string | null) =>
+    makeResponse({ assignments: [{ ...assignments[0], dueAt }], events: [] });
+
+  it("skips new items dated outside the semester and its margin", () => {
+    const added = (dueAt: string | null) =>
+      mergeCanvas(dated(dueAt), baseCtx([], { semester })).stats.added;
+    expect(added("2027-01-04T12:00:00+08:00")).toBe(1);
+    expect(added("2027-01-03T12:00:00+08:00")).toBe(0);
+    expect(added("2027-08-20T12:00:00+08:00")).toBe(0);
+    expect(added(null)).toBe(1);
+  });
+
+  it("moves an unedited waiting item to the semester its date falls in", () => {
+    const [waiting] = mergeCanvas(dated("2027-01-20T12:00:00+08:00"), baseCtx()).pendingUpsert;
+    const old = { ...waiting, semesterId: "sem-0" };
+    const move = (item: typeof old) =>
+      mergeCanvas(dated("2027-01-20T12:00:00+08:00"), baseCtx([], { semester, pending: [item] }));
+    expect(move(old).pendingUpsert).toMatchObject([{ id: old.id, semesterId: "sem-1" }]);
+    expect(move(old).pendingRemove).toEqual([]);
+    expect(move({ ...old, userEdited: ["title"] }).pendingUpsert).toEqual([]);
+  });
+
+  it("makes all-day events due at 23:59 on their last day", () => {
+    const due = (endAt: string | null) =>
+      mergeCanvas(
+        makeResponse({ assignments: [], events: [{ ...events[1], endAt }] }),
+        baseCtx(),
+      ).pendingUpsert[0].due;
+    const lastMinute = "2027-02-08T23:59:00+08:00";
+    expect(due(null)).toBe(lastMinute);
+    expect(due("2027-02-08T00:00:00+08:00")).toBe(lastMinute);
+    expect(due("2027-02-09T00:00:00+08:00")).toBe(lastMinute);
+    expect(due("2027-02-07T16:00:00Z")).toBe(lastMinute);
+  });
+
+  it("does not auto-match a course set to not linked", () => {
+    expect(matchCourseToModule(courses[0], modules, { "101": "" })).toBeNull();
   });
 });

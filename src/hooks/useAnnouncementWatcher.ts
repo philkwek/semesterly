@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useData } from "@/data/provider";
+import { computeSemesterView } from "@/data/semesterContext";
 import { useAiAvailable } from "@/hooks/useAiAvailable";
-import { useSemester } from "@/hooks/useSemester";
 import {
   appendSeen,
   buildSuggestions,
@@ -197,46 +197,16 @@ export interface UseAnnouncementWatcherValue {
 }
 
 /**
- * React wrapper around runAnnouncementWatcher. Keeps the latest settings,
- * modules, tasks, pending items and semester in refs so a long-running
- * analysis never writes stale settings back, and merges new suggestions into
- * the latest inbox.
+ * React wrapper around runAnnouncementWatcher. Reads the store when it needs it,
+ * so a long-running analysis never writes stale settings back, and merges new
+ * suggestions into the latest inbox.
  */
 export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
   const data = useData();
-  const { semester, modules, tasks } = useSemester();
-  const ai = useAiAvailable();
-  const { settings, updateSettings } = data;
+  const { allowed } = useAiAvailable();
+  const { getSnapshot, updateSettings } = data;
 
   const [running, setRunning] = useState(false);
-
-  const pending = useMemo(
-    () =>
-      semester
-        ? data.canvasPending.filter((item) => item.semesterId === semester.id)
-        : [],
-    [data.canvasPending, semester],
-  );
-
-  const latestRef = useRef({
-    canvas: settings.canvas,
-    modules,
-    tasks,
-    pending,
-    semester,
-    aiEnabled: ai.enabled,
-  });
-
-  useEffect(() => {
-    latestRef.current = {
-      canvas: settings.canvas,
-      modules,
-      tasks,
-      pending,
-      semester,
-      aiEnabled: ai.enabled,
-    };
-  }, [settings.canvas, modules, tasks, pending, semester, ai.enabled]);
 
   const analyse = useCallback(
     async (
@@ -249,23 +219,27 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
       },
     ): Promise<number> => {
       if (watcherRunning) return 0;
-      const current = latestRef.current;
-      if (!current.aiEnabled || announcements.length === 0) return 0;
+      const snapshot = getSnapshot();
+      if (!allowed || !snapshot.settings.ai.enabled || announcements.length === 0) return 0;
+      const view = computeSemesterView({ ...data, ...snapshot }, new Date());
+      const canvas = snapshot.settings.canvas;
 
       watcherRunning = true;
       setRunning(true);
       try {
-        const startInbox = current.canvas.announcementInbox;
+        const startInbox = canvas.announcementInbox;
         const result = await runAnnouncementWatcher(
           announcements,
           {
-            seen: current.canvas.seenAnnouncementIds,
+            seen: canvas.seenAnnouncementIds,
             inbox: startInbox,
-            courseMap: opts?.courseMap ?? current.canvas.courseMap ?? {},
-            modules: current.modules,
-            tasks: opts?.tasks ?? current.tasks,
-            pending: opts?.pending ?? current.pending,
-            semester: current.semester,
+            courseMap: opts?.courseMap ?? canvas.courseMap ?? {},
+            modules: view.modules,
+            tasks: opts?.tasks ?? view.tasks,
+            pending:
+              opts?.pending ??
+              snapshot.canvasPending.filter((item) => item.semesterId === view.semester?.id),
+            semester: view.semester,
             now: new Date(),
             force: opts?.force,
           },
@@ -282,7 +256,7 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
         const newSuggestions = result.inbox.filter(
           (suggestion) => !startIds.has(suggestion.id),
         );
-        const latestCanvas = latestRef.current.canvas;
+        const latestCanvas = getSnapshot().settings.canvas;
         const seen = appendSeen(latestCanvas.seenAnnouncementIds, result.seen);
         const inbox = mergeInbox(latestCanvas.announcementInbox, newSuggestions);
 
@@ -292,21 +266,13 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
             announcementInbox: inbox,
           },
         });
-        latestRef.current = {
-          ...latestRef.current,
-          canvas: {
-            ...latestCanvas,
-            seenAnnouncementIds: seen,
-            announcementInbox: inbox,
-          },
-        };
         return result.added;
       } finally {
         watcherRunning = false;
         setRunning(false);
       }
     },
-    [updateSettings],
+    [allowed, data, getSnapshot, updateSettings],
   );
 
   return useMemo(() => ({ analyse, running }), [analyse, running]);

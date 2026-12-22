@@ -176,8 +176,8 @@ export function CanvasPanel() {
   function handleCourseChange(courseId: number, value: string) {
     const nextMap: Record<string, ID> = { ...courseMap };
     const key = String(courseId);
-    if (value === "") delete nextMap[key];
-    else nextMap[key] = value;
+    // "" is kept: it stops the next sync from linking the course again.
+    nextMap[key] = value;
     data
       .updateSettings({ canvas: { courseMap: nextMap } })
       .catch((error: unknown) => {
@@ -214,7 +214,7 @@ export function CanvasPanel() {
 
   function resolveCourseValue(course: CanvasCourseDTO): string {
     const override = courseMap[String(course.id)];
-    if (override === IGNORE_COURSE) return IGNORE_COURSE;
+    if (override === IGNORE_COURSE || override === "") return override;
     if (override && modules.some((m) => m.id === override)) return override;
     const auto = matchCourseToModule(course, modules, undefined);
     return auto ?? "";

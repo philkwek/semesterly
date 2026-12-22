@@ -8,10 +8,13 @@ import type {
   ID,
   ISODateTime,
   Module,
+  Semester,
   SyncedTaskField,
   Task,
   TaskKind,
 } from "@/lib/types";
+import { semesterEnd } from "@/lib/academic";
+import { calendarDayDiff, combineDateTime, parseISODate, startOfDay, toISODate } from "@/lib/dates";
 import { idFromSourceRef } from "@/lib/id";
 
 /** Special courseMap value: skip this Canvas course's assignments, events and announcements. */
@@ -39,10 +42,9 @@ export function matchCourseToModule(
   modules: Module[],
   courseMap?: Record<string, ID>,
 ): ID | null {
-  if (courseMap) {
-    const override = courseMap[String(course.id)];
-    if (override) return override;
-  }
+  // An empty string is the user's "Not linked", so it must not auto-match.
+  const override = courseMap?.[String(course.id)];
+  if (override !== undefined) return override || null;
 
   const byCanvasId = modules.find((m) => m.canvasCourseId === course.id);
   if (byCanvasId) return byCanvasId.id;
@@ -71,6 +73,8 @@ export interface CanvasMergeStats {
 
 export interface MergeCanvasContext {
   semesterId: ID;
+  /** The active semester. New items dated well outside it are left for theirs. */
+  semester?: Semester;
   modules: Module[];
   /** Tasks of every semester: Canvas also returns other semesters' courses. */
   tasks: Task[];
@@ -108,6 +112,25 @@ interface CanvasItem {
   submitted: boolean;
 }
 
+const SEMESTER_MARGIN_DAYS = 7;
+
+function outsideSemester(due: ISODateTime, semester: Semester): boolean {
+  const date = new Date(due);
+  return (
+    calendarDayDiff(parseISODate(semester.startDate), date) < -SEMESTER_MARGIN_DAYS ||
+    calendarDayDiff(semesterEnd(semester), date) > SEMESTER_MARGIN_DAYS
+  );
+}
+
+/** 23:59 on the last day of an all-day event. Canvas may end it at the next midnight. */
+function allDayDue(startAt: ISODateTime, endAt: ISODateTime | null): ISODateTime {
+  let end = new Date(endAt ?? startAt);
+  if (end > new Date(startAt) && end.getTime() === startOfDay(end).getTime()) {
+    end = new Date(end.getTime() - 1);
+  }
+  return combineDateTime(toISODate(end), "23:59");
+}
+
 function readItems(
   resp: CanvasSyncResponse,
   ctx: Pick<MergeCanvasContext, "modules" | "courseMap" | "includeEvents">,
@@ -139,7 +162,10 @@ function readItems(
         title: event.title,
         notes: "",
         kind: "event",
-        due: event.endAt ?? event.startAt,
+        due:
+          event.allDay && event.startAt
+            ? allDayDue(event.startAt, event.endAt)
+            : event.endAt ?? event.startAt,
         allDay: event.allDay,
         start: event.startAt,
         submitted: false,
@@ -258,6 +284,8 @@ function refreshPending(
  * - Pending items are refreshed, except for fields the user edited. Those gone
  *   from Canvas are dropped unless edited.
  * - Refs in `excludedRefs`, and refs already used in another semester, are skipped.
+ * - New items dated outside the semester are skipped. An unedited item waiting in
+ *   another semester moves to this one when its date falls inside it.
  */
 export function mergeCanvas(
   resp: CanvasSyncResponse,
@@ -314,12 +342,20 @@ export function mergeCanvas(
     if (excluded.has(item.ref)) continue;
 
     const waiting = pendingByRef.get(item.ref);
+    const outside =
+      item.due !== null && ctx.semester !== undefined && outsideSemester(item.due, ctx.semester);
     if (!waiting) {
+      if (outside) continue;
       pendingUpsert.set(item.ref, newPending(item, ctx.semesterId, nowIso));
       stats.added++;
     } else if (waiting.semesterId === ctx.semesterId) {
       const next = refreshPending(waiting, item, nowIso);
       if (next) pendingUpsert.set(item.ref, next);
+    } else if (ctx.semester && item.due !== null && !outside && !waiting.userEdited?.length) {
+      const moved = { ...waiting, semesterId: ctx.semesterId, updatedAt: nowIso };
+      // The duplicate check compared it with the other semester's tasks.
+      delete moved.similar;
+      pendingUpsert.set(item.ref, refreshPending(moved, item, nowIso) ?? moved);
     }
   }
 

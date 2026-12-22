@@ -91,7 +91,7 @@ export const AI_LIMITS = {
   /** Announcements analysed per Canvas sync; the rest wait for the next sync. */
   announcementsPerSync: 6,
   /** Seen announcement ids kept in settings. */
-  seenAnnouncementsMax: 300,
+  seenAnnouncementsMax: 2000,
   /** Pending suggestions kept in the inbox. */
   inboxMax: 30,
 } as const;

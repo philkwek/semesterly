@@ -16,12 +16,10 @@ import {
 import { toISODate } from "@/lib/dates";
 import type {
   CanvasCourseDTO,
-  CanvasPendingItem,
   CanvasSettings,
   CanvasSyncResponse,
   ID,
   Module,
-  Task,
 } from "@/lib/types";
 
 /** Re-exported for existing imports; lives in canvasSync with the merge. */
@@ -117,24 +115,24 @@ export function withAutoMatches(
 }
 
 /**
- * Drops courseMap entries that point at modules which no longer exist (e.g.
- * after a module was deleted). "__ignore__" markers and valid module ids stay.
+ * Drops courseMap entries that point outside `validModuleIds` (e.g. after a
+ * module was deleted). "__ignore__" and "" (not linked) markers stay.
  */
-function sanitizeCourseMap(
+export function sanitizeCourseMap(
   courseMap: Record<string, ID>,
   validModuleIds: Set<ID>,
 ): Record<string, ID> {
   const next: Record<string, ID> = {};
   for (const [key, value] of Object.entries(courseMap)) {
-    if (value === IGNORE_COURSE || validModuleIds.has(value)) next[key] = value;
+    if (value === IGNORE_COURSE || value === "" || validModuleIds.has(value)) next[key] = value;
   }
   return next;
 }
 
 export function useCanvasSync(): UseCanvasSyncValue {
   const data = useData();
-  const { semester, modules, allModules } = useSemester();
-  const { settings, bulkUpsertTasks, saveCanvasPending, updateSettings } = data;
+  const { semester } = useSemester();
+  const { getSnapshot, bulkUpsertTasks, saveCanvasPending, updateSettings } = data;
   const ai = useAiAvailable();
   const watcher = useAnnouncementWatcher();
   const similar = useSimilarTasks();
@@ -144,23 +142,9 @@ export function useCanvasSync(): UseCanvasSyncValue {
   const [lastError, setLastError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<CanvasSyncResult | null>(null);
 
-  // Read after the fetch, so tasks edited or deleted mid-sync are respected.
-  const latestRef = useRef({
-    tasks: data.tasks,
-    canvasPending: data.canvasPending,
-    excludedRefs: settings.canvas.excludedRefs,
-  });
-  useEffect(() => {
-    latestRef.current = {
-      tasks: data.tasks,
-      canvasPending: data.canvasPending,
-      excludedRefs: settings.canvas.excludedRefs,
-    };
-  }, [data.tasks, data.canvasPending, settings.canvas.excludedRefs]);
-
   const sync = useCallback(
     async (overrides?: Partial<CanvasSettings>): Promise<CanvasSyncStats | null> => {
-      const canvas: CanvasSettings = { ...settings.canvas, ...overrides };
+      const canvas: CanvasSettings = { ...getSnapshot().settings.canvas, ...overrides };
       const token = canvas.token?.trim() ?? "";
       const baseUrl = canvas.baseUrl?.trim() || DEFAULT_CANVAS_URL;
 
@@ -173,11 +157,6 @@ export function useCanvasSync(): UseCanvasSyncValue {
         return null;
       }
 
-      const validModuleIds = new Set<ID>(allModules.map((mod) => mod.id));
-      const courseMap: Record<string, ID> = sanitizeCourseMap(
-        canvas.courseMap ?? {},
-        validModuleIds,
-      );
       const includeEvents = canvas.includeEvents ?? true;
 
       setSyncing(true);
@@ -208,57 +187,69 @@ export function useCanvasSync(): UseCanvasSyncValue {
           throw new Error("Canvas sync returned an unexpected response.");
         }
 
-        const mergeInput = filterIgnoredItems(raw, courseMap);
-        const latest = latestRef.current;
+        // Always read the store again after an await: the user may have changed
+        // things, and this component may be gone.
+        const read = () => {
+          const snapshot = getSnapshot();
+          const inSemester = snapshot.modules.filter((mod) => mod.semesterId === semester.id);
+          const modules = inSemester.filter((mod) => !mod.archived);
+          const savedMap = snapshot.settings.canvas.courseMap ?? {};
+          return {
+            snapshot,
+            modules,
+            // Mappings to other semesters' modules are ignored here, but kept when saving.
+            courseMap: sanitizeCourseMap(savedMap, new Set(inSemester.map((mod) => mod.id))),
+            savedMap: sanitizeCourseMap(savedMap, new Set(snapshot.modules.map((mod) => mod.id))),
+            tasks: snapshot.tasks.filter((task) => task.semesterId === semester.id),
+            pending: snapshot.canvasPending.filter((item) => item.semesterId === semester.id),
+          };
+        };
+
+        const fetched = read();
+        const mergeInput = filterIgnoredItems(raw, fetched.courseMap);
         const { toUpsert, pendingUpsert, pendingRemove, stats } = mergeCanvas(
           mergeInput,
           {
             semesterId: semester.id,
-            modules,
-            tasks: latest.tasks,
-            pending: latest.canvasPending,
-            courseMap,
+            semester: fetched.snapshot.semesters.find((s) => s.id === semester.id) ?? semester,
+            modules: fetched.modules,
+            tasks: fetched.snapshot.tasks,
+            pending: fetched.snapshot.canvasPending,
+            courseMap: fetched.courseMap,
             includeEvents,
             now: new Date(),
-            excludedRefs: latest.excludedRefs,
+            excludedRefs: fetched.snapshot.settings.canvas.excludedRefs,
           },
         );
 
-        await bulkUpsertTasks(toUpsert);
-        await saveCanvasPending(pendingUpsert, pendingRemove);
+        // Both apply locally at once, so nothing can change between them.
+        await Promise.all([
+          bulkUpsertTasks(toUpsert),
+          saveCanvasPending(pendingUpsert, pendingRemove),
+        ]);
 
-        const pendingById = new Map<ID, CanvasPendingItem>(
-          latest.canvasPending.map((item) => [item.id, item]),
-        );
-        for (const id of pendingRemove) pendingById.delete(id);
-        for (const item of pendingUpsert) pendingById.set(item.id, item);
-        const pendingNow = Array.from(pendingById.values()).filter(
-          (item) => item.semesterId === semester.id,
-        );
-        const review = pendingNow.length;
-
-        const byId = new Map<ID, Task>(
-          latest.tasks
-            .filter((task) => task.semesterId === semester.id)
-            .map((task) => [task.id, task]),
-        );
-        for (const task of toUpsert) byId.set(task.id, task);
-        const semesterTasks = Array.from(byId.values());
-
-        const nextCourseMap = withAutoMatches(raw.courses, modules, courseMap);
-        const lastSyncAt = new Date().toISOString();
+        const merged = read();
         await updateSettings({
-          canvas: { baseUrl, courseMap: nextCourseMap, lastSyncAt },
+          canvas: {
+            courseMap: withAutoMatches(raw.courses, merged.modules, merged.savedMap),
+            lastSyncAt: new Date().toISOString(),
+          },
         });
 
+        const { courseMap, modules, tasks: semesterTasks, pending: pendingNow } = read();
+        const review = pendingNow.length;
+
         if (Array.isArray(raw.announcements)) {
-          void watcher.analyse(mergeInput.announcements ?? [], {
-            courseMap: nextCourseMap,
-            tasks: semesterTasks,
-            pending: pendingNow,
-          });
+          // A failure here leaves them unread for the next sync.
+          void watcher
+            .analyse(mergeInput.announcements ?? [], {
+              courseMap: withAutoMatches(raw.courses, modules, courseMap),
+              tasks: semesterTasks,
+              pending: pendingNow,
+            })
+            .catch(() => undefined);
         }
-        void summaries.summarise(pendingNow);
+        void summaries.summarise(pendingNow).catch(() => undefined);
         void similar.check({ pending: pendingNow, tasks: semesterTasks, modules });
 
         setLastResult({
@@ -280,10 +271,8 @@ export function useCanvasSync(): UseCanvasSyncValue {
       }
     },
     [
-      settings.canvas,
+      getSnapshot,
       semester,
-      modules,
-      allModules,
       bulkUpsertTasks,
       saveCanvasPending,
       updateSettings,
@@ -309,12 +298,13 @@ export function useAutoCanvasSync(): void {
   const attemptedRef = useRef(false);
 
   const ready = data.ready;
+  const synced = data.synced;
   const token = data.settings.canvas.token;
   const lastSyncAt = data.settings.canvas.lastSyncAt ?? null;
   const semesterId = semester?.id ?? null;
 
   useEffect(() => {
-    if (!ready || ai.loading || !token || !semesterId || attemptedRef.current) return;
+    if (!ready || !synced || ai.loading || !token || !semesterId || attemptedRef.current) return;
     const last = lastSyncAt ? Date.parse(lastSyncAt) : NaN;
     if (Number.isFinite(last) && Date.now() - last < AUTO_SYNC_INTERVAL_MS) {
       attemptedRef.current = true;
@@ -322,5 +312,5 @@ export function useAutoCanvasSync(): void {
     }
     attemptedRef.current = true;
     void sync();
-  }, [ready, ai.loading, token, lastSyncAt, semesterId, sync]);
+  }, [ready, synced, ai.loading, token, lastSyncAt, semesterId, sync]);
 }
