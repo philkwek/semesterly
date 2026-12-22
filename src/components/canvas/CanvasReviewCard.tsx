@@ -29,8 +29,8 @@ export function CanvasReviewCard() {
           </div>
 
           <Card>
-            <div className="flex flex-col gap-3">
-              <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-text">
                   {total} item{total === 1 ? "" : "s"} to review
                 </p>
@@ -40,7 +40,7 @@ export function CanvasReviewCard() {
                   </p>
                 )}
               </div>
-              <Button size="sm" className="self-start" onClick={() => setOpen(true)}>
+              <Button size="sm" className="shrink-0" onClick={() => setOpen(true)}>
                 Review
               </Button>
             </div>
