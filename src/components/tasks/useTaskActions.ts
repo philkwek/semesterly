@@ -19,7 +19,7 @@ export interface TaskActions {
 }
 
 export function useTaskActions(): TaskActions {
-  const { addTask, updateTask, deleteTask, bulkUpsertTasks } = useData();
+  const { addTask, updateTask, deleteTask, restoreTask } = useData();
   const { toast } = useToast();
 
   const setStatus = useCallback(
@@ -58,12 +58,12 @@ export function useTaskActions(): TaskActions {
         action: {
           label: "Undo",
           onClick: () => {
-            void bulkUpsertTasks([task]);
+            void restoreTask(task);
           },
         },
       });
     },
-    [bulkUpsertTasks, deleteTask, toast],
+    [deleteTask, restoreTask, toast],
   );
 
   const duplicate = useCallback(

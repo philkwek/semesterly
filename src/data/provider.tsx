@@ -50,8 +50,11 @@ import { FirestoreBackend } from "./firestoreStore";
 import {
   cascadeModule,
   cascadeSemester,
-  excludeAutomationOccurrence,
+  excludeDeletedTask,
+  liftExclusion,
+  recordUserEdits,
   type CascadeIds,
+  type ExclusionChange,
 } from "./cascade";
 import { SemesterProvider } from "./semesterContext";
 
@@ -131,6 +134,22 @@ function isMobileSafari(): boolean {
   const isSafari =
     /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|OPiOS|Android/.test(ua);
   return isIOS && isSafari;
+}
+
+function applyExclusion(snapshot: DataSnapshot, change: ExclusionChange): DataSnapshot {
+  const { rule, settings } = change;
+  return {
+    ...snapshot,
+    rules: rule ? snapshot.rules.map((r) => (r.id === rule.id ? rule : r)) : snapshot.rules,
+    settings: settings ?? snapshot.settings,
+  };
+}
+
+function persistExclusion(backend: Backend, change: ExclusionChange): Array<Promise<void>> {
+  const writes: Array<Promise<void>> = [];
+  if (change.rule) writes.push(backend.put("rules", { ...change.rule }));
+  if (change.settings) writes.push(backend.putSettings(change.settings));
+  return writes;
 }
 
 // ---------- contexts ----------
@@ -371,14 +390,14 @@ export function AppProviders({ children }: { children: ReactNode }) {
         }
       }
 
-      const updated: Task = {
+      const updated: Task = recordUserEdits(prev, {
         ...prev,
         ...defined,
         id: prev.id,
         createdAt: prev.createdAt,
         updatedAt: now,
         completedAt,
-      };
+      });
       apply((cur) => ({
         ...cur,
         tasks: cur.tasks.map((t) => (t.id === id ? updated : t)),
@@ -390,25 +409,30 @@ export function AppProviders({ children }: { children: ReactNode }) {
     const deleteTask: DataActions["deleteTask"] = async (id) => {
       const task = snapshotRef.current.tasks.find((t) => t.id === id);
       if (!task) return;
+      const change = excludeDeletedTask(task, snapshotRef.current, new Date().toISOString());
 
-      let updatedRule: AutomationRule | null = null;
-      if (task.source === "automation" && task.sourceRef) {
-        const ruled = excludeAutomationOccurrence(task, snapshotRef.current.rules);
-        if (ruled) updatedRule = { ...ruled, updatedAt: new Date().toISOString() };
-      }
-
-      apply((cur) => ({
-        ...cur,
-        tasks: cur.tasks.filter((t) => t.id !== id),
-        rules: updatedRule
-          ? cur.rules.map((r) => (r.id === updatedRule.id ? updatedRule : r))
-          : cur.rules,
-      }));
+      apply((cur) =>
+        applyExclusion({ ...cur, tasks: cur.tasks.filter((t) => t.id !== id) }, change),
+      );
 
       const b = backend();
       if (!b) return;
-      await b.remove("tasks", id);
-      if (updatedRule) await b.put("rules", { ...updatedRule });
+      // Queue both writes at once: Firestore only resolves on server ack, so
+      // awaiting in between would hold the exclusion back while offline.
+      await Promise.all([b.remove("tasks", id), ...persistExclusion(b, change)]);
+    };
+
+    const restoreTask: DataActions["restoreTask"] = async (task) => {
+      const change = liftExclusion(task, snapshotRef.current, new Date().toISOString());
+
+      apply((cur) =>
+        applyExclusion({ ...cur, tasks: upsertList(cur.tasks, [task]) }, change),
+      );
+
+      const b = backend();
+      if (!b) return;
+      // Task first, so the exclusion is never lifted while the task is missing.
+      await Promise.all([b.put("tasks", { ...task }), ...persistExclusion(b, change)]);
     };
 
     const bulkUpsertTasks: DataActions["bulkUpsertTasks"] = async (tasks) => {
@@ -615,6 +639,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       addTask,
       updateTask,
       deleteTask,
+      restoreTask,
       bulkUpsertTasks,
       bulkDeleteTasks,
       addRule,

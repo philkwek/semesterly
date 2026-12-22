@@ -49,8 +49,10 @@ export interface DataActions {
   deleteModule(id: ID): Promise<void>; // cascades its tasks/rules/slots
 
   addTask(input: NewTask): Promise<Task>;
-  updateTask(id: ID, patch: Partial<Task>): Promise<void>; // sets updatedAt; sets/clears completedAt when status changes to/from "done"
-  deleteTask(id: ID): Promise<void>; // if task.source==="automation", also adds its occurrence key to the rule's excludedKeys
+  updateTask(id: ID, patch: Partial<Task>): Promise<void>; // sets updatedAt; sets/clears completedAt when status changes to/from "done"; records hand-edited synced fields in userEdited
+  deleteTask(id: ID): Promise<void>; // if task.source==="automation", also adds its occurrence key to the rule's excludedKeys; if "canvas", adds its sourceRef to settings.canvas.excludedRefs
+  /** Undo of deleteTask: re-inserts the task and lifts the exclusion deleteTask added. */
+  restoreTask(task: Task): Promise<void>;
   /** Bulk insert/update in one write batch (used by sync + automation materialisation). */
   bulkUpsertTasks(tasks: Array<Task>): Promise<void>;
   bulkDeleteTasks(ids: ID[]): Promise<void>;
