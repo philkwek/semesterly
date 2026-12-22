@@ -197,3 +197,18 @@ describe("aiErrorMessage", () => {
     expect(aiErrorMessage({ code: "toString" })).toBe("Something went wrong. Please try again.");
   });
 });
+
+describe("a failed token refresh", () => {
+  const getToken = async (): Promise<string | null> => {
+    throw new Error("refresh failed");
+  };
+
+  it("is unknown for the status check and a network error for a request", async () => {
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    expect(await fetchAiStatus({ getToken, fetchImpl })).toBeNull();
+    await expect(aiPost("/api/ai/quickadd", {}, { getToken, fetchImpl })).rejects.toMatchObject({
+      code: "network",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});

@@ -31,19 +31,15 @@ export class AiClientError extends Error {
 
 export type TokenGetter = () => Promise<string | null>;
 
-/** Returns the signed-in user's Firebase ID token, or null when unavailable. */
+/** Returns the signed-in user's Firebase ID token, or null when unavailable. Throws if a refresh fails. */
 export async function defaultTokenGetter(): Promise<string | null> {
   // Local demo mode under `next dev`: the server honours this only with
   // AI_DEV_BYPASS=1 (see aiGuard.devBypassAllowed); otherwise AI stays hidden.
   if (isLocalDemoMode()) return DEV_BYPASS_TOKEN;
   if (!isFirebaseConfigured()) return null;
-  try {
-    const user = getFirebase().auth.currentUser;
-    if (!user) return null;
-    return await user.getIdToken();
-  } catch {
-    return null;
-  }
+  const user = getFirebase().auth.currentUser;
+  if (!user) return null;
+  return user.getIdToken();
 }
 
 export interface AiPostOptions {
@@ -102,7 +98,12 @@ export async function aiPost<TReq, TRes>(
   const getToken = opts.getToken ?? defaultTokenGetter;
   const fetchImpl = opts.fetchImpl ?? fetch;
 
-  const token = await getToken();
+  let token: string | null;
+  try {
+    token = await getToken();
+  } catch {
+    throw new AiClientError("network");
+  }
   if (!token) throw new AiClientError("not_signed_in");
 
   let response: Response;
@@ -141,8 +142,8 @@ export async function aiPost<TReq, TRes>(
 
 /**
  * GETs /api/ai/status to check whether the current user may use AI assist.
- * Returns null on transient network/5xx failures so callers can avoid caching
- * temporary outages; missing token, 4xx, or malformed JSON returns false.
+ * Returns null on token refresh, network and 5xx failures so callers can avoid
+ * caching temporary outages; missing token, 4xx, or malformed JSON returns false.
  */
 export async function fetchAiStatus(opts: FetchAiStatusOptions = {}): Promise<boolean | null> {
   const getToken = opts.getToken ?? defaultTokenGetter;

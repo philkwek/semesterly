@@ -59,12 +59,18 @@ export function useAiAvailable(): AiAvailableState {
   useEffect(() => {
     if (!uid) return;
     let cancelled = false;
-    void fetchStatusOnce(uid).then((available) => {
-      if (cancelled) return;
-      setStatus({ uid, allowed: available });
-    });
+    const check = () => {
+      void fetchStatusOnce(uid).then((available) => {
+        if (cancelled) return;
+        setStatus({ uid, allowed: available });
+      });
+    };
+    check();
+    // A known answer comes from the cache. An unknown one is asked again.
+    window.addEventListener("focus", check);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", check);
     };
   }, [uid]);
 
