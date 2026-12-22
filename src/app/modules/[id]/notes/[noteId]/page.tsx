@@ -38,7 +38,7 @@ import type { ID, Module, Note, Semester, Task } from "@/lib/types";
 function NotePageSkeleton() {
   return (
     <>
-      <div className="mb-3">
+      <div className="mt-[max(0.875rem,env(safe-area-inset-top))] sm:mt-0 mb-3">
         <Skeleton className="h-4 w-20" />
       </div>
       <div className="mb-4 flex items-start justify-between gap-3">
@@ -55,7 +55,7 @@ function NotePageSkeleton() {
 }
 
 const BACK_LINK_CLASS =
-  "pressable mb-3 inline-flex items-center gap-1.5 rounded-sm text-[13px] text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
+  "pressable mt-[max(0.875rem,env(safe-area-inset-top))] sm:mt-0 mb-3 inline-flex items-center gap-1.5 rounded-sm text-[13px] text-text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50";
 
 const BACK_BUTTON_CLASS =
   "pressable inline-flex h-11 shrink-0 select-none items-center justify-center whitespace-nowrap rounded-full bg-ink px-5 text-[15px] font-medium text-ink-fg transition-colors hover:bg-ink/88 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
