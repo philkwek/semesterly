@@ -35,7 +35,15 @@ import type {
   DataContextValue,
   DataSnapshot,
 } from "./contract";
-import { emptyData, mergeSettings, normalizeTask, type Backend, type BackendData } from "./backend";
+import {
+  emptyData,
+  mergeSettings,
+  normalizeTask,
+  settingsForBackup,
+  settingsFromBackup,
+  type Backend,
+  type BackendData,
+} from "./backend";
 import { LocalBackend } from "./localStore";
 import { isLocalDemoMode } from "./demoSeed";
 import { FirestoreBackend } from "./firestoreStore";
@@ -557,7 +565,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             tasks: s.tasks,
             rules: s.rules,
             slots: s.slots,
-            settings: s.settings,
+            settings: settingsForBackup(s.settings),
           },
         },
         null,
@@ -589,7 +597,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         tasks: validateCollection<Task>("tasks", raw.tasks).map(normalizeTask),
         rules: validateCollection<AutomationRule>("rules", raw.rules),
         slots: validateCollection<ClassSlot>("slots", raw.slots),
-        settings: mergeSettings(raw.settings),
+        settings: settingsFromBackup(mergeSettings(raw.settings), snapshotRef.current.settings),
       };
 
       apply((cur) => ({ ...cur, ...nextData }));
