@@ -31,7 +31,7 @@ import { TaskEditor } from "@/components/tasks";
 import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { weekOptions } from "@/lib/academic";
-import { formatShortDate } from "@/lib/dates";
+import { formatShortDate, toLocalIsoDateTime } from "@/lib/dates";
 import { linkedTasks, linkTask, unlinkTask } from "@/lib/notes";
 import type { ID, Module, Note, Semester, Task } from "@/lib/types";
 
@@ -70,7 +70,8 @@ function linkedTaskDue(task: Task): string | null {
 function formatNoteDate(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "unknown";
-  return `${formatShortDate(parsed)} ${parsed.getFullYear()}`;
+  const time = toLocalIsoDateTime(parsed).slice(11, 16);
+  return `${formatShortDate(parsed)} ${parsed.getFullYear()}, ${time}`;
 }
 
 export default function NotePage() {
