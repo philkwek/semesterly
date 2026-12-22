@@ -741,3 +741,17 @@ describe("materializeRule backfill", () => {
     expect(toUpsert.map((t) => t.title)).toEqual(["W4", "W5"]);
   });
 });
+
+describe("materializeRule backfill after an edit", () => {
+  const lateNow = new Date("2027-02-03T09:00:00+08:00");
+
+  it("creates nothing before today, whatever createdAt says", () => {
+    for (const createdAt of ["2026-12-20T00:00:00+08:00", "not a date"]) {
+      const { toUpsert } = materializeRule(makeRule({ createdAt, weeks: [1, 2, 3, 4, 5, 6] }), sem, mod, [], lateNow);
+      expect(toUpsert.length).toBeGreaterThan(0);
+      for (const task of toUpsert) {
+        expect(Date.parse(task.due!)).toBeGreaterThanOrEqual(Date.parse("2027-02-03T00:00:00+08:00"));
+      }
+    }
+  });
+});
