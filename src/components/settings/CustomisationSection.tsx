@@ -12,7 +12,7 @@ import {
   Tabs,
   useToast,
 } from "@/components/ui";
-import type { NoteEditingMode, NoteHeadingFont, WeekStart } from "@/lib/types";
+import type { NoteEditingMode, NoteHeadingFont, UserSettings, WeekStart } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 
 const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
@@ -57,48 +57,8 @@ export function CustomisationSection() {
   const settings = data.settings;
   const { theme, setTheme } = useThemePreference();
 
-  function handleWeekStart(next: WeekStart) {
-    data.updateSettings({ weekStartsOn: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save preference",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
-
-  function handleEditingMode(next: NoteEditingMode) {
-    data.updateSettings({ noteEditingMode: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save preference",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
-
-  function handleNoteHeadingFont(next: NoteHeadingFont) {
-    data.updateSettings({ noteHeadingFont: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save preference",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
-
-  function handleNoteTitleHeading(next: boolean) {
-    data.updateSettings({ noteTitleHeading: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save preference",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
-
-  function handleShowWeekends(next: boolean) {
-    data.updateSettings({ showWeekends: next }).catch((error: unknown) => {
+  function saveSetting(patch: Partial<UserSettings>) {
+    data.updateSettings(patch).catch((error: unknown) => {
       toast({
         title: "Could not save preference",
         description:
@@ -176,7 +136,7 @@ export function CustomisationSection() {
         <Tabs<WeekStart>
           options={WEEK_START_OPTIONS}
           value={settings.weekStartsOn}
-          onChange={handleWeekStart}
+          onChange={(next) => saveSetting({ weekStartsOn: next })}
           ariaLabel="Start week on"
           size="sm"
           className="shrink-0 self-end sm:self-auto"
@@ -190,7 +150,7 @@ export function CustomisationSection() {
         />
         <Checkbox
           checked={settings.showWeekends}
-          onChange={handleShowWeekends}
+          onChange={(next) => saveSetting({ showWeekends: next })}
           ariaLabel="Show weekends"
         />
       </div>
@@ -203,7 +163,7 @@ export function CustomisationSection() {
         <Tabs<NoteEditingMode>
           options={EDITING_MODE_OPTIONS}
           value={settings.noteEditingMode}
-          onChange={handleEditingMode}
+          onChange={(next) => saveSetting({ noteEditingMode: next })}
           ariaLabel="Note editing"
           size="sm"
           className="shrink-0 self-end sm:self-auto"
@@ -218,7 +178,7 @@ export function CustomisationSection() {
         <Tabs<NoteHeadingFont>
           options={NOTE_HEADING_FONT_OPTIONS}
           value={settings.noteHeadingFont}
-          onChange={handleNoteHeadingFont}
+          onChange={(next) => saveSetting({ noteHeadingFont: next })}
           ariaLabel="Note heading font"
           size="sm"
           className="shrink-0 self-end sm:self-auto"
@@ -232,7 +192,7 @@ export function CustomisationSection() {
         />
         <Checkbox
           checked={settings.noteTitleHeading}
-          onChange={handleNoteTitleHeading}
+          onChange={(next) => saveSetting({ noteTitleHeading: next })}
           ariaLabel="Add title to note text"
         />
       </div>
