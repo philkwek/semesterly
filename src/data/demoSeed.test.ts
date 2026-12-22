@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDemoData } from "./demoSeed";
+import { padId } from "@/lib/notes";
 import { materializeAll } from "@/lib/recurrence";
 import { getAcademicWeek } from "@/lib/academic";
 import { idFromSourceRef } from "@/lib/id";
@@ -40,6 +41,32 @@ describe("buildDemoData", () => {
     expect(data.tasks.some((t) => t.source === "canvas")).toBe(true);
     for (const task of data.tasks) {
       expect(task).not.toHaveProperty("url");
+    }
+  });
+
+  it("seeds one pad and markdown notes linked to demo tasks", () => {
+    const data = buildDemoData(NOW);
+    const sem = data.semesters[0];
+    const moduleIds = new Set(data.modules.map((m) => m.id));
+    const taskIds = new Set(data.tasks.map((t) => t.id));
+
+    const pads = data.notes.filter((n) => n.kind === "pad");
+    expect(pads).toHaveLength(1);
+    expect(pads[0].id).toBe(padId(pads[0].moduleId));
+    expect(pads[0].title).toBe("");
+    expect(pads[0].week).toBeNull();
+    expect(pads[0].taskIds).toEqual([]);
+    expect(data.notes.filter((n) => n.kind === "note").length).toBeGreaterThanOrEqual(2);
+    expect(
+      data.notes.some(
+        (n) => n.kind === "note" && n.taskIds.some((id) => taskIds.has(id)),
+      ),
+    ).toBe(true);
+
+    for (const note of data.notes) {
+      expect(note.semesterId).toBe(sem.id);
+      expect(moduleIds.has(note.moduleId)).toBe(true);
+      expect(note.body.length).toBeGreaterThan(0);
     }
   });
 

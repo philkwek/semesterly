@@ -6,6 +6,7 @@
 //   users/{uid}/rules/{id}
 //   users/{uid}/slots/{id}
 //   users/{uid}/canvasPending/{id}
+//   users/{uid}/notes/{id}
 //   users/{uid}/meta/settings        (document holding UserSettings fields)
 
 import {
@@ -28,6 +29,7 @@ import {
   mergeSettings,
   normalizeTask,
   parseCanvasPendingList,
+  parseNoteList,
   type Backend,
   type BackendData,
   type BackendDoc,
@@ -40,6 +42,7 @@ const COLLECTIONS: readonly CollectionName[] = [
   "rules",
   "slots",
   "canvasPending",
+  "notes",
 ];
 
 const BATCH_LIMIT = 450;
@@ -107,11 +110,20 @@ export class FirestoreBackend implements Backend {
 
     const emitIfReady = () => {
       if (!active || delivered.size < LISTENER_COUNT) return;
-      const { semesters, modules, tasks, rules, slots, canvasPending, settings } = state;
-      if (!semesters || !modules || !tasks || !rules || !slots || !canvasPending || !settings) {
+      const { semesters, modules, tasks, rules, slots, canvasPending, notes, settings } = state;
+      if (
+        !semesters ||
+        !modules ||
+        !tasks ||
+        !rules ||
+        !slots ||
+        !canvasPending ||
+        !notes ||
+        !settings
+      ) {
         return;
       }
-      onChange({ semesters, modules, tasks, rules, slots, canvasPending, settings });
+      onChange({ semesters, modules, tasks, rules, slots, canvasPending, notes, settings });
     };
 
     const assign = (name: CollectionName, items: Array<{ id: string }>) => {
@@ -133,6 +145,9 @@ export class FirestoreBackend implements Backend {
           break;
         case "canvasPending":
           state.canvasPending = parseCanvasPendingList(items);
+          break;
+        case "notes":
+          state.notes = parseNoteList(items);
           break;
       }
     };

@@ -2,7 +2,7 @@
 // SSR-safe: no browser globals are touched at module load time, only when a
 // LocalBackend instance is actually used.
 
-import type { AutomationRule, CanvasPendingItem, ClassSlot, Module, Semester, Task, UserSettings } from "@/lib/types";
+import type { AutomationRule, CanvasPendingItem, ClassSlot, Module, Note, Semester, Task, UserSettings } from "@/lib/types";
 import type { CollectionName } from "./contract";
 import {
   cloneSettings,
@@ -10,6 +10,7 @@ import {
   mergeSettings,
   normalizeTask,
   parseCanvasPendingList,
+  parseNoteList,
   type Backend,
   type BackendData,
   type BackendDoc,
@@ -45,6 +46,7 @@ function parseStoredBlob(raw: string): BackendData {
     rules: validArray<AutomationRule>(source.rules),
     slots: validArray<ClassSlot>(source.slots),
     canvasPending: parseCanvasPendingList(source.canvasPending),
+    notes: parseNoteList(source.notes),
     settings: mergeSettings(source.settings),
   };
 }
@@ -55,7 +57,8 @@ function isEmptyBlob(data: BackendData): boolean {
     data.modules.length === 0 &&
     data.tasks.length === 0 &&
     data.rules.length === 0 &&
-    data.slots.length === 0
+    data.slots.length === 0 &&
+    data.notes.length === 0
   );
 }
 
@@ -109,8 +112,11 @@ export class LocalBackend implements Backend {
   async put(collection: CollectionName, doc: BackendDoc): Promise<void> {
     this.ensureLoaded();
     this.writeCollection(collection, upsertDocs(this.readCollection(collection), [doc]));
-    this.persist();
+    const stored = this.persist();
     this.scheduleNotify();
+    if (collection === "notes" && !stored) {
+      throw new Error("Could not save note: storage is unavailable or full.");
+    }
   }
 
   async putMany(collection: CollectionName, docs: BackendDoc[]): Promise<void> {
@@ -162,6 +168,7 @@ export class LocalBackend implements Backend {
       rules: [...data.rules],
       slots: [...data.slots],
       canvasPending: [...data.canvasPending],
+      notes: [...data.notes],
       settings: mergeSettings(data.settings),
     };
     this.persist();
@@ -199,9 +206,9 @@ export class LocalBackend implements Backend {
     }
   }
 
-  private persist(): void {
+  private persist(): boolean {
     const storage = getStorage();
-    if (!storage) return;
+    if (!storage) return false;
     try {
       const blob: BackendData = {
         semesters: this.data.semesters,
@@ -210,11 +217,14 @@ export class LocalBackend implements Backend {
         rules: this.data.rules,
         slots: this.data.slots,
         canvasPending: this.data.canvasPending,
+        notes: this.data.notes,
         settings: this.data.settings,
       };
       storage.setItem(STORAGE_KEY, JSON.stringify(blob));
+      return true;
     } catch {
       // Quota exceeded or storage unavailable: keep in-memory state.
+      return false;
     }
   }
 
@@ -226,6 +236,7 @@ export class LocalBackend implements Backend {
       rules: [...this.data.rules],
       slots: [...this.data.slots],
       canvasPending: [...this.data.canvasPending],
+      notes: [...this.data.notes],
       settings: cloneSettings(this.data.settings),
     };
   }
@@ -253,6 +264,9 @@ export class LocalBackend implements Backend {
         break;
       case "canvasPending":
         this.data = { ...this.data, canvasPending: items as unknown as CanvasPendingItem[] };
+        break;
+      case "notes":
+        this.data = { ...this.data, notes: items as unknown as Note[] };
         break;
     }
   }

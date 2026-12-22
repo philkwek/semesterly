@@ -8,6 +8,7 @@ import {
   TASK_KINDS,
   type AnnouncementSuggestion,
   type CanvasPendingItem,
+  type Note,
   type Priority,
   type SyncedTaskField,
   type Task,
@@ -50,6 +51,7 @@ export function emptyData(): BackendData {
     rules: [],
     slots: [],
     canvasPending: [],
+    notes: [],
     settings: mergeSettings(undefined),
   };
 }
@@ -153,6 +155,38 @@ export function parseCanvasPendingList(raw: unknown): CanvasPendingItem[] {
   return raw
     .map(parseCanvasPending)
     .filter((item): item is CanvasPendingItem => item !== null);
+}
+
+/** Parses one stored note; drops anything missing its ids. */
+export function parseNote(raw: unknown): Note | null {
+  if (!isRecord(raw)) return null;
+  const id = str(raw.id);
+  const semesterId = str(raw.semesterId);
+  const moduleId = str(raw.moduleId);
+  if (!id || !semesterId || !moduleId) return null;
+  const createdAt = str(raw.createdAt) ?? "";
+  const taskIds = Array.isArray(raw.taskIds)
+    ? raw.taskIds.filter((value): value is string => typeof value === "string")
+    : [];
+  return {
+    id,
+    semesterId,
+    moduleId,
+    kind: raw.kind === "pad" ? "pad" : "note",
+    title: str(raw.title) ?? "",
+    body: str(raw.body) ?? "",
+    week:
+      typeof raw.week === "number" && Number.isFinite(raw.week) ? raw.week : null,
+    taskIds,
+    createdAt,
+    updatedAt: str(raw.updatedAt) ?? createdAt,
+  };
+}
+
+/** Parses a stored list of notes (absent in older data). */
+export function parseNoteList(raw: unknown): Note[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(parseNote).filter((item): item is Note => item !== null);
 }
 
 /**

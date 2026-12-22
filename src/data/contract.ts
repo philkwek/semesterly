@@ -9,13 +9,21 @@ import type {
   ClassSlot,
   ID,
   Module,
+  Note,
   Semester,
   Task,
   UserSettings,
 } from "@/lib/types";
 import { defaultReminderByKind } from "@/lib/reminderSettings";
 
-export type CollectionName = "semesters" | "modules" | "tasks" | "rules" | "slots" | "canvasPending";
+export type CollectionName =
+  | "semesters"
+  | "modules"
+  | "tasks"
+  | "rules"
+  | "slots"
+  | "canvasPending"
+  | "notes";
 
 export interface DataSnapshot {
   /** false until the first load from storage completes. */
@@ -27,6 +35,7 @@ export interface DataSnapshot {
   slots: ClassSlot[];
   /** New Canvas items waiting for review. */
   canvasPending: CanvasPendingItem[];
+  notes: Note[];
   settings: UserSettings;
 }
 
@@ -36,6 +45,7 @@ export type NewModule = Omit<Module, "id" | "createdAt">;
 export type NewTask = Omit<Task, "id" | "createdAt" | "updatedAt">;
 export type NewRule = Omit<AutomationRule, "id" | "createdAt" | "updatedAt">;
 export type NewSlot = Omit<ClassSlot, "id" | "createdAt">;
+export type NewNote = Omit<Note, "id" | "kind" | "createdAt" | "updatedAt">;
 
 export type UserSettingsPatch = Omit<Partial<UserSettings>, "canvas" | "ai"> & {
   canvas?: Partial<CanvasSettings>;
@@ -50,11 +60,11 @@ export type CanvasPendingPatch = Partial<
 export interface DataActions {
   addSemester(input: NewSemester): Promise<Semester>;
   updateSemester(id: ID, patch: Partial<Semester>): Promise<void>;
-  deleteSemester(id: ID): Promise<void>; // cascades modules/tasks/rules/slots of that semester
+  deleteSemester(id: ID): Promise<void>; // cascades modules/tasks/rules/slots/notes of that semester
 
   addModule(input: NewModule): Promise<Module>;
   updateModule(id: ID, patch: Partial<Module>): Promise<void>;
-  deleteModule(id: ID): Promise<void>; // cascades its tasks/rules/slots
+  deleteModule(id: ID): Promise<void>; // cascades its tasks/rules/slots/notes
 
   addTask(input: NewTask): Promise<Task>;
   updateTask(id: ID, patch: Partial<Task>): Promise<void>; // sets updatedAt; sets/clears completedAt when status changes to/from "done"; records hand-edited synced fields in userEdited
@@ -89,6 +99,20 @@ export interface DataActions {
    * before a merge to take the filled-in details out again.
    */
   restoreCanvasPending(items: CanvasPendingItem[], before?: Task): Promise<void>;
+
+  /**
+   * Creates or updates a module's pad. The pad id is `padId(moduleId)`.
+   * No-op if the module is no longer in the snapshot.
+   */
+  savePad(moduleId: ID, body: string): Promise<void>;
+  addNote(input: NewNote, id?: ID): Promise<Note>; // kind "note"; callers pass an id to navigate before the write settles
+  updateNote(
+    id: ID,
+    patch: Partial<Pick<Note, "title" | "body" | "week" | "taskIds">>,
+  ): Promise<void>; // sets updatedAt; no-op if the note is gone
+  deleteNote(id: ID): Promise<void>;
+  /** Undo of deleteNote: re-inserts the note, keeping its id and timestamps. */
+  restoreNote(note: Note): Promise<void>;
 
   addRule(input: NewRule): Promise<AutomationRule>;
   updateRule(id: ID, patch: Partial<AutomationRule>): Promise<void>;

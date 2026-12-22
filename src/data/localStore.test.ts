@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AutomationRule, CanvasPendingItem, ClassSlot, Module, Semester, Task } from "@/lib/types";
+import type { AutomationRule, CanvasPendingItem, ClassSlot, Module, Note, Semester, Task } from "@/lib/types";
 import { DEFAULT_SETTINGS } from "./contract";
 import type { BackendData } from "./backend";
 import { LocalBackend, STORAGE_KEY } from "./localStore";
@@ -149,6 +149,22 @@ function makeSlot(overrides: Partial<ClassSlot> = {}): ClassSlot {
   };
 }
 
+function makeNote(overrides: Partial<Note> = {}): Note {
+  return {
+    id: "note-1",
+    semesterId: "sem-1",
+    moduleId: "mod-1",
+    kind: "note",
+    title: "Note",
+    body: "Body",
+    week: null,
+    taskIds: [],
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
 function readFresh(): BackendData {
   const backend = new LocalBackend();
   const emissions: BackendData[] = [];
@@ -172,6 +188,7 @@ describe("LocalBackend", () => {
     expect(emissions[0].tasks).toEqual([]);
     expect(emissions[0].rules).toEqual([]);
     expect(emissions[0].slots).toEqual([]);
+    expect(emissions[0].notes).toEqual([]);
     expect(emissions[0].settings).toEqual(DEFAULT_SETTINGS);
 
     unsubscribe();
@@ -197,6 +214,7 @@ describe("LocalBackend", () => {
     expect(Object.keys(parsed).sort()).toEqual([
       "canvasPending",
       "modules",
+      "notes",
       "rules",
       "semesters",
       "settings",
@@ -324,6 +342,7 @@ describe("LocalBackend", () => {
       rules: [makeRule({ id: "new-rule", semesterId: "new-sem", moduleId: "new-mod" })],
       slots: [makeSlot({ id: "new-slot", semesterId: "new-sem", moduleId: "new-mod" })],
       canvasPending: [],
+      notes: [makeNote({ id: "new-note", semesterId: "new-sem", moduleId: "new-mod" })],
       settings: { ...DEFAULT_SETTINGS, activeSemesterId: "new-sem" },
     };
 
@@ -336,6 +355,7 @@ describe("LocalBackend", () => {
     expect(fresh.rules.map((r) => r.id)).toEqual(["new-rule"]);
     expect(fresh.slots.map((s) => s.id)).toEqual(["new-slot"]);
     expect(fresh.canvasPending).toEqual([]);
+    expect(fresh.notes.map((n) => n.id)).toEqual(["new-note"]);
     expect("theme" in fresh.settings).toBe(false);
     expect(fresh.settings.activeSemesterId).toBe("new-sem");
   });
@@ -373,6 +393,67 @@ describe("LocalBackend", () => {
     const fresh = readFresh();
     expect(fresh.canvasPending).toEqual([]);
   });
+
+  it("round-trips notes across a reload", async () => {
+    const pad = makeNote({
+      id: "pad-mod-1",
+      kind: "pad",
+      title: "",
+      body: "## Grading\n- PS: 20%",
+      week: null,
+      taskIds: [],
+    });
+    const note = makeNote({
+      id: "note-2",
+      title: "Cheat sheet",
+      body: "- AVL rotations",
+      week: 6,
+      taskIds: ["task-1"],
+    });
+    const backend = new LocalBackend();
+    await backend.put("notes", { ...pad });
+    await backend.put("notes", { ...note });
+
+    const fresh = readFresh();
+    expect(fresh.notes).toEqual([pad, note]);
+  });
+
+  it("reads an empty notes list when stored data has no such key", () => {
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ semesters: [makeSemester()], settings: {} }),
+    );
+    const fresh = readFresh();
+    expect(fresh.notes).toEqual([]);
+  });
+
+  it("rejects notes put when storage fails but keeps it in memory, while tasks put does not reject", async () => {
+    class FailingStorage extends MemoryStorage {
+      setItem(): void {
+        throw new Error("QuotaExceededError");
+      }
+    }
+    Object.defineProperty(globalThis, "localStorage", {
+      value: new FailingStorage(),
+      configurable: true,
+      writable: true,
+    });
+
+    const backend = new LocalBackend();
+    const emissions: BackendData[] = [];
+    const unsubscribe = backend.subscribe((data) => emissions.push(data));
+    emissions.length = 0;
+
+    await expect(backend.put("tasks", { ...makeTask() })).resolves.toBeUndefined();
+    const note = makeNote();
+    await expect(backend.put("notes", { ...note })).rejects.toThrow(/storage/i);
+    await Promise.resolve();
+
+    const last = emissions[emissions.length - 1];
+    expect(last.tasks.map((t) => t.id)).toEqual(["task-1"]);
+    expect(last.notes).toEqual([note]);
+    unsubscribe();
+  });
 });
 
 // ---------- cascade ----------
@@ -400,15 +481,22 @@ describe("cascadeSemester", () => {
       makeSlot({ id: "s-orphan", semesterId: "sem-2", moduleId: "mod-1" }),
       makeSlot({ id: "s-other", semesterId: "sem-2", moduleId: "mod-2" }),
     ],
+    notes: [
+      makeNote({ id: "n-sem", semesterId: "sem-1", moduleId: "mod-9" }),
+      makeNote({ id: "n-mod", semesterId: "sem-2", moduleId: "mod-1" }),
+      makeNote({ id: "n-pad", semesterId: "sem-1", moduleId: "mod-1", kind: "pad", title: "" }),
+      makeNote({ id: "n-other", semesterId: "sem-2", moduleId: "mod-2" }),
+    ],
   };
 
-  it("collects the semester, its modules, and all dependent tasks/rules/slots", () => {
+  it("collects the semester, its modules, and all dependent tasks/rules/slots/notes", () => {
     const ids = cascadeSemester(data, "sem-1");
     expect(ids.semesters).toEqual(["sem-1"]);
     expect(ids.modules).toEqual(["mod-1"]);
     expect(ids.tasks.sort()).toEqual(["t-mod", "t-orphan", "t-sem"]);
     expect(ids.rules.sort()).toEqual(["r-mod", "r-sem"]);
     expect(ids.slots.sort()).toEqual(["s-orphan", "s-sem"]);
+    expect(ids.notes.sort()).toEqual(["n-mod", "n-pad", "n-sem"]);
   });
 
   it("never deletes data belonging to another semester", () => {
@@ -418,6 +506,7 @@ describe("cascadeSemester", () => {
     expect(ids.tasks).not.toContain("t-other");
     expect(ids.rules).not.toContain("r-other");
     expect(ids.slots).not.toContain("s-other");
+    expect(ids.notes).not.toContain("n-other");
   });
 
   it("returns empty dependency lists for an unknown semester", () => {
@@ -428,6 +517,7 @@ describe("cascadeSemester", () => {
       tasks: [],
       rules: [],
       slots: [],
+      notes: [],
     });
   });
 });
@@ -452,20 +542,34 @@ describe("cascadeModule", () => {
       makeSlot({ id: "s-mod", semesterId: "sem-1", moduleId: "mod-1" }),
       makeSlot({ id: "s-other", semesterId: "sem-1", moduleId: "mod-2" }),
     ],
+    notes: [
+      makeNote({ id: "n-mod", semesterId: "sem-1", moduleId: "mod-1" }),
+      makeNote({ id: "n-pad", semesterId: "sem-1", moduleId: "mod-1", kind: "pad", title: "" }),
+      makeNote({ id: "n-other", semesterId: "sem-1", moduleId: "mod-2" }),
+    ],
   };
 
-  it("collects the module and its tasks, rules and slots only", () => {
+  it("collects the module and its tasks, rules, slots and notes (including its pad) only", () => {
     const ids = cascadeModule(data, "mod-1");
     expect(ids.semesters).toEqual([]);
     expect(ids.modules).toEqual(["mod-1"]);
     expect(ids.tasks).toEqual(["t-mod"]);
     expect(ids.rules).toEqual(["r-mod"]);
     expect(ids.slots).toEqual(["s-mod"]);
+    expect(ids.notes.sort()).toEqual(["n-mod", "n-pad"]);
+    expect(ids.notes).not.toContain("n-other");
   });
 
   it("returns only the module id for an unknown module", () => {
     const ids = cascadeModule(data, "mod-missing");
-    expect(ids).toEqual({ semesters: [], modules: ["mod-missing"], tasks: [], rules: [], slots: [] });
+    expect(ids).toEqual({
+      semesters: [],
+      modules: ["mod-missing"],
+      tasks: [],
+      rules: [],
+      slots: [],
+      notes: [],
+    });
   });
 });
 

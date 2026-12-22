@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { CanvasPendingItem, Task } from "@/lib/types";
+import type { Note } from "@/lib/types";
 import {
   cloneSettings,
+  emptyData,
   mergeSettings,
   normalizeTask,
   parseCanvasPending,
   parseCanvasPendingList,
+  parseNote,
+  parseNoteList,
   settingsForBackup,
   settingsFromBackup,
 } from "./backend";
@@ -148,6 +152,82 @@ describe("parseCanvasPending", () => {
 
   it("treats an undefined list as empty", () => {
     expect(parseCanvasPendingList(undefined)).toEqual([]);
+  });
+});
+
+describe("parseNote", () => {
+  const full: Note = {
+    id: "note-1",
+    semesterId: "sem-1",
+    moduleId: "mod-1",
+    kind: "note",
+    title: "Grading breakdown",
+    body: "## Split\n- PS: 20%\n- Final: 50%",
+    week: 4,
+    taskIds: ["task-1", "task-2"],
+    createdAt: "2027-01-01T00:00:00.000Z",
+    updatedAt: "2027-01-02T00:00:00.000Z",
+  };
+
+  it("round-trips a full note and a pad", () => {
+    expect(parseNote(full)).toEqual(full);
+    const pad: Note = { ...full, kind: "pad", title: "", week: null, taskIds: [] };
+    expect(parseNote(pad)).toEqual(pad);
+  });
+
+  it("defaults optional fields and unknown kinds", () => {
+    const parsed = parseNote({
+      id: "n1",
+      semesterId: "sem-1",
+      moduleId: "mod-1",
+      kind: "essay",
+      createdAt: "2027-01-01T00:00:00.000Z",
+    });
+    expect(parsed).toEqual({
+      id: "n1",
+      semesterId: "sem-1",
+      moduleId: "mod-1",
+      kind: "note",
+      title: "",
+      body: "",
+      week: null,
+      taskIds: [],
+      createdAt: "2027-01-01T00:00:00.000Z",
+      updatedAt: "2027-01-01T00:00:00.000Z",
+    });
+  });
+
+  it("keeps only finite numeric weeks and string task ids", () => {
+    expect(parseNote({ ...full, week: Infinity })?.week).toBeNull();
+    expect(parseNote({ ...full, week: "4" })?.week).toBeNull();
+    expect(parseNote({ ...full, taskIds: ["a", 2, null, "b"] })?.taskIds).toEqual(["a", "b"]);
+    expect(parseNote({ ...full, taskIds: "t1" })?.taskIds).toEqual([]);
+    expect(parseNote({ ...full, title: 5, body: null })?.title).toBe("");
+    expect(parseNote({ ...full, body: null })?.body).toBe("");
+  });
+
+  it("drops malformed notes missing string ids", () => {
+    expect(parseNote(null)).toBeNull();
+    expect(parseNote("nope")).toBeNull();
+    expect(parseNote({ semesterId: "sem-1", moduleId: "mod-1" })).toBeNull();
+    expect(parseNote({ id: "n1", moduleId: "mod-1" })).toBeNull();
+    expect(parseNote({ id: "n1", semesterId: "sem-1" })).toBeNull();
+    expect(parseNote({ ...full, id: 1 })).toBeNull();
+    expect(parseNote({ ...full, semesterId: 2 })).toBeNull();
+    expect(parseNote({ ...full, moduleId: null })).toBeNull();
+    expect(
+      parseNoteList([full, { ...full, id: undefined }, { ...full, semesterId: 2 }, 4]),
+    ).toEqual([full]);
+  });
+
+  it("treats an undefined list as empty", () => {
+    expect(parseNoteList(undefined)).toEqual([]);
+  });
+});
+
+describe("emptyData", () => {
+  it("includes an empty notes list", () => {
+    expect(emptyData().notes).toEqual([]);
   });
 });
 

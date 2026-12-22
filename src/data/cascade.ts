@@ -15,7 +15,7 @@ import type { BackendData } from "./backend";
 
 export type CascadeSource = Pick<
   BackendData,
-  "semesters" | "modules" | "tasks" | "rules" | "slots"
+  "semesters" | "modules" | "tasks" | "rules" | "slots" | "notes"
 >;
 
 export interface CascadeIds {
@@ -24,15 +24,16 @@ export interface CascadeIds {
   tasks: ID[];
   rules: ID[];
   slots: ID[];
+  notes: ID[];
 }
 
 function emptyCascade(): CascadeIds {
-  return { semesters: [], modules: [], tasks: [], rules: [], slots: [] };
+  return { semesters: [], modules: [], tasks: [], rules: [], slots: [], notes: [] };
 }
 
 /**
  * Ids to delete when removing a semester: the semester itself plus every module,
- * task, rule and class slot that belongs to it (directly by semesterId or
+ * task, rule, class slot and note that belongs to it (directly by semesterId or
  * indirectly through one of its modules).
  */
 export function cascadeSemester(data: CascadeSource, semesterId: ID): CascadeIds {
@@ -62,13 +63,18 @@ export function cascadeSemester(data: CascadeSource, semesterId: ID): CascadeIds
       ids.slots.push(slot.id);
     }
   }
+  for (const note of data.notes) {
+    if (note.semesterId === semesterId || moduleIds.has(note.moduleId)) {
+      ids.notes.push(note.id);
+    }
+  }
 
   return ids;
 }
 
 /**
- * Ids to delete when removing a module: the module itself plus its tasks, rules
- * and class slots. The parent semester is kept.
+ * Ids to delete when removing a module: the module itself plus its tasks, rules,
+ * class slots and notes (including its pad). The parent semester is kept.
  */
 export function cascadeModule(data: CascadeSource, moduleId: ID): CascadeIds {
   const ids = emptyCascade();
@@ -82,6 +88,9 @@ export function cascadeModule(data: CascadeSource, moduleId: ID): CascadeIds {
   }
   for (const slot of data.slots) {
     if (slot.moduleId === moduleId) ids.slots.push(slot.id);
+  }
+  for (const note of data.notes) {
+    if (note.moduleId === moduleId) ids.notes.push(note.id);
   }
 
   return ids;

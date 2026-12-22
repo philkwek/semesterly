@@ -10,6 +10,7 @@ import type {
   LessonType,
   Module,
   ModuleColor,
+  Note,
   Priority,
   Semester,
   Subtask,
@@ -30,6 +31,7 @@ import {
   toISODate,
 } from "@/lib/dates";
 import { idFromSourceRef } from "@/lib/id";
+import { padId } from "@/lib/notes";
 import { occurrenceKey, renderTitle, ruleSourceRef } from "@/lib/recurrence";
 
 /**
@@ -638,6 +640,95 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     }),
   ];
 
+  const notes: Note[] = [
+    {
+      id: padId(MOD.cs2040s),
+      semesterId: SEMESTER_ID,
+      moduleId: MOD.cs2040s,
+      kind: "pad",
+      title: "",
+      body: [
+        "## CS2040S Notepad",
+        "",
+        "**Assessment**",
+        "- Problem sets: 20%",
+        "- Midterm test: 20%",
+        "- Final exam: 50%",
+        "- Tutorial participation: 10%",
+        "",
+        "**Contact**",
+        "- Lecturer: Prof. Tan, office hours Tue 14:00–16:00",
+        "- TA: Wei Ming, consultation Thu 10:00 in COM1-0203",
+        "",
+        "**Before the midterm**",
+        "- [ ] Finish week 1–4 lecture recordings",
+        "- [ ] Attempt problem set 4",
+        "- [ ] Print two A4 cheat sheets",
+      ].join("\n"),
+      week: null,
+      taskIds: [],
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: "demo-note-cs2040s-midterm",
+      semesterId: SEMESTER_ID,
+      moduleId: MOD.cs2040s,
+      kind: "note",
+      title: "Midterm cheat sheet",
+      body: [
+        "## Topics to revise",
+        "- **AVL trees**: rotation cases and balance factor",
+        "- **Hashing**: separate chaining vs open addressing",
+        "- **Heaps**: sift-up, sift-down, build-heap in O(n)",
+        "",
+        "## Reminders",
+        "- Two A4 sheets allowed, both sides",
+        "- Evening paper in MPSH1, bring student card",
+      ].join("\n"),
+      week: 6,
+      taskIds: ["demo-task-cs2040s-midterm"],
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: "demo-note-cs2040s-ps4",
+      semesterId: SEMESTER_ID,
+      moduleId: MOD.cs2040s,
+      kind: "note",
+      title: "Problem Set 4 hints",
+      body: [
+        "### Q1: Stack with two queues",
+        "- Push is O(1); move elements on pop when the out stack is empty.",
+        "",
+        "### Q2: Hash table collisions",
+        "- Compare linear probing with quadratic probing on a full table.",
+      ].join("\n"),
+      week: 4,
+      taskIds: ["demo-task-cs2040s-ps4"],
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+    {
+      id: "demo-note-cs2103t-ip",
+      semesterId: SEMESTER_ID,
+      moduleId: MOD.cs2103t,
+      kind: "note",
+      title: "v1.3 submission checklist",
+      body: [
+        "## Due on Canvas",
+        "- [x] Add task deadlines",
+        "- [ ] Add find-free-time",
+        "- [ ] Add snooze",
+        "- [ ] Tag the release and upload the JAR",
+      ].join("\n"),
+      week: 4,
+      taskIds: ["demo-task-cs2103t-ip"],
+      createdAt: stamp,
+      updatedAt: stamp,
+    },
+  ];
+
   const settings = mergeSettings({
     activeSemesterId: SEMESTER_ID,
     showWeekends: true,
@@ -665,6 +756,7 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     rules,
     slots,
     canvasPending,
+    notes,
     settings,
   };
 }
