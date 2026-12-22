@@ -11,6 +11,7 @@ import { useAnnouncementWatcher } from "@/hooks/useAnnouncementWatcher";
 import { useSemester } from "@/hooks/useSemester";
 import { suggestionToNewTask } from "@/lib/ai/announcementWatch";
 import { safeHttpUrl } from "@/lib/ai/validate";
+import { findSuggestedTask } from "@/lib/canvasPending";
 import { KIND_META } from "@/lib/colors";
 import type {
   AnnouncementSuggestion,
@@ -87,13 +88,19 @@ export function AnnouncementInbox() {
     setBusyKey(`${item.id}:apply`);
     try {
       if (item.type === "update") {
-        const exists = data.tasks.some((task) => task.id === item.taskId);
-        if (!exists) {
+        const found = findSuggestedTask(data.tasks, item.taskId);
+        if (found) {
+          await updateTask(found.id, { due: item.newDue, allDay: item.allDay });
+        } else if (data.canvasPending.some((pending) => pending.id === item.taskId)) {
+          await data.updateCanvasPending(item.taskId, {
+            due: item.newDue,
+            allDay: item.allDay,
+          });
+        } else {
           await removeFromInbox(item.id);
           toast({ title: "That task was deleted" });
           return;
         }
-        await updateTask(item.taskId, { due: item.newDue, allDay: item.allDay });
         await removeFromInbox(item.id);
         toast({ title: `Updated ${item.taskTitle}` });
       } else {
@@ -229,9 +236,14 @@ export function AnnouncementInbox() {
               const htmlUrl = safeHttpUrl(item.htmlUrl);
               const taskForItem =
                 item.type === "update"
-                  ? data.tasks.find((task) => task.id === item.taskId)
+                  ? findSuggestedTask(data.tasks, item.taskId)
                   : undefined;
-              const oldAllDay = taskForItem?.allDay ?? item.allDay;
+              const pendingForItem =
+                item.type === "update" && !taskForItem
+                  ? data.canvasPending.find((pending) => pending.id === item.taskId)
+                  : undefined;
+              const oldAllDay =
+                taskForItem?.allDay ?? pendingForItem?.allDay ?? item.allDay;
               const applying = busyKey === `${item.id}:apply`;
               const dismissing = busyKey === `${item.id}:dismiss`;
 

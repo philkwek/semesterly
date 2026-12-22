@@ -75,6 +75,10 @@ export const AI_LIMITS = {
   announcementMaxChars: 6000,
   /** Open tasks of the announcement's module sent as candidates for updates. */
   announcementMaxTasks: 40,
+  /** New Canvas items sent to the duplicate check per call. */
+  similarMaxItems: 20,
+  /** Existing tasks sent to the duplicate check per call. */
+  similarMaxTasks: 40,
   /** Announcements analysed per Canvas sync; the rest wait for the next sync. */
   announcementsPerSync: 6,
   /** Seen announcement ids kept in settings. */
@@ -261,6 +265,22 @@ export type AnnouncementChange =
 export interface AnnouncementAiResponse {
   /** Empty when the announcement changes nothing. At most 5. */
   changes: AnnouncementChange[];
+}
+
+// ---------- Duplicate check for pending Canvas items (POST /api/ai/similar) ----------
+
+export interface SimilarAiRequest {
+  /** Module code of the items' module, or null when unknown. */
+  moduleCode: string | null;
+  /** New Canvas items to compare (at most AI_LIMITS.similarMaxItems). */
+  items: AnnouncementTaskContext[];
+  /** Existing tasks to compare against (at most AI_LIMITS.similarMaxTasks). */
+  tasks: AnnouncementTaskContext[];
+}
+
+export interface SimilarAiResponse {
+  /** Pairs of item and existing task that are probably the same work. At most one per item. */
+  matches: { itemId: ID; taskId: ID }[];
 }
 
 // ---------- Gateway chat messages (OpenAI-compatible; server side) ----------

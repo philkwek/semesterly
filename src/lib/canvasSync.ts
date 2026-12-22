@@ -1,14 +1,21 @@
-// Merging Canvas LMS payloads into Semesterly tasks.
+// Merging Canvas LMS payloads: updates to tasks already imported, and new items
+// for the pending list the user reviews.
 
 import type {
   CanvasCourseDTO,
+  CanvasPendingItem,
   CanvasSyncResponse,
   ID,
+  ISODateTime,
   Module,
+  SyncedTaskField,
   Task,
   TaskKind,
 } from "@/lib/types";
 import { idFromSourceRef } from "@/lib/id";
+
+/** Special courseMap value: skip this Canvas course's assignments, events and announcements. */
+export const IGNORE_COURSE = "__ignore__";
 
 const MODULE_CODE_RE =
   /(?<![A-Za-z0-9])(?:[A-Za-z]{2,5}-)?[A-Za-z]{2,4}\d{4}[A-Za-z]{0,2}(?![A-Za-z0-9])/;
@@ -54,198 +61,280 @@ export function matchCourseToModule(
 }
 
 export interface CanvasMergeStats {
-  created: number;
+  /** New items added to the pending list. */
+  added: number;
+  /** Existing tasks updated. */
   updated: number;
+  /** Existing tasks left as they were. */
   unchanged: number;
 }
 
 export interface MergeCanvasContext {
   semesterId: ID;
   modules: Module[];
+  /** Tasks of every semester: Canvas also returns other semesters' courses. */
   tasks: Task[];
+  /** Pending items of every semester. */
+  pending?: CanvasPendingItem[];
   courseMap?: Record<string, ID>;
   includeEvents: boolean;
   now: Date;
-  /** sourceRefs the user deleted; never recreated. */
+  /** sourceRefs the user deleted or dismissed; never suggested again. */
   excludedRefs?: string[];
 }
 
 export interface MergeCanvasResult {
+  /** Existing tasks to update. New items never become tasks here. */
   toUpsert: Task[];
+  /** Pending items to add or refresh. */
+  pendingUpsert: CanvasPendingItem[];
+  /** Pending items that are no longer waiting. */
+  pendingRemove: ID[];
   stats: CanvasMergeStats;
 }
 
+/** One assignment or event, in task terms. */
+interface CanvasItem {
+  ref: string;
+  courseId: number | null;
+  moduleId: ID | null;
+  title: string;
+  notes: string;
+  kind: TaskKind;
+  due: ISODateTime | null;
+  allDay: boolean;
+  /** Events only. */
+  start?: ISODateTime;
+  submitted: boolean;
+}
+
+function readItems(
+  resp: CanvasSyncResponse,
+  ctx: Pick<MergeCanvasContext, "modules" | "courseMap" | "includeEvents">,
+): CanvasItem[] {
+  const courseToModule = new Map<number, ID | null>();
+  for (const course of resp.courses) {
+    courseToModule.set(course.id, matchCourseToModule(course, ctx.modules, ctx.courseMap));
+  }
+  const moduleForCourse = (courseId: number | null): ID | null =>
+    courseId === null ? null : courseToModule.get(courseId) ?? null;
+
+  const items: CanvasItem[] = resp.assignments.map((assignment) => ({
+    ref: `canvas:assignment:${assignment.id}`,
+    courseId: assignment.courseId ?? null,
+    moduleId: moduleForCourse(assignment.courseId ?? null),
+    title: assignment.name,
+    notes: assignment.description ?? "",
+    kind: assignment.kind === "quiz" ? "quiz" : "assignment",
+    due: assignment.dueAt ?? null,
+    allDay: false,
+    submitted: assignment.submitted,
+  }));
+  if (ctx.includeEvents) {
+    for (const event of resp.events) {
+      items.push({
+        ref: `canvas:event:${event.id}`,
+        courseId: event.courseId ?? null,
+        moduleId: moduleForCourse(event.courseId ?? null),
+        title: event.title,
+        notes: "",
+        kind: "event",
+        due: event.endAt ?? event.startAt,
+        allDay: event.allDay,
+        start: event.startAt,
+        submitted: false,
+      });
+    }
+  }
+  return items;
+}
+
+/** An imported task brought up to date, or null when nothing changed. */
+function updateTask(prev: Task, item: CanvasItem, nowIso: string): Task | null {
+  const next: Task = { ...prev };
+  const edited = new Set(prev.userEdited);
+  let changed = false;
+
+  if (!edited.has("title") && (prev.title ?? "") !== item.title) {
+    next.title = item.title;
+    changed = true;
+  }
+  if (!edited.has("due") && (prev.due ?? null) !== item.due) {
+    next.due = item.due;
+    changed = true;
+  }
+  if (item.start !== undefined && !edited.has("due")) {
+    if ((prev.start ?? null) !== item.start) {
+      next.start = item.start;
+      changed = true;
+    }
+    if (prev.allDay !== item.allDay) {
+      next.allDay = item.allDay;
+      changed = true;
+    }
+  }
+  if (!edited.has("moduleId") && (prev.moduleId ?? null) !== item.moduleId) {
+    next.moduleId = item.moduleId;
+    changed = true;
+  }
+  if (item.submitted && prev.status !== "done") {
+    next.status = "done";
+    next.completedAt = nowIso;
+    changed = true;
+  }
+  if (!changed) return null;
+  next.updatedAt = nowIso;
+  return next;
+}
+
+/** A linked task keeps everything the user typed; only a submission marks it done. */
+function updateLinkedTask(prev: Task, item: CanvasItem, nowIso: string): Task | null {
+  if (!item.submitted || prev.status === "done") return null;
+  return { ...prev, status: "done", completedAt: nowIso, updatedAt: nowIso };
+}
+
+function newPending(item: CanvasItem, semesterId: ID, nowIso: string): CanvasPendingItem {
+  return {
+    id: idFromSourceRef(item.ref),
+    ref: item.ref,
+    courseId: item.courseId,
+    semesterId,
+    moduleId: item.moduleId,
+    title: item.title,
+    notes: item.notes,
+    kind: item.kind,
+    priority: 3,
+    due: item.due,
+    allDay: item.allDay,
+    ...(item.start !== undefined ? { start: item.start } : {}),
+    submitted: item.submitted,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+}
+
+/** A pending item with Canvas's latest values, or null when nothing changed. */
+function refreshPending(
+  prev: CanvasPendingItem,
+  item: CanvasItem,
+  nowIso: string,
+): CanvasPendingItem | null {
+  const edited = new Set<SyncedTaskField>(prev.userEdited);
+  const next: CanvasPendingItem = {
+    ...prev,
+    courseId: item.courseId,
+    title: edited.has("title") ? prev.title : item.title,
+    moduleId: edited.has("moduleId") ? prev.moduleId : item.moduleId,
+    kind: edited.has("kind") ? prev.kind : item.kind,
+    notes: item.notes,
+    submitted: item.submitted,
+  };
+  if (!edited.has("due")) {
+    next.due = item.due;
+    next.allDay = item.allDay;
+    if (item.start !== undefined) next.start = item.start;
+  }
+  const keys = [
+    "courseId", "title", "moduleId", "kind", "notes", "submitted", "due", "allDay", "start",
+  ] as const;
+  if (keys.every((key) => (prev[key] ?? null) === (next[key] ?? null))) return null;
+  next.updatedAt = nowIso;
+  return next;
+}
+
 /**
- * Merges Canvas assignments (and optionally calendar events) into tasks.
- * Existing tasks are matched by sourceRef and keep user-controlled fields
- * (id, status, focusDate, subtasks, notes, priority, reminder, createdAt) and
- * any field listed in `userEdited` ("due" also covers `start` and `allDay`) —
- * except that a submitted assignment marks the task done. Refs in
- * `excludedRefs` with no existing task are skipped.
+ * Merges Canvas assignments (and optionally calendar events). Nothing new
+ * becomes a task: it goes to the pending list for the user to review.
+ *
+ * - Imported tasks are matched by sourceRef and keep user-controlled fields
+ *   (id, status, focusDate, subtasks, notes, priority, reminder, createdAt) and
+ *   any field listed in `userEdited` ("due" also covers `start` and `allDay`),
+ *   except that a submitted assignment marks the task done.
+ * - Linked tasks (`canvasRefs`) are only ever marked done.
+ * - Pending items are refreshed, except for fields the user edited. Those gone
+ *   from Canvas are dropped unless edited.
+ * - Refs in `excludedRefs`, and refs already used in another semester, are skipped.
  */
 export function mergeCanvas(
   resp: CanvasSyncResponse,
   ctx: MergeCanvasContext,
 ): MergeCanvasResult {
   const nowIso = ctx.now.toISOString();
-  const stats: CanvasMergeStats = { created: 0, updated: 0, unchanged: 0 };
-  const toUpsert: Task[] = [];
-
-  const courseToModule = new Map<number, ID | null>();
-  for (const course of resp.courses) {
-    courseToModule.set(course.id, matchCourseToModule(course, ctx.modules, ctx.courseMap));
-  }
-  const moduleForCourse = (courseId: number | null | undefined): ID | null => {
-    if (courseId === null || courseId === undefined) return null;
-    return courseToModule.get(courseId) ?? null;
-  };
-
+  const stats: CanvasMergeStats = { added: 0, updated: 0, unchanged: 0 };
   const excluded = new Set(ctx.excludedRefs);
-  const byRef = new Map<string, Task>();
-  for (const task of ctx.tasks) {
-    if (task.sourceRef && !byRef.has(task.sourceRef)) byRef.set(task.sourceRef, task);
-  }
+  const pending = ctx.pending ?? [];
 
-  // ---- Assignments ----
-  for (const assignment of resp.assignments) {
-    const ref = `canvas:assignment:${assignment.id}`;
-    const prev = byRef.get(ref);
-    const kind: TaskKind = assignment.kind === "quiz" ? "quiz" : "assignment";
-    const moduleId = moduleForCourse(assignment.courseId);
-    const title = assignment.name;
-    const due = assignment.dueAt ?? null;
-
-    if (!prev) {
-      if (excluded.has(ref)) continue;
-      const submitted = assignment.submitted;
-      const task: Task = {
-        id: idFromSourceRef(ref),
-        semesterId: ctx.semesterId,
-        moduleId,
-        title,
-        notes: assignment.description ?? "",
-        kind,
-        status: submitted ? "done" : "todo",
-        priority: 3,
-        due,
-        allDay: false,
-        subtasks: [],
-        source: "canvas",
-        sourceRef: ref,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-        ...(submitted ? { completedAt: nowIso } : {}),
-      };
-      toUpsert.push(task);
-      byRef.set(ref, task);
-      stats.created++;
-      continue;
-    }
-
-    const next: Task = { ...prev };
-    const edited = new Set(prev.userEdited);
-    let changed = false;
-
-    if (!edited.has("title") && (prev.title ?? "") !== title) {
-      next.title = title;
-      changed = true;
-    }
-    if (!edited.has("due") && (prev.due ?? null) !== due) {
-      next.due = due;
-      changed = true;
-    }
-    if (!edited.has("moduleId") && (prev.moduleId ?? null) !== moduleId) {
-      next.moduleId = moduleId;
-      changed = true;
-    }
-    if (assignment.submitted && prev.status !== "done") {
-      next.status = "done";
-      next.completedAt = nowIso;
-      changed = true;
-    }
-
-    if (changed) {
-      next.updatedAt = nowIso;
-      toUpsert.push(next);
-      byRef.set(ref, next);
-      stats.updated++;
-    } else {
-      stats.unchanged++;
+  // Latest version of each task, so two Canvas items can update the same one.
+  const tasks = new Map(ctx.tasks.map((task) => [task.id, task]));
+  const imported = new Map<string, ID>();
+  const linked = new Map<string, ID>();
+  // The active semester's tasks win when a ref somehow appears twice.
+  const ordered = [
+    ...ctx.tasks.filter((task) => task.semesterId === ctx.semesterId),
+    ...ctx.tasks.filter((task) => task.semesterId !== ctx.semesterId),
+  ];
+  for (const task of ordered) {
+    if (task.sourceRef && !imported.has(task.sourceRef)) imported.set(task.sourceRef, task.id);
+    for (const ref of task.canvasRefs ?? []) {
+      if (!linked.has(ref)) linked.set(ref, task.id);
     }
   }
 
-  // ---- Events ----
-  if (ctx.includeEvents) {
-    for (const event of resp.events) {
-      const ref = `canvas:event:${event.id}`;
-      const prev = byRef.get(ref);
-      const moduleId = moduleForCourse(event.courseId);
-      const title = event.title;
-      const due = event.endAt ?? event.startAt;
-      const start = event.startAt;
-      const allDay = event.allDay;
+  const pendingByRef = new Map(pending.map((item) => [item.ref, item]));
+  const changedTasks = new Map<ID, Task>();
+  const pendingUpsert = new Map<string, CanvasPendingItem>();
+  const seen = new Set<string>();
 
-      if (!prev) {
-        if (excluded.has(ref)) continue;
-        const task: Task = {
-          id: idFromSourceRef(ref),
-          semesterId: ctx.semesterId,
-          moduleId,
-          title,
-          notes: "",
-          kind: "event",
-          status: "todo",
-          priority: 3,
-          due,
-          allDay,
-          start,
-          subtasks: [],
-          source: "canvas",
-          sourceRef: ref,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-        toUpsert.push(task);
-        byRef.set(ref, task);
-        stats.created++;
-        continue;
-      }
+  for (const item of readItems(resp, ctx)) {
+    if (seen.has(item.ref)) continue;
+    seen.add(item.ref);
 
-      const next: Task = { ...prev };
-      const edited = new Set(prev.userEdited);
-      let changed = false;
-
-      if (!edited.has("title") && (prev.title ?? "") !== title) {
-        next.title = title;
-        changed = true;
-      }
-      if (!edited.has("due") && (prev.due ?? null) !== due) {
-        next.due = due;
-        changed = true;
-      }
-      if (!edited.has("due") && (prev.start ?? null) !== start) {
-        next.start = start;
-        changed = true;
-      }
-      if (!edited.has("due") && prev.allDay !== allDay) {
-        next.allDay = allDay;
-        changed = true;
-      }
-      if (!edited.has("moduleId") && (prev.moduleId ?? null) !== moduleId) {
-        next.moduleId = moduleId;
-        changed = true;
-      }
-
-      if (changed) {
-        next.updatedAt = nowIso;
-        toUpsert.push(next);
-        byRef.set(ref, next);
+    const importedId = imported.get(item.ref);
+    const taskId = importedId ?? linked.get(item.ref);
+    const prev = taskId !== undefined ? tasks.get(taskId) : undefined;
+    if (prev) {
+      if (prev.semesterId !== ctx.semesterId) continue;
+      const next =
+        importedId !== undefined
+          ? updateTask(prev, item, nowIso)
+          : updateLinkedTask(prev, item, nowIso);
+      if (next) {
+        tasks.set(next.id, next);
+        changedTasks.set(next.id, next);
         stats.updated++;
       } else {
         stats.unchanged++;
       }
+      continue;
+    }
+    if (excluded.has(item.ref)) continue;
+
+    const waiting = pendingByRef.get(item.ref);
+    if (!waiting) {
+      pendingUpsert.set(item.ref, newPending(item, ctx.semesterId, nowIso));
+      stats.added++;
+    } else if (waiting.semesterId === ctx.semesterId) {
+      const next = refreshPending(waiting, item, nowIso);
+      if (next) pendingUpsert.set(item.ref, next);
     }
   }
 
-  return { toUpsert, stats };
+  const pendingRemove = pending
+    .filter((item) => {
+      if (imported.has(item.ref) || linked.has(item.ref) || excluded.has(item.ref)) return true;
+      if (item.semesterId !== ctx.semesterId) return false;
+      if (item.courseId !== null && ctx.courseMap?.[String(item.courseId)] === IGNORE_COURSE) {
+        return true;
+      }
+      if (!ctx.includeEvents && item.ref.startsWith("canvas:event:")) return true;
+      return !seen.has(item.ref) && !item.userEdited?.length;
+    })
+    .map((item) => item.id);
+
+  return {
+    toUpsert: [...changedTasks.values()],
+    pendingUpsert: [...pendingUpsert.values()],
+    pendingRemove,
+    stats,
+  };
 }

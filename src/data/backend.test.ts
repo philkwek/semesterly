@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "@/lib/types";
+import type { CanvasPendingItem, Task } from "@/lib/types";
 import {
   cloneSettings,
   mergeSettings,
   normalizeTask,
+  parseCanvasPending,
+  parseCanvasPendingList,
   settingsForBackup,
   settingsFromBackup,
 } from "./backend";
@@ -69,6 +71,58 @@ describe("excludedRefs and userEdited", () => {
     for (const bad of [[], "title", ["nope"], null]) {
       expect("userEdited" in normalizeTask(task(bad))).toBe(false);
     }
+  });
+
+  it("keeps valid canvasRefs, strips non-strings and drops an empty list", () => {
+    const task = (canvasRefs: unknown) => ({ id: "t", canvasRefs }) as unknown as Task;
+    const valid = task(["canvas:assignment:1", "canvas:event:2"]);
+    expect(normalizeTask(valid)).toBe(valid);
+    expect(normalizeTask(task(["canvas:assignment:1", 2])).canvasRefs).toEqual([
+      "canvas:assignment:1",
+    ]);
+    for (const bad of [[], [1, null], "canvas:assignment:1", null]) {
+      expect("canvasRefs" in normalizeTask(task(bad))).toBe(false);
+    }
+  });
+});
+
+describe("parseCanvasPending", () => {
+  const full: CanvasPendingItem = {
+    id: "canvas_assignment_7",
+    ref: "canvas:assignment:7",
+    courseId: 101,
+    semesterId: "sem-1",
+    moduleId: "mod-1",
+    title: "Problem Set 1",
+    notes: "Show all working.",
+    kind: "assignment",
+    priority: 2,
+    due: "2027-02-01T23:59:00+08:00",
+    allDay: false,
+    start: "2027-02-01T18:00:00+08:00",
+    submitted: true,
+    userEdited: ["title", "due"],
+    similar: { key: "match-1", taskId: "task-1" },
+    createdAt: "2027-01-01T00:00:00.000Z",
+    updatedAt: "2027-01-02T00:00:00.000Z",
+  };
+
+  it("round-trips a full item", () => {
+    expect(parseCanvasPending(full)).toEqual(full);
+  });
+
+  it("drops malformed items and unknown kinds", () => {
+    expect(parseCanvasPending(null)).toBeNull();
+    expect(parseCanvasPending("nope")).toBeNull();
+    expect(parseCanvasPending({ id: "x" })).toBeNull();
+    expect(parseCanvasPending({ ...full, kind: "essay" })).toBeNull();
+    expect(
+      parseCanvasPendingList([full, { ...full, title: undefined }, { ...full, kind: "essay" }, 4]),
+    ).toEqual([full]);
+  });
+
+  it("treats an undefined list as empty", () => {
+    expect(parseCanvasPendingList(undefined)).toEqual([]);
   });
 });
 

@@ -20,6 +20,7 @@ import {
 } from "firebase/auth";
 import type {
   AutomationRule,
+  CanvasPendingItem,
   ClassSlot,
   ID,
   Module,
@@ -28,6 +29,7 @@ import type {
   UserSettings,
 } from "@/lib/types";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
+import { editPending, pendingToTask, pendingWithoutModule } from "@/lib/canvasPending";
 import type {
   AuthContextValue,
   AuthUser,
@@ -39,6 +41,7 @@ import {
   emptyData,
   mergeSettings,
   normalizeTask,
+  parseCanvasPendingList,
   settingsForBackup,
   settingsFromBackup,
   type Backend,
@@ -50,7 +53,9 @@ import { FirestoreBackend } from "./firestoreStore";
 import {
   cascadeModule,
   cascadeSemester,
+  excludeCanvasRefs,
   excludeDeletedTask,
+  liftCanvasRefs,
   liftExclusion,
   recordUserEdits,
   type CascadeIds,
@@ -310,7 +315,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
     const deleteSemester: DataActions["deleteSemester"] = async (id) => {
       const ids = cascadeSemester(snapshotRef.current, id);
-      apply((cur) => removeCascade(cur, ids));
+      const pendingIds = snapshotRef.current.canvasPending
+        .filter((item) => item.semesterId === id)
+        .map((item) => item.id);
+      apply((cur) => ({
+        ...removeCascade(cur, ids),
+        canvasPending: withoutIds(cur.canvasPending, pendingIds),
+      }));
       const b = backend();
       if (b) {
         await Promise.all([
@@ -319,6 +330,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           b.removeMany("tasks", ids.tasks),
           b.removeMany("rules", ids.rules),
           b.removeMany("slots", ids.slots),
+          b.removeMany("canvasPending", pendingIds),
         ]);
       }
     };
@@ -351,16 +363,31 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
     const deleteModule: DataActions["deleteModule"] = async (id) => {
       const ids = cascadeModule(snapshotRef.current, id);
-      apply((cur) => removeCascade(cur, ids));
+      const pendingUpdates = pendingWithoutModule(
+        snapshotRef.current.canvasPending,
+        id,
+        new Date().toISOString(),
+      );
+      apply((cur) => ({
+        ...removeCascade(cur, ids),
+        canvasPending:
+          pendingUpdates.length > 0
+            ? upsertList(cur.canvasPending, pendingUpdates)
+            : cur.canvasPending,
+      }));
       const b = backend();
       if (b) {
-        await Promise.all([
+        const writes: Array<Promise<void>> = [
           b.removeMany("semesters", ids.semesters),
           b.removeMany("modules", ids.modules),
           b.removeMany("tasks", ids.tasks),
           b.removeMany("rules", ids.rules),
           b.removeMany("slots", ids.slots),
-        ]);
+        ];
+        if (pendingUpdates.length > 0) {
+          writes.push(b.putMany("canvasPending", pendingUpdates.map((item) => ({ ...item }))));
+        }
+        await Promise.all(writes);
       }
     };
 
@@ -448,6 +475,178 @@ export function AppProviders({ children }: { children: ReactNode }) {
       apply((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => !idSet.has(t.id)) }));
       const b = backend();
       if (b) await b.removeMany("tasks", ids);
+    };
+
+    // ----- Canvas pending items -----
+    const saveCanvasPending: DataActions["saveCanvasPending"] = async (upsert, removeIds) => {
+      if (upsert.length === 0 && removeIds.length === 0) return;
+      apply((cur) => ({
+        ...cur,
+        canvasPending: upsertList(withoutIds(cur.canvasPending, removeIds), upsert),
+      }));
+      const b = backend();
+      if (!b) return;
+      await Promise.all([
+        upsert.length > 0
+          ? b.putMany("canvasPending", upsert.map((item) => ({ ...item })))
+          : Promise.resolve(),
+        removeIds.length > 0 ? b.removeMany("canvasPending", removeIds) : Promise.resolve(),
+      ]);
+    };
+
+    const updateCanvasPending: DataActions["updateCanvasPending"] = async (id, patch) => {
+      const prev = snapshotRef.current.canvasPending.find((item) => item.id === id);
+      if (!prev) return;
+      const updated = editPending(prev, definedProps(patch), new Date().toISOString());
+      if (updated === prev) return;
+      apply((cur) => ({
+        ...cur,
+        canvasPending: cur.canvasPending.map((item) => (item.id === id ? updated : item)),
+      }));
+      const b = backend();
+      if (b) await b.put("canvasPending", { ...updated });
+    };
+
+    const setCanvasSimilar: DataActions["setCanvasSimilar"] = async (results) => {
+      const byId = new Map(snapshotRef.current.canvasPending.map((item) => [item.id, item]));
+      const changed: CanvasPendingItem[] = [];
+      for (const result of results) {
+        const item = byId.get(result.id);
+        if (!item || item.updatedAt !== result.updatedAt) continue;
+        if (
+          item.similar?.key === result.key &&
+          (item.similar?.taskId ?? null) === result.taskId
+        ) {
+          continue;
+        }
+        const next: CanvasPendingItem = {
+          ...item,
+          similar: { key: result.key, taskId: result.taskId },
+        };
+        byId.set(result.id, next);
+        changed.push(next);
+      }
+      if (changed.length === 0) return;
+      apply((cur) => ({ ...cur, canvasPending: upsertList(cur.canvasPending, changed) }));
+      const b = backend();
+      if (b) await b.putMany("canvasPending", changed.map((item) => ({ ...item })));
+    };
+
+    const addCanvasPending: DataActions["addCanvasPending"] = async (ids) => {
+      if (ids.length === 0) return 0;
+      const idSet = new Set(ids);
+      const snap = snapshotRef.current;
+      const items = snap.canvasPending.filter((item) => idSet.has(item.id));
+      if (items.length === 0) return 0;
+      const now = new Date().toISOString();
+      const existing = new Set(snap.tasks.map((task) => task.id));
+      const tasks: Task[] = [];
+      for (const item of items) {
+        if (existing.has(item.id)) continue;
+        existing.add(item.id);
+        tasks.push(pendingToTask(item, now));
+      }
+      const removeIds = items.map((item) => item.id);
+      apply((cur) => ({
+        ...cur,
+        tasks: upsertList(cur.tasks, tasks),
+        canvasPending: withoutIds(cur.canvasPending, removeIds),
+      }));
+      const b = backend();
+      if (!b) return tasks.length;
+      // Tasks first, so a pending item never disappears before its task exists.
+      await Promise.all([
+        tasks.length > 0
+          ? b.putMany("tasks", tasks.map((task) => ({ ...task })))
+          : Promise.resolve(),
+        b.removeMany("canvasPending", removeIds),
+      ]);
+      return tasks.length;
+    };
+
+    const linkCanvasPending: DataActions["linkCanvasPending"] = async (id, taskId) => {
+      const snap = snapshotRef.current;
+      const item = snap.canvasPending.find((p) => p.id === id);
+      const task = snap.tasks.find((t) => t.id === taskId);
+      if (!item || !task) return;
+      const refs = task.canvasRefs ?? [];
+      const canvasRefs = refs.includes(item.ref) ? refs : [...refs, item.ref];
+      const updated: Task = {
+        ...task,
+        canvasRefs,
+        updatedAt: new Date().toISOString(),
+      };
+      apply((cur) => ({
+        ...cur,
+        tasks: cur.tasks.map((t) => (t.id === taskId ? updated : t)),
+        canvasPending: cur.canvasPending.filter((p) => p.id !== id),
+      }));
+      const b = backend();
+      if (!b) return;
+      // Task first, so the link is never lost if the pending removal lands alone.
+      await Promise.all([
+        b.put("tasks", { ...updated }),
+        b.remove("canvasPending", id),
+      ]);
+    };
+
+    const dismissCanvasPending: DataActions["dismissCanvasPending"] = async (ids) => {
+      if (ids.length === 0) return;
+      const idSet = new Set(ids);
+      const snap = snapshotRef.current;
+      const items = snap.canvasPending.filter((item) => idSet.has(item.id));
+      if (items.length === 0) return;
+      const removeIds = items.map((item) => item.id);
+      const settings = excludeCanvasRefs(
+        snap.settings,
+        items.map((item) => item.ref),
+      );
+      apply((cur) => ({
+        ...cur,
+        settings: settings ?? cur.settings,
+        canvasPending: withoutIds(cur.canvasPending, removeIds),
+      }));
+      const b = backend();
+      if (!b) return;
+      // Settings first, so a dismissed ref is never forgotten while its item is gone.
+      await Promise.all([
+        settings ? b.putSettings(settings) : Promise.resolve(),
+        b.removeMany("canvasPending", removeIds),
+      ]);
+    };
+
+    const restoreCanvasPending: DataActions["restoreCanvasPending"] = async (items) => {
+      if (items.length === 0) return;
+      const now = new Date().toISOString();
+      const refs = items.map((item) => item.ref);
+      const snap = snapshotRef.current;
+      const changedTasks: Task[] = [];
+      for (const task of snap.tasks) {
+        const current = task.canvasRefs;
+        if (!current?.some((ref) => refs.includes(ref))) continue;
+        const remaining = current.filter((ref) => !refs.includes(ref));
+        const next: Task = { ...task, updatedAt: now };
+        if (remaining.length > 0) next.canvasRefs = remaining;
+        else delete next.canvasRefs;
+        changedTasks.push(next);
+      }
+      const settings = liftCanvasRefs(snap.settings, refs);
+      apply((cur) => ({
+        ...cur,
+        tasks: changedTasks.length > 0 ? upsertList(cur.tasks, changedTasks) : cur.tasks,
+        settings: settings ?? cur.settings,
+        canvasPending: upsertList(cur.canvasPending, items),
+      }));
+      const b = backend();
+      if (!b) return;
+      // Tasks and exclusion first, so items never come back while still linked or excluded.
+      const writes: Array<Promise<void>> = [];
+      if (changedTasks.length > 0) {
+        writes.push(b.putMany("tasks", changedTasks.map((task) => ({ ...task }))));
+      }
+      if (settings) writes.push(b.putSettings(settings));
+      writes.push(b.putMany("canvasPending", items.map((item) => ({ ...item }))));
+      await Promise.all(writes);
     };
 
     // ----- automation rules -----
@@ -589,6 +788,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             tasks: s.tasks,
             rules: s.rules,
             slots: s.slots,
+            canvasPending: s.canvasPending,
             settings: settingsForBackup(s.settings),
           },
         },
@@ -621,6 +821,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         tasks: validateCollection<Task>("tasks", raw.tasks).map(normalizeTask),
         rules: validateCollection<AutomationRule>("rules", raw.rules),
         slots: validateCollection<ClassSlot>("slots", raw.slots),
+        canvasPending: parseCanvasPendingList(raw.canvasPending),
         settings: settingsFromBackup(mergeSettings(raw.settings), snapshotRef.current.settings),
       };
 
@@ -642,6 +843,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
       restoreTask,
       bulkUpsertTasks,
       bulkDeleteTasks,
+      saveCanvasPending,
+      updateCanvasPending,
+      setCanvasSimilar,
+      addCanvasPending,
+      linkCanvasPending,
+      dismissCanvasPending,
+      restoreCanvasPending,
       addRule,
       updateRule,
       deleteRule,

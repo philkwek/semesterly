@@ -229,8 +229,8 @@ export function SetupWizard({ onDismiss }: SetupWizardProps) {
           {step === 3 && (
             <div className="flex flex-col gap-4">
               <p className="text-[13px] leading-relaxed text-text-muted">
-                Optional: connect Canvas to pull assignments and events into
-                your tasks. You can skip this and connect any time from
+                Optional: connect Canvas to pull in assignments and events, then
+                pick which ones become tasks. You can skip this and connect any time from
                 Settings.
               </p>
               <CanvasPanel />

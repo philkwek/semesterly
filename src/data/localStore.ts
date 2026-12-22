@@ -2,13 +2,14 @@
 // SSR-safe: no browser globals are touched at module load time, only when a
 // LocalBackend instance is actually used.
 
-import type { AutomationRule, ClassSlot, Module, Semester, Task, UserSettings } from "@/lib/types";
+import type { AutomationRule, CanvasPendingItem, ClassSlot, Module, Semester, Task, UserSettings } from "@/lib/types";
 import type { CollectionName } from "./contract";
 import {
   cloneSettings,
   emptyData,
   mergeSettings,
   normalizeTask,
+  parseCanvasPendingList,
   type Backend,
   type BackendData,
   type BackendDoc,
@@ -43,6 +44,7 @@ function parseStoredBlob(raw: string): BackendData {
     tasks: validArray<Task>(source.tasks).map(normalizeTask),
     rules: validArray<AutomationRule>(source.rules),
     slots: validArray<ClassSlot>(source.slots),
+    canvasPending: parseCanvasPendingList(source.canvasPending),
     settings: mergeSettings(source.settings),
   };
 }
@@ -159,6 +161,7 @@ export class LocalBackend implements Backend {
       tasks: [...data.tasks],
       rules: [...data.rules],
       slots: [...data.slots],
+      canvasPending: [...data.canvasPending],
       settings: mergeSettings(data.settings),
     };
     this.persist();
@@ -206,6 +209,7 @@ export class LocalBackend implements Backend {
         tasks: this.data.tasks,
         rules: this.data.rules,
         slots: this.data.slots,
+        canvasPending: this.data.canvasPending,
         settings: this.data.settings,
       };
       storage.setItem(STORAGE_KEY, JSON.stringify(blob));
@@ -221,6 +225,7 @@ export class LocalBackend implements Backend {
       tasks: [...this.data.tasks],
       rules: [...this.data.rules],
       slots: [...this.data.slots],
+      canvasPending: [...this.data.canvasPending],
       settings: cloneSettings(this.data.settings),
     };
   }
@@ -245,6 +250,9 @@ export class LocalBackend implements Backend {
         break;
       case "slots":
         this.data = { ...this.data, slots: items as unknown as ClassSlot[] };
+        break;
+      case "canvasPending":
+        this.data = { ...this.data, canvasPending: items as unknown as CanvasPendingItem[] };
         break;
     }
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ExternalLink, Flag, Repeat, Sun } from "lucide-react";
+import { ExternalLink, Flag, Link2, Repeat, Sun } from "lucide-react";
 import { Checkbox, STATUS_LABEL, StatusCheckbox } from "@/components/ui";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
 import { formatDue, formatShortDate } from "@/lib/dates";
@@ -49,12 +49,28 @@ export interface TaskSourceNoticesProps {
 
 /** Canvas / automation provenance notices shown in both view and edit modes. */
 export function TaskSourceNotices({ task, automationRule }: TaskSourceNoticesProps) {
+  const canvasRefs = task.canvasRefs ?? [];
+  const linkedOnlyToEvents =
+    canvasRefs.length > 0 &&
+    canvasRefs.every((ref) => ref.startsWith("canvas:event:"));
+
   return (
     <>
       {task.source === "canvas" && (
         <div className="flex items-start gap-2 rounded-2xl bg-surface-2 ring-1 ring-hairline px-4 py-3 text-xs leading-relaxed text-text-muted">
           <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <p>Synced from Canvas. Your edits are kept, and other details stay up to date.</p>
+        </div>
+      )}
+
+      {task.source !== "canvas" && canvasRefs.length > 0 && (
+        <div className="flex items-start gap-2 rounded-2xl bg-surface-2 ring-1 ring-hairline px-4 py-3 text-xs leading-relaxed text-text-muted">
+          <Link2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 break-words">
+            {linkedOnlyToEvents
+              ? "Linked to Canvas. Your details stay as they are."
+              : "Linked to Canvas. Your details stay as they are, and it's marked done when you submit in Canvas."}
+          </p>
         </div>
       )}
 

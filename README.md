@@ -8,7 +8,7 @@ A semester planner for NUS / NTU / SMU students. It replaces the Notion "NUS To-
 - **Modules**: one page per module with its tasks, timetable and automations.
 - **Automations**: weekly rules ("watch lecture recording every Tue, weeks 1–13") that create a task for every teaching week and skip recess week. If you delete one occurrence it stays deleted.
 - **NUSMods import**: paste your NUSMods share link to get your modules, classes and default weekly reminders (watch lecture recordings, prepare tutorials).
-- **Canvas sync**: assignments, quizzes and (optionally) calendar events from Canvas. It also marks work done once you've submitted it on Canvas.
+- **Canvas sync**: assignments, quizzes and (optionally) calendar events from Canvas. New items wait in a review list until you add, link or dismiss them, and likely duplicates of your tasks are pointed out. It also marks work done once you've submitted it on Canvas.
 - **Works offline / installable**: add to home screen on your phone (PWA). Supports light and dark mode.
 - **Backup**: export and import everything as JSON.
 

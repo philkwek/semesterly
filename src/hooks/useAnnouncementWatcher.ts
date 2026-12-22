@@ -18,10 +18,13 @@ import type {
   AiSemesterContext,
 } from "@/lib/ai/contract";
 import { toAiSemesterContext } from "@/lib/ai/dateRef";
+import { pendingToTask } from "@/lib/canvasPending";
 import { toLocalIsoDateTime } from "@/lib/dates";
+import { createTaskMatcher } from "@/lib/taskMatch";
 import type {
   AnnouncementSuggestion,
   CanvasAnnouncementDTO,
+  CanvasPendingItem,
   ID,
   ISODateTime,
   Module,
@@ -43,6 +46,7 @@ export interface AnnouncementWatcherContext {
   courseMap: Record<string, string>;
   modules: Module[];
   tasks: Task[];
+  pending?: CanvasPendingItem[];
   semester: Semester | null;
   now: Date;
   force?: boolean;
@@ -117,6 +121,15 @@ export async function runAnnouncementWatcher(
     ? toAiSemesterContext(ctx.semester)
     : null;
   const now: ISODateTime = toLocalIsoDateTime(ctx.now);
+  const pending = ctx.pending ?? [];
+  const taskIds = new Set(ctx.tasks.map((task) => task.id));
+  const known: Task[] = [
+    ...ctx.tasks,
+    ...pending
+      .filter((item) => !taskIds.has(item.id))
+      .map((item) => pendingToTask(item, ctx.now.toISOString())),
+  ];
+  const matchesPending = createTaskMatcher(pending);
   const suggestionsByIndex: AnnouncementSuggestion[][] = candidates.map(() => []);
   let nextIndex = 0;
 
@@ -135,20 +148,24 @@ export async function runAnnouncementWatcher(
           postedAt: announcement.postedAt,
         },
         moduleCode,
-        tasks: taskContextFor(ctx.tasks, moduleId),
+        tasks: taskContextFor(known, moduleId),
         semester,
         now,
       };
 
       try {
         const response = await deps.post(request);
-        suggestionsByIndex[index] = buildSuggestions(response.changes, {
+        const suggestions = buildSuggestions(response.changes, {
           announcement,
           moduleId,
-          tasks: ctx.tasks,
+          tasks: known,
           semester: ctx.semester,
           now: ctx.now,
         });
+        suggestionsByIndex[index] = suggestions.filter(
+          (suggestion) =>
+            suggestion.type !== "create" || matchesPending(suggestion).length === 0,
+        );
       } catch {
         marked.delete(announcement.id);
       }
@@ -169,15 +186,21 @@ export async function runAnnouncementWatcher(
 export interface UseAnnouncementWatcherValue {
   analyse: (
     announcements: CanvasAnnouncementDTO[],
-    opts?: { force?: boolean; courseMap?: Record<string, string>; tasks?: Task[] },
+    opts?: {
+      force?: boolean;
+      courseMap?: Record<string, string>;
+      tasks?: Task[];
+      pending?: CanvasPendingItem[];
+    },
   ) => Promise<number>;
   running: boolean;
 }
 
 /**
  * React wrapper around runAnnouncementWatcher. Keeps the latest settings,
- * modules, tasks and semester in refs so a long-running analysis never writes
- * stale settings back, and merges new suggestions into the latest inbox.
+ * modules, tasks, pending items and semester in refs so a long-running
+ * analysis never writes stale settings back, and merges new suggestions into
+ * the latest inbox.
  */
 export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
   const data = useData();
@@ -187,10 +210,19 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
 
   const [running, setRunning] = useState(false);
 
+  const pending = useMemo(
+    () =>
+      semester
+        ? data.canvasPending.filter((item) => item.semesterId === semester.id)
+        : [],
+    [data.canvasPending, semester],
+  );
+
   const latestRef = useRef({
     canvas: settings.canvas,
     modules,
     tasks,
+    pending,
     semester,
     aiEnabled: ai.enabled,
   });
@@ -200,15 +232,21 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
       canvas: settings.canvas,
       modules,
       tasks,
+      pending,
       semester,
       aiEnabled: ai.enabled,
     };
-  }, [settings.canvas, modules, tasks, semester, ai.enabled]);
+  }, [settings.canvas, modules, tasks, pending, semester, ai.enabled]);
 
   const analyse = useCallback(
     async (
       announcements: CanvasAnnouncementDTO[],
-      opts?: { force?: boolean; courseMap?: Record<string, string>; tasks?: Task[] },
+      opts?: {
+        force?: boolean;
+        courseMap?: Record<string, string>;
+        tasks?: Task[];
+        pending?: CanvasPendingItem[];
+      },
     ): Promise<number> => {
       if (watcherRunning) return 0;
       const current = latestRef.current;
@@ -226,6 +264,7 @@ export function useAnnouncementWatcher(): UseAnnouncementWatcherValue {
             courseMap: opts?.courseMap ?? current.canvas.courseMap ?? {},
             modules: current.modules,
             tasks: opts?.tasks ?? current.tasks,
+            pending: opts?.pending ?? current.pending,
             semester: current.semester,
             now: new Date(),
             force: opts?.force,
