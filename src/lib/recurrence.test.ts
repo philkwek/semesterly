@@ -356,6 +356,38 @@ describe("materializeRule updating existing tasks", () => {
     expect(updated.sourceRef).toBe("rule:rule-1:w1:d1");
   });
 
+  it("keeps user-edited fields while updating the others", () => {
+    const first = materializeRule(makeRule({ weeks: [1] }), sem, mod, [], NOW);
+    const existing: Task = {
+      ...first.toUpsert[0],
+      title: "My title",
+      priority: 1,
+      userEdited: ["title", "priority"],
+    };
+    const changedRule = makeRule({ weeks: [1], dueTime: "20:00", priority: 2 });
+    const { toUpsert } = materializeRule(changedRule, sem, mod, [existing], NOW);
+    expect(toUpsert).toHaveLength(1);
+    expect(toUpsert[0].title).toBe("My title");
+    expect(toUpsert[0].priority).toBe(1);
+    expect(toUpsert[0].due).toBe("2027-01-11T20:00:00+08:00");
+    expect(toUpsert[0].userEdited).toEqual(["title", "priority"]);
+  });
+
+  it("returns no upsert when only user-edited fields differ", () => {
+    const rule = makeRule({ weeks: [1] });
+    const first = materializeRule(rule, sem, mod, [], NOW);
+    const existing: Task = {
+      ...first.toUpsert[0],
+      title: "My title",
+      due: null,
+      kind: "reading",
+      priority: 1,
+      moduleId: mod2.id,
+      userEdited: ["title", "due", "kind", "priority", "moduleId"],
+    };
+    expect(materializeRule(rule, sem, mod, [existing], NOW).toUpsert).toEqual([]);
+  });
+
   it("only includes changed tasks when several exist", () => {
     const rule = makeRule({ weeks: [1, 2], days: [1], titleTemplate: "{code} T{week}" });
     const first = materializeRule(rule, sem, mod, [], NOW);
