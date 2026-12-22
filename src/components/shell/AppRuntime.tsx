@@ -8,15 +8,15 @@ import { materializeAll } from "@/lib/recurrence";
 import {
   PUSH_DEVICE_KEY,
   isPushSupported,
+  notifiedKey,
   registerServiceWorker,
+  remindersToShow,
+  showReminderNotification,
 } from "@/lib/push/client";
-import {
-  applyReminderDiff,
-  loadReminders,
-} from "@/data/pushStore";
+import { loadReminders, syncPushDevice, syncReminderDocs } from "@/data/pushStore";
 import {
   computeReminders,
-  diffReminders,
+  computeRetryableReminders,
   type ReminderDoc,
 } from "@/lib/push/reminders";
 import { ShellInfoProvider } from "./ShellInfoContext";
@@ -46,6 +46,7 @@ export function AppRuntime({ children }: { children: ReactNode }) {
       <NoteHeadingFontSync />
       <AutomationRunner />
       <DeadlineNotifier />
+      <PushDeviceSync />
       <ReminderSync />
       <CanvasAutoSync />
       {children}
@@ -77,21 +78,41 @@ function AutomationRunner() {
   const lastSig = useRef<string>("");
 
   useEffect(() => {
-    if (!data.ready || data.rules.length === 0) return;
-    // Re-run only when rules, semesters or modules change (not on every task edit).
-    const sig = JSON.stringify([
-      data.rules.map((r) => [r.id, r.updatedAt, r.enabled, r.excludedKeys.length]),
-      data.semesters.map((s) => [s.id, s.startDate, s.teachingWeeks, s.recessAfterWeek]),
-      data.modules.map((m) => [m.id, m.code]),
-    ]);
-    if (sig === lastSig.current) return;
-    lastSig.current = sig;
-    const { toUpsert, toDelete } = materializeAll(
-      data.rules, data.semesters, data.modules, data.tasks, new Date(),
-    );
-    if (toUpsert.length) void data.bulkUpsertTasks(toUpsert);
-    if (toDelete.length) void data.bulkDeleteTasks(toDelete);
+    // Each collection arrives on its own, so wait for the snapshot to stop changing.
+    const timer = setTimeout(() => {
+      // Stale cached tasks would overwrite newer ones, so also wait for the server.
+      if (!data.ready || !data.synced || data.rules.length === 0) return;
+      // Re-run only when rules, semesters or modules change (not on every task edit).
+      const sig = JSON.stringify([
+        data.rules.map((r) => [r.id, r.updatedAt, r.enabled, r.excludedKeys.length]),
+        data.semesters.map((s) => [s.id, s.startDate, s.teachingWeeks, s.recessAfterWeek]),
+        data.modules.map((m) => [m.id, m.code]),
+      ]);
+      if (sig === lastSig.current) return;
+      lastSig.current = sig;
+      const { toUpsert, toDelete } = materializeAll(
+        data.rules, data.semesters, data.modules, data.tasks, new Date(),
+      );
+      if (toUpsert.length) void data.bulkUpsertTasks(toUpsert);
+      if (toDelete.length) void data.bulkDeleteTasks(toDelete);
+    }, 300);
+    return () => clearTimeout(timer);
   }, [data]);
+
+  return null;
+}
+
+/** Re-checks the push subscription on start and when the account changes. */
+function PushDeviceSync() {
+  const { user, loading } = useAuth();
+  const uid = user?.uid ?? null;
+
+  useEffect(() => {
+    if (loading) return;
+    syncPushDevice(uid).catch((error: unknown) => {
+      console.warn("[push] could not check this device's subscription", error);
+    });
+  }, [uid, loading]);
 
   return null;
 }
@@ -106,6 +127,9 @@ function DeadlineNotifier() {
   const reminders = settings.reminders;
   const router = useRouter();
 
+  /** Shown or being shown, so a slow or unsaved notification is not repeated. */
+  const showingRef = useRef(new Set<string>());
+
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
     try {
@@ -116,33 +140,34 @@ function DeadlineNotifier() {
     }
     if (Notification.permission !== "granted") return;
 
-    const nowMs = now.getTime();
     const due = computeReminders(tasks, modules, reminders, now, IN_APP_GRACE_MS);
     if (due.length === 0) return;
 
-    let sent: Record<string, true> = {};
-    try {
-      sent = JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? "{}");
-    } catch {}
-    let changed = false;
-    for (const reminder of due) {
-      // Fire each reminder whose fire time has arrived, deduped by reminder id.
-      if (reminder.fireAt > nowMs) continue;
-      if (sent[reminder.id]) continue;
-      sent[reminder.id] = true;
-      changed = true;
-      const notification = new Notification(reminder.title, {
-        body: reminder.body,
-        tag: reminder.tag,
-        icon: "/icons/icon-192.png",
+    const readShown = (): Record<string, true> => {
+      try {
+        return JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? "{}") ?? {};
+      } catch {
+        return {};
+      }
+    };
+    const writeShown = (shown: Record<string, true>) => {
+      try {
+        localStorage.setItem(NOTIFIED_KEY, JSON.stringify(shown));
+      } catch {}
+    };
+
+    const shown = readShown();
+    const { show, changed } = remindersToShow(shown, due, now.getTime());
+    if (changed) writeShown(shown);
+    for (const reminder of show) {
+      const key = notifiedKey(reminder);
+      if (showingRef.current.has(key)) continue;
+      showingRef.current.add(key);
+      void showReminderNotification(reminder, () => router.push(reminder.url)).then((ok) => {
+        if (ok) writeShown({ ...readShown(), [key]: true });
+        else showingRef.current.delete(key);
       });
-      notification.onclick = () => {
-        window.focus();
-        notification.close();
-        router.push(reminder.url);
-      };
     }
-    if (changed) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(sent));
   }, [tasks, modules, now, reminders, router]);
 
   return null;
@@ -192,27 +217,14 @@ function ReminderSync() {
           continue;
         }
 
-        const existing = existingRef.current ?? [];
         const latest = latestRef.current;
-        const desired = computeReminders(
-          latest.tasks,
-          latest.modules,
-          latest.reminders,
-          new Date(),
+        const now = new Date();
+        existingRef.current = await syncReminderDocs(
+          activeUid,
+          existingRef.current ?? [],
+          computeReminders(latest.tasks, latest.modules, latest.reminders, now),
+          computeRetryableReminders(latest.tasks, latest.modules, latest.reminders, now),
         );
-        const diff = diffReminders(desired, existing);
-        if (diff.upsert.length === 0 && diff.remove.length === 0) continue;
-
-        await applyReminderDiff(activeUid, diff);
-
-        const removed = new Set(diff.remove);
-        const next = new Map(
-          existing
-            .filter((reminder) => !removed.has(reminder.id))
-            .map((reminder) => [reminder.id, reminder] as const),
-        );
-        for (const reminder of diff.upsert) next.set(reminder.id, reminder);
-        existingRef.current = Array.from(next.values());
       } while (rerunRef.current);
     } catch (error) {
       console.warn("[push] reminder sync failed", error);
