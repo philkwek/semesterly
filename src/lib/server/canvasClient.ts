@@ -246,6 +246,8 @@ export class CanvasClient {
       res = await this.fetchImpl(url, {
         method: "GET",
         cache: "no-store",
+        // A redirect could lead to plain http or an IP address, skipping the URL checks.
+        redirect: "error",
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${this.token}`,

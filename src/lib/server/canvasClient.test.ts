@@ -138,6 +138,7 @@ describe("CanvasClient.getSelf", () => {
     expect(calls[0].url).toBe(`${BASE}/api/v1/users/self`);
     const headers = new Headers(calls[0].init?.headers);
     expect(headers.get("authorization")).toBe("Bearer secret-token");
+    expect(calls[0].init?.redirect).toBe("error");
   });
 });
 
