@@ -394,6 +394,76 @@ describe("merging spans", () => {
   });
 });
 
+describe("inline formatting next to block markers", () => {
+  it("wraps only the content of a whole selected line and toggles back", () => {
+    for (const [line, wrapped] of [
+      ["- [ ] a", "- [ ] **a**"],
+      ["# H", "# **H**"],
+      ["- a", "- **a**"],
+      ["1. a", "1. **a**"],
+      ["> a", "> **a**"],
+    ]) {
+      const added = run(line, 0, line.length, "bold");
+      expect(added.value).toBe(wrapped);
+      expect(run(added.value, added.from, added.to, "bold").value).toBe(line);
+    }
+  });
+
+  it("does nothing when the selection is only the marker", () => {
+    expect(run("- [ ] a", 0, 5, "code")).toEqual({
+      value: "- [ ] a",
+      from: 0,
+      to: 5,
+    });
+    expect(run("# H", 0, 2, "italic")).toEqual({ value: "# H", from: 0, to: 2 });
+  });
+});
+
+describe("caret in a block marker", () => {
+  it("formats after the marker instead of inside it", () => {
+    expect(applyAt("- [|x] a", "bold")).toEqual({
+      value: "- [x] **a**",
+      from: 8,
+      to: 8,
+    });
+    expect(applyAt("|- ", "bold")).toEqual({ value: "- ****", from: 4, to: 4 });
+    expect(applyAt("-| ", "italic")).toEqual({ value: "- **", from: 3, to: 3 });
+  });
+});
+
+describe("inside an inline code span", () => {
+  it("formats the whole code span and toggles back", () => {
+    for (const action of ["bold", "italic", "strikethrough"] as const) {
+      for (const marked of ["a `{code} b` c", "a `co|de b` c"]) {
+        const added = applyAt(marked, action);
+        const marker = { bold: "**", italic: "*", strikethrough: "~~" }[action];
+        expect(added.value).toBe(`a ${marker}\`code b\`${marker} c`);
+        expect(run(added.value, added.from, added.to, action).value).toBe(
+          "a `code b` c",
+        );
+      }
+    }
+    expect(applyAt("a `co|de b` c", "bold")).toMatchObject({ from: 7, to: 7 });
+  });
+});
+
+describe("partly overlapping spans", () => {
+  it("widens the selection to cover same-kind spans", () => {
+    expect(applyAt("**a{b** cd}", "bold")).toEqual({
+      value: "**ab cd**",
+      from: 2,
+      to: 7,
+    });
+    expect(applyAt("{ab **c}d**", "bold").value).toBe("**ab cd**");
+    expect(applyAt("*a{b* c *d}e*", "italic").value).toBe("*ab c de*");
+  });
+
+  it("widens to a whole code span for other actions", () => {
+    expect(applyAt("`a{b` cd}", "bold").value).toBe("**`ab` cd**");
+    expect(applyAt("**x `a{b`** cd}", "bold").value).toBe("**x `ab` cd**");
+  });
+});
+
 describe("link action", () => {
   it("wraps selected text and selects the url placeholder", () => {
     expect(run("hello", 0, 5, "link")).toEqual({

@@ -439,6 +439,37 @@ function mergeContainedSpans(
   };
 }
 
+// A wrapper that starts or ends partway through a span, or sits inside code, gives broken markdown.
+function widenOverSpans(
+  spans: InlineSpan[],
+  action: InlineAction,
+  start: number,
+  end: number,
+): { start: number; end: number } {
+  let from = start;
+  let to = end;
+  let widened = true;
+  while (widened) {
+    widened = false;
+    for (const span of spans) {
+      if (span.kind !== action && span.kind !== "code") continue;
+      const startsInside = from > span.outerStart && from < span.outerEnd && to > span.outerEnd;
+      const endsInside = to > span.outerStart && to < span.outerEnd && from < span.outerStart;
+      const insideCode =
+        action !== "code" &&
+        span.kind === "code" &&
+        from >= span.outerStart &&
+        to <= span.outerEnd &&
+        to - from < span.outerEnd - span.outerStart;
+      if (!startsInside && !endsInside && !insideCode) continue;
+      from = Math.min(from, span.outerStart);
+      to = Math.max(to, span.outerEnd);
+      widened = true;
+    }
+  }
+  return { start: from, end: to };
+}
+
 function formatInlineRangeOnLine(
   text: string,
   start: number,
@@ -450,15 +481,20 @@ function formatInlineRangeOnLine(
   if (containing) {
     return removeSpanFromText(text, containing, start, end, false);
   }
-  const merged = mergeContainedSpans(text, start, end, spans, action);
+  const range = widenOverSpans(spans, action, start, end);
+  const merged = mergeContainedSpans(text, range.start, range.end, spans, action);
   if (merged) return merged;
   const marker = actionMarker(action);
   const newText =
-    text.slice(0, start) + marker + text.slice(start, end) + marker + text.slice(end);
+    text.slice(0, range.start) +
+    marker +
+    text.slice(range.start, range.end) +
+    marker +
+    text.slice(range.end);
   return {
     value: newText,
-    from: start + marker.length,
-    to: end + marker.length,
+    from: range.start + marker.length,
+    to: range.end + marker.length,
   };
 }
 
@@ -540,12 +576,23 @@ function formatEmptyInlineOnLine(
     return { value: edit.value, caret: edit.from };
   }
 
-  const word = wordBoundsAt(text, position);
-  if (word) {
-    const edit = formatInlineRangeOnLine(text, word.start, word.end, action);
+  // An empty pair typed between backticks must still toggle off.
+  const removesPair = formatEmptyPair(text, position, action).value.length < text.length;
+  const code =
+    action === "code" || removesPair
+      ? undefined
+      : spans.find(
+          (span) =>
+            span.kind === "code" && span.outerStart < position && position < span.outerEnd,
+        );
+  const target = code
+    ? { start: code.outerStart, end: code.outerEnd }
+    : wordBoundsAt(text, position);
+  if (target) {
+    const edit = formatInlineRangeOnLine(text, target.start, target.end, action);
     return {
       value: edit.value,
-      caret: edit.from + (position - word.start),
+      caret: edit.from + (position - target.start),
     };
   }
 
@@ -559,8 +606,11 @@ function applyEmptyInline(
 ): TextEdit {
   const lines = splitLines(value);
   const line = lines[lineIndexAt(lines, position)];
+  const parsed = parseBlockLine(line.text);
+  // Plain indentation is not a marker, so the caret may stay inside it.
+  const hasMarker = parsed.kind !== null || parsed.container.includes(">");
   const localPosition = Math.max(
-    0,
+    hasMarker ? parsed.container.length + parsed.markerLen : 0,
     Math.min(line.text.length, position - line.start),
   );
   const result = formatEmptyInlineOnLine(line.text, localPosition, action);
@@ -667,8 +717,10 @@ function applyInlineAction(
   }
   const lines = splitLines(value);
   const line = lines[lineIndexAt(lines, trimmed.start)];
-  const ts = trimmed.start - line.start;
+  const parsed = parseBlockLine(line.text);
+  const ts = Math.max(trimmed.start - line.start, parsed.container.length + parsed.markerLen);
   const te = Math.min(trimmed.end - line.start, line.text.length);
+  if (ts >= te) return { value, from: start, to: end };
   const edit = formatInlineRangeOnLine(line.text, ts, te, action);
   return {
     value: value.slice(0, line.start) + edit.value + value.slice(line.end),
