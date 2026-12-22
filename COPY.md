@@ -110,7 +110,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Sheet description: `Nothing is added to your tasks until you choose.`
 - AI check running: `Checking for similar tasks…`
 - Groups: `Possible duplicates`, `Upcoming`, `Past or submitted`
-- Duplicates helper: `Linking keeps your task as it is and stops Canvas adding a copy.`
+- Duplicates helper: `If they're the same work, link them. Your task stays as it is and no copy is added.`
 - Flagged item: `Similar to: {task title}`, `Canvas: {due} · Your task: {due}`
 - Flagged buttons: `Link`, `Add as separate`, `Dismiss`
 - Group buttons: `Select all`, `Clear`

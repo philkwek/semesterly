@@ -149,7 +149,7 @@ export function CanvasReviewSheet({ open, onClose }: CanvasReviewSheetProps) {
     {
       key: "flagged",
       title: "Possible duplicates",
-      helper: "Linking keeps your task as it is and stops Canvas adding a copy.",
+      helper: "If they're the same work, link them. Your task stays as it is and no copy is added.",
       entries: groups.flagged,
       selectable: false,
     },
