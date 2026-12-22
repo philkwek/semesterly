@@ -24,10 +24,10 @@ export interface LoadedPdf {
 let workerConfigured = false;
 
 /** Point pdfjs at its bundled worker once, using a bundler-resolved URL. */
-function configureWorker(pdfjs: typeof import("pdfjs-dist")): void {
+function configureWorker(pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs")): void {
   if (workerConfigured) return;
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
+    "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
     import.meta.url,
   ).toString();
   workerConfigured = true;
@@ -67,7 +67,8 @@ export async function loadPdf(
   if (opts?.signal?.aborted) throw makeAbortError();
   const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer();
   if (opts?.signal?.aborted) throw makeAbortError();
-  const pdfjs = await import("pdfjs-dist");
+  // The legacy build still runs on older iPhones.
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   configureWorker(pdfjs);
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(data) });
