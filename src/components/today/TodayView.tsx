@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ClassDetailsSheet, useClassSheet } from "@/components/calendar/ClassDetailsSheet";
 import { CanvasReviewCard } from "@/components/canvas/CanvasReviewCard";
 import { TaskEditor } from "@/components/tasks";
 import { useSemester } from "@/hooks/useSemester";
@@ -19,6 +20,8 @@ export function TodayView() {
   const { ready, semester } = useSemester();
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+
+  const { openClass, sheetProps } = useClassSheet();
 
   const openTask = (task: Task) => {
     setEditingTask(task);
@@ -44,7 +47,7 @@ export function TodayView() {
             <div className="flex flex-col gap-8 sm:gap-10">
               <CanvasReviewCard />
               <AnnouncementInbox />
-              <ClassesCard />
+              <ClassesCard onOpenClass={openClass} />
               <FocusCard onOpenTask={openTask} />
               <TaskSections onOpenTask={openTask} />
             </div>
@@ -53,6 +56,7 @@ export function TodayView() {
             </div>
           </div>
           <TaskEditor open={editorOpen} task={editingTask} onClose={closeEditor} />
+          <ClassDetailsSheet {...sheetProps} />
         </>
       )}
     </>

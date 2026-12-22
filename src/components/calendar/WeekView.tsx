@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { format } from "date-fns";
 import clsx from "clsx";
+import type { OpenClass } from "./ClassDetailsSheet";
 import { useSemester } from "@/hooks/useSemester";
 import {
   assignLanes,
@@ -100,9 +101,10 @@ function BlockContent({ item, mod }: { item: CalendarItem; mod: Module | null })
 export interface WeekViewProps {
   days: Date[];
   onOpenTask: (task: Task) => void;
+  onOpenClass: OpenClass;
 }
 
-export function WeekView({ days, onOpenTask }: WeekViewProps) {
+export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
   const { tasks, slots, semester, moduleById, now } = useSemester();
   const scrollRef = useRef<HTMLDivElement>(null);
   const didScrollRef = useRef(false);
@@ -310,29 +312,23 @@ export function WeekView({ days, onOpenTask }: WeekViewProps) {
                       "HH:mm",
                     )}–${format(item.end ?? item.start, "HH:mm")}`;
 
-                    if (item.kind === "task" && item.task) {
-                      const task = item.task;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => onOpenTask(task)}
-                          title={label}
-                          style={style}
-                          className={clsx(
-                            blockClass,
-                            "pressable transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                          )}
-                        >
-                          <BlockContent item={item} mod={mod} />
-                        </button>
-                      );
-                    }
-
                     return (
-                      <div key={item.id} title={label} style={style} className={blockClass}>
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          if (item.task) onOpenTask(item.task);
+                          else if (item.slot) onOpenClass(item.slot, item.start);
+                        }}
+                        title={label}
+                        style={style}
+                        className={clsx(
+                          blockClass,
+                          "pressable transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                        )}
+                      >
                         <BlockContent item={item} mod={mod} />
-                      </div>
+                      </button>
                     );
                   })}
 

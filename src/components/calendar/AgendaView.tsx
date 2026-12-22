@@ -18,6 +18,7 @@ import {
 } from "@/lib/calendarItems";
 import { addDays, calendarDayDiff, startOfDay, toISODate } from "@/lib/dates";
 import type { Task } from "@/lib/types";
+import type { OpenClass } from "./ClassDetailsSheet";
 import { ClassRow } from "./CalendarItemRows";
 
 function dayHeading(date: Date, now: Date): string {
@@ -31,9 +32,10 @@ function dayHeading(date: Date, now: Date): string {
 export interface AgendaViewProps {
   selectedDate: Date;
   onOpenTask: (task: Task) => void;
+  onOpenClass: OpenClass;
 }
 
-export function AgendaView({ selectedDate, onOpenTask }: AgendaViewProps) {
+export function AgendaView({ selectedDate, onOpenTask, onOpenClass }: AgendaViewProps) {
   const { tasks, slots, semester, moduleById, now } = useSemester();
   const { openQuickAdd } = useQuickAdd();
 
@@ -115,7 +117,12 @@ export function AgendaView({ selectedDate, onOpenTask }: AgendaViewProps) {
                       onOpen={onOpenTask}
                     />
                   ) : (
-                    <ClassRow key={item.id} item={item} module={moduleById(item.moduleId)} />
+                    <ClassRow
+                      key={item.id}
+                      item={item}
+                      module={moduleById(item.moduleId)}
+                      onOpenClass={onOpenClass}
+                    />
                   ),
                 )}
               </AnimatePresence>

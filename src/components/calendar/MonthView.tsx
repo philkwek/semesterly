@@ -26,6 +26,7 @@ import {
   toISODate,
 } from "@/lib/dates";
 import type { Module, Task } from "@/lib/types";
+import type { OpenClass } from "./ClassDetailsSheet";
 import { ClassRow } from "./CalendarItemRows";
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -36,9 +37,10 @@ export interface MonthViewProps {
   onSelectDate: (date: Date) => void;
   showClasses: boolean;
   onOpenTask: (task: Task) => void;
+  onOpenClass: OpenClass;
 }
 
-export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask }: MonthViewProps) {
+export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask, onOpenClass }: MonthViewProps) {
   const { tasks, slots, semester, moduleById, now } = useSemester();
   const { settings } = useData();
   const { openQuickAdd } = useQuickAdd();
@@ -286,6 +288,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
                           key={item.id}
                           item={item}
                           module={moduleById(item.moduleId)}
+                          onOpenClass={onOpenClass}
                         />
                       ),
                     )}
