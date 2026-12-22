@@ -30,7 +30,9 @@ import type {
 } from "@/lib/types";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
 import {
+  descriptionKey,
   editPending,
+  findSuggestedTask,
   mergeIntoTask,
   pendingToTask,
   pendingWithoutModule,
@@ -247,6 +249,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const snapshotRef = useRef<DataSnapshot>(snapshot);
   const backendRef = useRef<Backend | null>(null);
   const localBackendRef = useRef<LocalBackend | null>(null);
+  /** Summaries that reached a task after its pending item was gone, so Undo can take them out. */
+  const lateSummariesRef = useRef(new Map<ID, { key: string; text: string }>());
 
   const apply = useCallback((updater: (prev: DataSnapshot) => DataSnapshot) => {
     const next = updater(snapshotRef.current);
@@ -538,6 +542,37 @@ export function AppProviders({ children }: { children: ReactNode }) {
       if (b) await b.putMany("canvasPending", changed.map((item) => ({ ...item })));
     };
 
+    const setCanvasSummaries: DataActions["setCanvasSummaries"] = async (results) => {
+      const snap = snapshotRef.current;
+      const items: CanvasPendingItem[] = [];
+      const tasks: Task[] = [];
+      for (const { id, key, text } of results) {
+        const item = snap.canvasPending.find((p) => p.id === id);
+        if (item) {
+          if (descriptionKey(item) === key) items.push({ ...item, summary: { key, text } });
+          continue;
+        }
+        const task = findSuggestedTask(snap.tasks, id);
+        if (!task || !text || task.notes.trim() !== "") continue;
+        lateSummariesRef.current.set(id, { key, text });
+        tasks.push({ ...task, notes: text, updatedAt: new Date().toISOString() });
+      }
+      if (items.length === 0 && tasks.length === 0) return;
+      apply((cur) => ({
+        ...cur,
+        tasks: upsertList(cur.tasks, tasks),
+        canvasPending: upsertList(cur.canvasPending, items),
+      }));
+      const b = backend();
+      if (!b) return;
+      await Promise.all([
+        tasks.length > 0 ? b.putMany("tasks", tasks.map((t) => ({ ...t }))) : Promise.resolve(),
+        items.length > 0
+          ? b.putMany("canvasPending", items.map((i) => ({ ...i })))
+          : Promise.resolve(),
+      ]);
+    };
+
     const addCanvasPending: DataActions["addCanvasPending"] = async (ids) => {
       if (ids.length === 0) return 0;
       const idSet = new Set(ids);
@@ -616,8 +651,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
       ]);
     };
 
-    const restoreCanvasPending: DataActions["restoreCanvasPending"] = async (items, before) => {
-      if (items.length === 0) return;
+    const restoreCanvasPending: DataActions["restoreCanvasPending"] = async (removed, before) => {
+      if (removed.length === 0) return;
+      const items = removed.map((item) => {
+        const summary = lateSummariesRef.current.get(item.id);
+        return summary ? { ...item, summary } : item;
+      });
       const now = new Date().toISOString();
       const refs = items.map((item) => item.ref);
       const snap = snapshotRef.current;
@@ -850,6 +889,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       saveCanvasPending,
       updateCanvasPending,
       setCanvasSimilar,
+      setCanvasSummaries,
       addCanvasPending,
       linkCanvasPending,
       dismissCanvasPending,

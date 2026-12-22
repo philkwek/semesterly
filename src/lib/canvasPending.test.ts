@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { CanvasPendingItem, Task } from "@/lib/types";
 import { idFromSourceRef } from "@/lib/id";
 import {
+  descriptionKey,
   editPending,
   findSuggestedTask,
   mergeIntoTask,
+  notesFromCanvas,
   pendingToTask,
   pendingWithoutModule,
   removeFilledDetails,
@@ -53,15 +55,47 @@ function makeTask(overrides: Partial<Task> = {}): Task {
   };
 }
 
+function withSummary(item: CanvasPendingItem, text: string): CanvasPendingItem {
+  return { ...item, summary: { key: descriptionKey(item), text } };
+}
+
+describe("notesFromCanvas", () => {
+  it("returns nothing without a summary", () => {
+    expect(notesFromCanvas(makePending())).toBe("");
+  });
+
+  it("returns nothing when the summary is for an older description", () => {
+    const old = makePending({ notes: "An older description." });
+    const item = makePending({ summary: { key: descriptionKey(old), text: "- Old point" } });
+    expect(notesFromCanvas(item)).toBe("");
+  });
+
+  it("returns the summary text when it matches the description", () => {
+    const item = withSummary(makePending(), "- Solve all questions.");
+    expect(notesFromCanvas(item)).toBe("- Solve all questions.");
+  });
+});
+
 describe("pendingToTask", () => {
-  it("builds a Canvas task from the pending item", () => {
+  it("never copies the raw description into notes", () => {
     const item = makePending();
+    const plain = pendingToTask(item, NOW_ISO);
+    expect(plain.notes).toBe("");
+    expect(plain.notes).not.toContain(item.notes);
+
+    const summarised = pendingToTask(withSummary(item, "- Do every question."), NOW_ISO);
+    expect(summarised.notes).toBe("- Do every question.");
+    expect(summarised.notes).not.toContain(item.notes);
+  });
+
+  it("builds a Canvas task from the pending item", () => {
+    const item = withSummary(makePending(), "- Solve all questions.");
     expect(pendingToTask(item, NOW_ISO)).toEqual({
       id: item.id,
       semesterId: "sem-1",
       moduleId: "mod-cs2040s",
       title: "Problem Set 1",
-      notes: "Solve all questions.",
+      notes: "- Solve all questions.",
       kind: "assignment",
       status: "todo",
       priority: 3,
@@ -140,18 +174,41 @@ describe("editPending", () => {
 
 describe("mergeIntoTask", () => {
   it("fills in only the details the task is missing", () => {
-    const item = makePending({ start: "2027-01-20T14:00:00.000Z" });
+    const item = withSummary(
+      makePending({ start: "2027-01-20T14:00:00.000Z" }),
+      "- Solve all questions.",
+    );
     const merged = mergeIntoTask(makeTask({ notes: "  " }), item, NOW_ISO);
     expect(merged).toEqual(
       makeTask({
         moduleId: item.moduleId,
-        notes: item.notes,
+        notes: "- Solve all questions.",
         due: item.due,
         start: item.start,
         canvasRefs: [item.ref],
         updatedAt: NOW_ISO,
       }),
     );
+  });
+
+  it("fills blank notes with the current summary", () => {
+    const item = withSummary(makePending(), "- Do every question.");
+    const task = makeTask({ moduleId: item.moduleId, due: item.due, notes: "  " });
+    expect(mergeIntoTask(task, item, NOW_ISO).notes).toBe("- Do every question.");
+  });
+
+  it("leaves notes the user wrote alone", () => {
+    const item = withSummary(makePending(), "- Do every question.");
+    const task = makeTask({ notes: "Mine" });
+    expect(mergeIntoTask(task, item, NOW_ISO).notes).toBe("Mine");
+  });
+
+  it("leaves notes blank without a summary", () => {
+    const item = makePending();
+    const task = makeTask({ moduleId: item.moduleId, due: item.due });
+    const merged = mergeIntoTask(task, item, NOW_ISO);
+    expect(merged.notes).toBe("");
+    expect(merged.notes).not.toContain(item.notes);
   });
 
   it("keeps everything the task already has", () => {
@@ -201,6 +258,31 @@ describe("removeFilledDetails", () => {
     expect(undone.notes).toBe("Changed");
     expect(undone.due).toBeNull();
     expect(undone.moduleId).toBeNull();
+  });
+
+  it("clears notes filled from a summary", () => {
+    const summarised = withSummary(item, "- Do every question.");
+    const before = makeTask({
+      moduleId: summarised.moduleId,
+      due: summarised.due,
+      allDay: summarised.allDay,
+      notes: "",
+    });
+    const merged = mergeIntoTask(before, summarised, NOW_ISO);
+    expect(merged.notes).toBe("- Do every question.");
+    expect(removeFilledDetails(merged, before, summarised).notes).toBe("");
+  });
+
+  it("keeps notes the user edited after the merge", () => {
+    const summarised = withSummary(item, "- Do every question.");
+    const before = makeTask({
+      moduleId: summarised.moduleId,
+      due: summarised.due,
+      allDay: summarised.allDay,
+      notes: "",
+    });
+    const merged = { ...mergeIntoTask(before, summarised, NOW_ISO), notes: "My notes" };
+    expect(removeFilledDetails(merged, before, summarised).notes).toBe("My notes");
   });
 
   it("leaves details the task had before the merge", () => {

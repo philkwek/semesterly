@@ -73,6 +73,11 @@ export interface DataActions {
   setCanvasSimilar(
     results: Array<{ id: ID; updatedAt: string; key: string; taskId: ID | null }>,
   ): Promise<void>;
+  /**
+   * Stores AI summaries of Canvas descriptions. If an item became a task while
+   * its summary was being written, the task's notes get it, if still empty.
+   */
+  setCanvasSummaries(results: Array<{ id: ID; key: string; text: string }>): Promise<void>;
   /** Turns pending items into tasks. Returns how many were added. */
   addCanvasPending(ids: ID[]): Promise<number>;
   /** Merges a pending item into an existing task: links it and fills in only missing details. */

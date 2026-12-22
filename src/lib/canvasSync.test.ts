@@ -16,7 +16,7 @@ import {
   mergeCanvas,
   type MergeCanvasResult,
 } from "@/lib/canvasSync";
-import { editPending, pendingToTask } from "@/lib/canvasPending";
+import { descriptionKey, editPending, notesFromCanvas, pendingToTask } from "@/lib/canvasPending";
 import { materializeRule } from "@/lib/recurrence";
 
 const NOW = new Date("2027-01-15T10:00:00+08:00");
@@ -241,13 +241,27 @@ describe("mergeCanvas: creating tasks", () => {
     expect(result.toUpsert).toEqual([]);
     expect(result.pendingUpsert).toHaveLength(6);
 
-    const created = importAll(result);
+    const created = result.pendingUpsert.map((item) => {
+      if (item.ref === "canvas:assignment:1001") {
+        return pendingToTask(
+          { ...item, summary: { key: descriptionKey(item), text: "- Solve all questions." } },
+          NOW_ISO,
+        );
+      }
+      if (item.ref === "canvas:assignment:1003") {
+        return pendingToTask(
+          { ...item, summary: { key: descriptionKey(item), text: "- Do it whenever." } },
+          NOW_ISO,
+        );
+      }
+      return pendingToTask(item, NOW_ISO);
+    });
     const ps1 = taskByRef(created, "canvas:assignment:1001");
     expect(ps1).toMatchObject({
       semesterId: "sem-1",
       moduleId: "mod-cs2040s",
       title: "Problem Set 1",
-      notes: "Solve all questions.",
+      notes: "- Solve all questions.",
       kind: "assignment",
       status: "todo",
       priority: 3,
@@ -278,7 +292,7 @@ describe("mergeCanvas: creating tasks", () => {
       due: null,
       allDay: false,
       moduleId: "mod-ma1521",
-      notes: "Do it whenever.",
+      notes: "- Do it whenever.",
     });
 
     const orphan = taskByRef(created, "canvas:assignment:1004");
@@ -743,6 +757,47 @@ describe("mergeCanvas: pending list and linked tasks", () => {
     expect(refreshed.kind).toBe("lab");
     expect(refreshed.userEdited).toEqual(["kind"]);
     expect(refreshed.updatedAt).toBe(NOW_ISO);
+  });
+
+  it("keeps an old summary on a pending item when its description changes", () => {
+    const first = mergeCanvas(makeResponse(), baseCtx());
+    const item = first.pendingUpsert.find((p) => p.ref === "canvas:assignment:1001");
+    if (!item) throw new Error("pending item not found");
+    const summary = { key: descriptionKey(item), text: "- Solve all questions." };
+    const pending = first.pendingUpsert.map((p) => (p.ref === item.ref ? { ...p, summary } : p));
+    expect(notesFromCanvas({ ...item, summary })).toBe("- Solve all questions.");
+
+    const changed: CanvasAssignmentDTO = {
+      ...assignments[0],
+      description: "A brand new description.",
+    };
+    const result = mergeCanvas(
+      makeResponse({ assignments: [changed, ...assignments.slice(1)] }),
+      baseCtx([], { pending }),
+    );
+    const refreshed = result.pendingUpsert.find((p) => p.ref === item.ref);
+    if (!refreshed) throw new Error("pending item not refreshed");
+    expect(refreshed.summary).toBe(summary);
+    expect(refreshed.notes).toBe("A brand new description.");
+    expect(notesFromCanvas(refreshed)).toBe("");
+  });
+
+  it("keeps a pending item's summary current when its description is unchanged", () => {
+    const first = mergeCanvas(makeResponse(), baseCtx());
+    const item = first.pendingUpsert.find((p) => p.ref === "canvas:assignment:1001");
+    if (!item) throw new Error("pending item not found");
+    const summary = { key: descriptionKey(item), text: "- Solve all questions." };
+    const pending = first.pendingUpsert.map((p) => (p.ref === item.ref ? { ...p, summary } : p));
+
+    const renamed: CanvasAssignmentDTO = { ...assignments[0], name: "Problem Set 1 (Renamed)" };
+    const result = mergeCanvas(
+      makeResponse({ assignments: [renamed, ...assignments.slice(1)] }),
+      baseCtx([], { pending }),
+    );
+    const refreshed = result.pendingUpsert.find((p) => p.ref === item.ref);
+    if (!refreshed) throw new Error("pending item not refreshed");
+    expect(refreshed.summary).toBe(summary);
+    expect(notesFromCanvas(refreshed)).toBe("- Solve all questions.");
   });
 
   it("does not suggest a dismissed ref again and removes a stale pending item", () => {

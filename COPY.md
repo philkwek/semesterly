@@ -112,6 +112,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Groups: `Possible duplicates`, `Upcoming`, `Past or submitted`
 - Duplicates helper: `Same work? Merge them. Your task keeps its details, gets any missing ones from Canvas, and is marked done when you submit.`
 - Side-by-side labels: `Your task` (left), `From Canvas` (right, with `Edit` / `Close`); badges `Done`, `Submitted`
+- Edit area notes labels: `Notes to add` (AI summary), `Canvas summary (merging keeps your own notes)` (when the matching task has notes), `Canvas description (not added to notes)` (raw description without one)
 - Flagged buttons: `Merge`, `Add as separate`, `Dismiss`
 - Group buttons: `Select all`, `Clear`
 - Footer: `Dismiss {n}`, `Add {n} task(s)`

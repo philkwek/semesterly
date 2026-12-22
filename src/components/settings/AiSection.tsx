@@ -7,7 +7,7 @@ import { Switch, useToast } from "@/components/ui";
 import { SettingsSection } from "./SettingsSection";
 
 const AI_DISCLOSURE =
-  "When on, quick-add lines you ask AI to parse, module outline text and PDF pages you import, automation descriptions you enter, new Canvas announcements (with that module's open task titles, types and due dates), and new Canvas items for duplicate checks (the item's title, type and due date, plus the titles, types and due dates of existing tasks it may duplicate) are sent to NUS SoC's SoCLaaS AI gateway. Your Canvas token and other data are never sent.";
+  "When on, AI sends data to NUS SoC's SoCLaaS AI gateway. This includes quick-add lines you ask it to parse, module outline text and PDF pages you import, and automation descriptions you enter. It also sends new Canvas announcements with that module's open task titles, types and due dates, new Canvas item titles and descriptions to summarise into notes, and the titles, types and due dates of new items and existing tasks they may duplicate. Your Canvas token and other data are never sent.";
 
 export function AiSection() {
   const ai = useAiAvailable();
@@ -35,7 +35,7 @@ export function AiSection() {
     <SettingsSection
       id="ai"
       title="AI assist"
-      description="Optional AI help for quick add, module imports, automations, Canvas announcements, and duplicate checks."
+      description="Optional AI help for quick add, module imports, automations, Canvas announcements, duplicate checks, and summaries of Canvas descriptions."
       icon={Sparkles}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">

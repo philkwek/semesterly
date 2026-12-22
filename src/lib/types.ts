@@ -171,6 +171,8 @@ export interface CanvasPendingItem {
   userEdited?: SyncedTaskField[];
   /** Last AI check. `key` identifies what was compared; taskId null = nothing similar. */
   similar?: { key: string; taskId: ID | null };
+  /** AI summary of `notes`, used as the task's notes. `key` identifies the text it was made from. */
+  summary?: { key: string; text: string };
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }

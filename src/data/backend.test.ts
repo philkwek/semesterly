@@ -121,6 +121,31 @@ describe("parseCanvasPending", () => {
     ).toEqual([full]);
   });
 
+  it("round-trips a summary, including empty text", () => {
+    const summary = { key: "desc-1", text: "- Show all working." };
+    expect(parseCanvasPending({ ...full, summary })).toEqual({ ...full, summary });
+    const empty = { key: "desc-2", text: "" };
+    expect(parseCanvasPending({ ...full, summary: empty })).toEqual({ ...full, summary: empty });
+  });
+
+  it("drops a malformed summary", () => {
+    const badSummaries: unknown[] = [
+      null,
+      "nope",
+      [],
+      { text: "Point" },
+      { key: "desc-1" },
+      { key: "desc-1", text: 5 },
+      { key: "", text: "Point" },
+      { key: 5, text: "Point" },
+    ];
+    for (const summary of badSummaries) {
+      const item = parseCanvasPending({ ...full, summary });
+      expect(item).not.toBeNull();
+      expect(item).not.toHaveProperty("summary");
+    }
+  });
+
   it("treats an undefined list as empty", () => {
     expect(parseCanvasPendingList(undefined)).toEqual([]);
   });

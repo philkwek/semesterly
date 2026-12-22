@@ -1,5 +1,6 @@
 // Pending Canvas items: editing them during review and turning them into tasks.
 
+import { hashString } from "@/lib/hash";
 import { idFromSourceRef } from "@/lib/id";
 import {
   SYNCED_TASK_FIELDS,
@@ -13,6 +14,19 @@ type PendingPatch = Partial<
   Pick<CanvasPendingItem, "title" | "moduleId" | "kind" | "priority" | "due" | "allDay">
 >;
 
+/** Identifies an item's Canvas description, so a summary of an older one is noticed. */
+export function descriptionKey(item: Pick<CanvasPendingItem, "notes">): string {
+  return hashString(item.notes);
+}
+
+/**
+ * Notes a task gets from a Canvas item: the AI summary of its description. Empty
+ * without one, because the raw description is never copied into a task.
+ */
+export function notesFromCanvas(item: Pick<CanvasPendingItem, "notes" | "summary">): string {
+  return item.summary?.key === descriptionKey(item) ? item.summary.text : "";
+}
+
 /** The task a pending item becomes. It stays a Canvas task, so sync keeps it up to date. */
 export function pendingToTask(item: CanvasPendingItem, nowIso: string): Task {
   return {
@@ -20,7 +34,7 @@ export function pendingToTask(item: CanvasPendingItem, nowIso: string): Task {
     semesterId: item.semesterId,
     moduleId: item.moduleId,
     title: item.title,
-    notes: item.notes,
+    notes: notesFromCanvas(item),
     kind: item.kind,
     status: item.submitted ? "done" : "todo",
     priority: item.priority,
@@ -66,7 +80,11 @@ function isBlank(task: Task, field: FillField): boolean {
 
 function fillableFields(task: Task, item: CanvasPendingItem): FillField[] {
   const fields: FillField[] = ["moduleId", "due", "notes"];
-  return fields.filter((field) => isBlank(task, field) && Boolean(item[field]));
+  return fields.filter(
+    (field) =>
+      isBlank(task, field) &&
+      Boolean(field === "notes" ? notesFromCanvas(item) : item[field]),
+  );
 }
 
 /** Links a Canvas item to a task and fills in the details the task is missing. */
@@ -78,7 +96,7 @@ export function mergeIntoTask(task: Task, item: CanvasPendingItem, nowIso: strin
   };
   for (const field of fillableFields(task, item)) {
     if (field === "moduleId") next.moduleId = item.moduleId;
-    else if (field === "notes") next.notes = item.notes;
+    else if (field === "notes") next.notes = notesFromCanvas(item);
     else {
       next.due = item.due;
       next.allDay = item.allDay;
@@ -95,7 +113,7 @@ export function mergeIntoTask(task: Task, item: CanvasPendingItem, nowIso: strin
 export function removeFilledDetails(task: Task, before: Task, item: CanvasPendingItem): Task {
   const removed = fillableFields(before, item).filter((field) => {
     if (field === "due") return task.due === item.due && task.allDay === item.allDay;
-    if (field === "notes") return task.notes === item.notes;
+    if (field === "notes") return task.notes === notesFromCanvas(item);
     return task.moduleId === item.moduleId;
   });
   if (removed.length === 0) return task;

@@ -117,6 +117,9 @@ export function parseCanvasPending(raw: unknown): CanvasPendingItem | null {
   const userEdited = SYNCED_TASK_FIELDS.filter((field) => editedRaw.includes(field));
   const similar = isRecord(raw.similar) ? raw.similar : null;
   const similarKey = similar ? str(similar.key) : null;
+  const summary = isRecord(raw.summary) ? raw.summary : null;
+  const summaryKey = summary ? str(summary.key) : null;
+  const summaryText = summary ? str(summary.text) : null;
   const createdAt = str(raw.createdAt) ?? "";
   return {
     id,
@@ -135,6 +138,9 @@ export function parseCanvasPending(raw: unknown): CanvasPendingItem | null {
     ...(userEdited.length > 0 ? { userEdited } : {}),
     ...(similar && similarKey
       ? { similar: { key: similarKey, taskId: str(similar.taskId) } }
+      : {}),
+    ...(summaryKey && summaryText !== null
+      ? { summary: { key: summaryKey, text: summaryText } }
       : {}),
     createdAt,
     updatedAt: str(raw.updatedAt) ?? createdAt,

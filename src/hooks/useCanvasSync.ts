@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useData } from "@/data/provider";
 import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useAnnouncementWatcher } from "@/hooks/useAnnouncementWatcher";
+import { useCanvasSummaries } from "@/hooks/useCanvasSummaries";
 import { useSemester } from "@/hooks/useSemester";
 import { useSimilarTasks } from "@/hooks/useSimilarTasks";
 import { semesterEnd } from "@/lib/academic";
@@ -137,6 +138,7 @@ export function useCanvasSync(): UseCanvasSyncValue {
   const ai = useAiAvailable();
   const watcher = useAnnouncementWatcher();
   const similar = useSimilarTasks();
+  const summaries = useCanvasSummaries();
 
   const [syncing, setSyncing] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -256,6 +258,7 @@ export function useCanvasSync(): UseCanvasSyncValue {
             pending: pendingNow,
           });
         }
+        void summaries.summarise(pendingNow);
         void similar.check({ pending: pendingNow, tasks: semesterTasks, modules });
 
         setLastResult({
@@ -287,6 +290,7 @@ export function useCanvasSync(): UseCanvasSyncValue {
       ai.enabled,
       watcher,
       similar,
+      summaries,
     ],
   );
 

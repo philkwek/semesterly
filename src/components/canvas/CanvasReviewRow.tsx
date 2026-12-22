@@ -25,6 +25,7 @@ import {
 } from "@/components/ui";
 import type { SelectOption } from "@/components/ui";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
+import { notesFromCanvas } from "@/lib/canvasPending";
 import { combineDateTime, formatDue, formatShortDate, formatShortDateWithDay } from "@/lib/dates";
 import type {
   CanvasPendingItem,
@@ -408,6 +409,7 @@ export function CanvasReviewRow({
     })),
   ];
 
+  const notesToAdd = notesFromCanvas(item);
   const dueValue = parseDueValue(item.due);
   const dueDate = dueValue.date;
   const dueTime = item.allDay ? "" : dueValue.time;
@@ -509,11 +511,27 @@ export function CanvasReviewRow({
             )}
           </PropertyRow>
         </div>
-        {item.notes.trim() !== "" && (
-          <p className="whitespace-pre-line line-clamp-4 break-words px-1 text-xs leading-relaxed text-text-muted">
-            {item.notes}
-          </p>
-        )}
+        {notesToAdd !== "" ? (
+          <div className="flex flex-col gap-1 px-1">
+            <p className="text-xs font-medium text-text-muted">
+              {chosenTask?.notes.trim()
+                ? "Canvas summary (merging keeps your own notes)"
+                : "Notes to add"}
+            </p>
+            <p className="whitespace-pre-line break-words text-xs leading-relaxed">
+              {notesToAdd}
+            </p>
+          </div>
+        ) : item.notes.trim() !== "" ? (
+          <div className="flex flex-col gap-1 px-1">
+            <p className="text-xs font-medium text-text-muted">
+              Canvas description (not added to notes)
+            </p>
+            <p className="whitespace-pre-line line-clamp-4 break-words text-xs leading-relaxed text-text-muted">
+              {item.notes}
+            </p>
+          </div>
+        ) : null}
       </div>
     </Collapse>
   );
