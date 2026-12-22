@@ -51,14 +51,14 @@ import type {
 import {
   emptyData,
   mergeSettings,
-  normalizeTask,
-  parseCanvasPendingList,
-  parseNoteList,
   settingsForBackup,
   settingsFromBackup,
   type Backend,
   type BackendData,
+  type BackendSnapshot,
 } from "./backend";
+import { parseBackupData } from "./backup";
+import { removeThisDevicePush } from "./pushStore";
 import { LocalBackend } from "./localStore";
 import { isLocalDemoMode } from "./demoSeed";
 import { FirestoreBackend } from "./firestoreStore";
@@ -66,6 +66,7 @@ import { useThemePreference } from "@/hooks/useThemePreference";
 import {
   cascadeModule,
   cascadeSemester,
+  dropStaleStart,
   excludeCanvasRefs,
   excludeDeletedTask,
   liftCanvasRefs,
@@ -79,7 +80,7 @@ import { SemesterProvider } from "./semesterContext";
 // ---------- helpers (module scope, pure) ----------
 
 function emptySnapshot(ready: boolean): DataSnapshot {
-  return { ready, ...emptyData() };
+  return { ready, synced: false, ...emptyData() };
 }
 
 /** Graphite --bg tokens as hex, for <meta name="theme-color">. Matches layout.tsx. */
@@ -119,33 +120,6 @@ function removeCascade(snapshot: DataSnapshot, ids: CascadeIds): DataSnapshot {
     slots: withoutIds(snapshot.slots, ids.slots),
     notes: withoutIds(snapshot.notes, ids.notes),
   };
-}
-
-function validateCollection<T extends { id: string }>(name: string, value: unknown): T[] {
-  if (!Array.isArray(value)) {
-    throw new Error(`Invalid backup: "${name}" must be an array.`);
-  }
-  for (const item of value) {
-    if (
-      typeof item !== "object" ||
-      item === null ||
-      typeof (item as { id?: unknown }).id !== "string"
-    ) {
-      throw new Error(`Invalid backup: every entry in "${name}" must be an object with a string id.`);
-    }
-  }
-  return value as T[];
-}
-
-function isMobileSafari(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent ?? "";
-  const isIOS =
-    /iPad|iPhone|iPod/.test(ua) ||
-    (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
-  const isSafari =
-    /Safari/.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|OPiOS|Android/.test(ua);
-  return isIOS && isSafari;
 }
 
 function applyExclusion(snapshot: DataSnapshot, change: ExclusionChange): DataSnapshot {
@@ -218,10 +192,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
       await signInWithPopup(auth, provider);
     } catch (error) {
       const code = (error as { code?: string } | null)?.code;
-      if (code === "auth/popup-blocked" || isMobileSafari()) {
+      if (
+        code === "auth/popup-blocked" ||
+        code === "auth/operation-not-supported-in-this-environment"
+      ) {
         await signInWithRedirect(auth, provider);
         return;
       }
+      // The user closed the popup or opened another one; nothing to report.
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
       throw error;
     }
   }, [configured]);
@@ -229,6 +208,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (!configured) return;
     const { auth } = getFirebase();
+    // While still signed in, so this device stops getting this account's reminders.
+    if (auth.currentUser) await removeThisDevicePush(auth.currentUser.uid);
     await firebaseSignOut(auth);
   }, [configured]);
 
@@ -282,7 +263,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     backendRef.current = activeBackend;
     apply(() => emptySnapshot(false));
 
-    const unsubscribe = activeBackend.subscribe((data: BackendData) => {
+    const unsubscribe = activeBackend.subscribe((data: BackendSnapshot) => {
       if (backendRef.current !== activeBackend) return;
       apply(() => ({ ready: true, ...data }));
     });
@@ -428,14 +409,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
         }
       }
 
-      const updated: Task = recordUserEdits(prev, {
+      const merged: Task = {
         ...prev,
         ...defined,
         id: prev.id,
         createdAt: prev.createdAt,
         updatedAt: now,
         completedAt,
-      });
+      };
+      const updated: Task = recordUserEdits(prev, dropStaleStart(prev, merged, defined));
       apply((cur) => ({
         ...cur,
         tasks: cur.tasks.map((t) => (t.id === id ? updated : t)),
@@ -714,7 +696,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       };
       apply((cur) => ({ ...cur, notes: upsertList(cur.notes, [pad]) }));
       const b = backend();
-      if (b) await b.put("notes", { ...pad });
+      if (b) await b.put("notes", { ...pad }, true);
     };
 
     const addNote: DataActions["addNote"] = async (input, id) => {
@@ -751,7 +733,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
         notes: cur.notes.map((n) => (n.id === id ? updated : n)),
       }));
       const b = backend();
-      if (b) await b.put("notes", { ...updated });
+      if (!b) return;
+      // Only what changed, so another device's edits to other fields survive.
+      const { title, body, week, taskIds } = patch;
+      await b.patchNote(id, definedProps({ title, body, week, taskIds, updatedAt: now }));
     };
 
     const deleteNote: DataActions["deleteNote"] = async (id) => {
@@ -934,22 +919,18 @@ export function AppProviders({ children }: { children: ReactNode }) {
       }
       const raw = root.data as Record<string, unknown>;
       const nextData: BackendData = {
-        semesters: validateCollection<Semester>("semesters", raw.semesters),
-        modules: validateCollection<Module>("modules", raw.modules),
-        tasks: validateCollection<Task>("tasks", raw.tasks).map(normalizeTask),
-        rules: validateCollection<AutomationRule>("rules", raw.rules),
-        slots: validateCollection<ClassSlot>("slots", raw.slots),
-        canvasPending: parseCanvasPendingList(raw.canvasPending),
-        notes: parseNoteList(raw.notes),
+        ...parseBackupData(raw),
         settings: settingsFromBackup(mergeSettings(raw.settings), snapshotRef.current.settings),
       };
 
-      apply((cur) => ({ ...cur, ...nextData }));
+      // Write first, so a failed import does not look like it worked.
       const b = backend();
       if (b) await b.replaceAll(nextData);
+      if (backendRef.current === b) apply((cur) => ({ ...cur, ...nextData }));
     };
 
     return {
+      getSnapshot: () => snapshotRef.current,
       addSemester,
       updateSemester,
       deleteSemester,

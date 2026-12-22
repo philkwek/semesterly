@@ -28,6 +28,8 @@ export type CollectionName =
 export interface DataSnapshot {
   /** false until the first load from storage completes. */
   ready: boolean;
+  /** true only while every collection is confirmed by the server (always true for local storage). */
+  synced: boolean;
   semesters: Semester[];
   modules: Module[];
   tasks: Task[];
@@ -58,6 +60,9 @@ export type CanvasPendingPatch = Partial<
 >;
 
 export interface DataActions {
+  /** Current data, for async code that must not act on a stale render. */
+  getSnapshot(): DataSnapshot;
+
   addSemester(input: NewSemester): Promise<Semester>;
   updateSemester(id: ID, patch: Partial<Semester>): Promise<void>;
   deleteSemester(id: ID): Promise<void>; // cascades modules/tasks/rules/slots/notes of that semester

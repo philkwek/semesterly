@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AutomationRule, Task } from "@/lib/types";
 import { emptyData, type BackendData } from "./backend";
-import { excludeDeletedTask, liftExclusion, recordUserEdits } from "./cascade";
+import { excludeDeletedTask, liftExclusion, recordUserEdits, dropStaleStart } from "./cascade";
 
 const NOW = "2027-01-02T00:00:00.000Z";
 
@@ -143,5 +143,25 @@ describe("delete then restore", () => {
     ]);
     const after: BackendData = { ...data, settings: change.settings! };
     expect(liftExclusion(task, after, NOW).settings?.canvas.excludedRefs).toEqual([]);
+  });
+});
+
+describe("dropStaleStart", () => {
+  const prev = {
+    due: "2027-01-10T11:00:30+08:00",
+    start: "2027-01-10T10:00:00+08:00",
+    allDay: false,
+  } as Task;
+  const run = (patch: Partial<Task>) => dropStaleStart(prev, { ...prev, ...patch }, patch).start;
+
+  it("clears the start when the due date moves", () => {
+    expect(run({ due: "2027-01-12T11:00:00+08:00" })).toBeNull();
+    expect(run({ due: null })).toBeNull();
+  });
+
+  it("keeps it when due is unchanged or a start is given", () => {
+    expect(run({ due: "2027-01-10T03:00:00Z" })).toBe(prev.start);
+    expect(run({ title: "x" })).toBe(prev.start);
+    expect(run({ due: "2027-01-12T11:00:00+08:00", start: "s" })).toBe("s");
   });
 });

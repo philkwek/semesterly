@@ -427,7 +427,7 @@ describe("LocalBackend", () => {
     expect(fresh.notes).toEqual([]);
   });
 
-  it("rejects notes put when storage fails but keeps it in memory, while tasks put does not reject", async () => {
+  it("rejects writes when storage fails but keeps them in memory", async () => {
     class FailingStorage extends MemoryStorage {
       setItem(): void {
         throw new Error("QuotaExceededError");
@@ -444,7 +444,7 @@ describe("LocalBackend", () => {
     const unsubscribe = backend.subscribe((data) => emissions.push(data));
     emissions.length = 0;
 
-    await expect(backend.put("tasks", { ...makeTask() })).resolves.toBeUndefined();
+    await expect(backend.put("tasks", { ...makeTask() })).rejects.toThrow(/storage/i);
     const note = makeNote();
     await expect(backend.put("notes", { ...note })).rejects.toThrow(/storage/i);
     await Promise.resolve();
@@ -453,6 +453,75 @@ describe("LocalBackend", () => {
     expect(last.tasks.map((t) => t.id)).toEqual(["task-1"]);
     expect(last.notes).toEqual([note]);
     unsubscribe();
+  });
+});
+
+describe("LocalBackend writes", () => {
+  class FullStorage extends MemoryStorage {
+    full = false;
+    setItem(key: string, value: string): void {
+      if (this.full) throw new Error("QuotaExceededError");
+      super.setItem(key, value);
+    }
+  }
+  const useStorage = (value: Storage) =>
+    Object.defineProperty(globalThis, "localStorage", { value, configurable: true, writable: true });
+  const read = () => {
+    let data: BackendData | undefined;
+    new LocalBackend().subscribe((next) => (data = next))();
+    return data!;
+  };
+
+  it("does not drop another tab's writes", async () => {
+    const a = new LocalBackend();
+    const b = new LocalBackend();
+    await a.put("tasks", { ...makeTask({ id: "1" }) });
+    await b.put("tasks", { ...makeTask({ id: "2" }) });
+    await a.put("tasks", { ...makeTask({ id: "3" }) });
+    expect(read().tasks.map((t) => t.id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("keeps unsaved changes in memory until storage works again", async () => {
+    const full = new FullStorage();
+    useStorage(full);
+    const backend = new LocalBackend();
+    full.full = true;
+    await expect(backend.putMany("tasks", [{ ...makeTask({ id: "1" }) }])).rejects.toThrow(/storage/i);
+    await expect(backend.putSettings(DEFAULT_SETTINGS)).rejects.toThrow(/storage/i);
+    full.full = false;
+    await backend.put("tasks", { ...makeTask({ id: "2" }) });
+    expect(read().tasks.map((t) => t.id)).toEqual(["1", "2"]);
+  });
+
+  it("leaves the old data when replaceAll cannot be stored", async () => {
+    const full = new FullStorage();
+    useStorage(full);
+    const backend = new LocalBackend();
+    await backend.put("tasks", { ...makeTask({ id: "old" }) });
+    full.full = true;
+    await expect(backend.replaceAll({ ...read(), tasks: [] })).rejects.toThrow(/storage/i);
+    full.full = false;
+    await backend.put("tasks", { ...makeTask({ id: "new" }) });
+    expect(read().tasks.map((t) => t.id)).toEqual(["old", "new"]);
+  });
+
+  it("patchNote writes only the given fields and never recreates a note", async () => {
+    const a = new LocalBackend();
+    const b = new LocalBackend();
+    await a.put("notes", { ...makeNote() });
+    const id = makeNote().id;
+    await a.patchNote(id, { title: "from a" });
+    await b.patchNote(id, { body: "from b" });
+    expect(read().notes[0]).toMatchObject({ title: "from a", body: "from b" });
+    await a.remove("notes", id);
+    await b.patchNote(id, { body: "again" });
+    expect(read().notes).toEqual([]);
+  });
+
+  it("is always synced", () => {
+    let synced: boolean | undefined;
+    new LocalBackend().subscribe((data) => (synced = data.synced))();
+    expect(synced).toBe(true);
   });
 });
 

@@ -14,6 +14,8 @@ import {
   type Backend,
   type BackendData,
   type BackendDoc,
+  type BackendSnapshot,
+  type NotePatch,
 } from "./backend";
 import { buildDemoData, isLocalDemoMode } from "./demoSeed";
 
@@ -87,7 +89,9 @@ function upsertDocs<T extends { id: string }>(list: T[], docs: BackendDoc[]): T[
 export class LocalBackend implements Backend {
   private data: BackendData = emptyData();
   private loaded = false;
-  private readonly subscribers = new Set<(data: BackendData) => void>();
+  private readonly subscribers = new Set<(data: BackendSnapshot) => void>();
+  /** The last persist failed, so memory is ahead of storage. */
+  private unsaved = false;
   private storageListenerAttached = false;
   private notifyScheduled = false;
 
@@ -97,7 +101,7 @@ export class LocalBackend implements Backend {
     this.emit();
   };
 
-  subscribe(onChange: (data: BackendData) => void): () => void {
+  subscribe(onChange: (data: BackendSnapshot) => void): () => void {
     // Reload from storage so another tab's writes are picked up on (re)subscribe.
     this.loadFromStorage();
     this.subscribers.add(onChange);
@@ -110,26 +114,29 @@ export class LocalBackend implements Backend {
   }
 
   async put(collection: CollectionName, doc: BackendDoc): Promise<void> {
-    this.ensureLoaded();
+    this.refresh();
     this.writeCollection(collection, upsertDocs(this.readCollection(collection), [doc]));
-    const stored = this.persist();
-    this.scheduleNotify();
-    if (collection === "notes" && !stored) {
-      throw new Error("Could not save note: storage is unavailable or full.");
-    }
+    this.save(collection === "notes" ? "note" : "changes");
+  }
+
+  async patchNote(id: string, fields: NotePatch): Promise<void> {
+    this.refresh();
+    if (!this.data.notes.some((note) => note.id === id)) return;
+    const notes = this.data.notes.map((note) => (note.id === id ? { ...note, ...fields } : note));
+    this.data = { ...this.data, notes };
+    this.save("note");
   }
 
   async putMany(collection: CollectionName, docs: BackendDoc[]): Promise<void> {
-    this.ensureLoaded();
+    this.refresh();
     if (docs.length > 0) {
       this.writeCollection(collection, upsertDocs(this.readCollection(collection), docs));
-      this.persist();
-      this.scheduleNotify();
+      this.save(collection === "notes" ? "note" : "changes");
     }
   }
 
   async remove(collection: CollectionName, id: string): Promise<void> {
-    this.ensureLoaded();
+    this.refresh();
     const current = this.readCollection(collection);
     const next = current.filter((item) => item.id !== id);
     if (next.length !== current.length) {
@@ -140,7 +147,7 @@ export class LocalBackend implements Backend {
   }
 
   async removeMany(collection: CollectionName, ids: string[]): Promise<void> {
-    this.ensureLoaded();
+    this.refresh();
     if (ids.length === 0) return;
     const idSet = new Set(ids);
     const current = this.readCollection(collection);
@@ -153,14 +160,15 @@ export class LocalBackend implements Backend {
   }
 
   async putSettings(settings: UserSettings): Promise<void> {
-    this.ensureLoaded();
+    this.refresh();
     this.data = { ...this.data, settings: mergeSettings(settings) };
-    this.persist();
-    this.scheduleNotify();
+    this.save("changes");
   }
 
   async replaceAll(data: BackendData): Promise<void> {
-    this.ensureLoaded();
+    this.refresh();
+    const previous = this.data;
+    const wasUnsaved = this.unsaved;
     this.data = {
       semesters: [...data.semesters],
       modules: [...data.modules],
@@ -171,19 +179,32 @@ export class LocalBackend implements Backend {
       notes: [...data.notes],
       settings: mergeSettings(data.settings),
     };
-    this.persist();
+    if (!this.persist()) {
+      // A failed import leaves the old data in place.
+      this.data = previous;
+      this.unsaved = wasUnsaved;
+      throw new Error("Could not save changes: storage is unavailable or full.");
+    }
     this.scheduleNotify();
   }
 
   // ---------- internals ----------
 
-  private ensureLoaded(): void {
-    if (this.loaded) return;
-    this.loadFromStorage();
+  /** Re-reads storage before a mutation so another tab's writes are not dropped. */
+  private refresh(): void {
+    if (!this.loaded) this.loadFromStorage();
+    else if (!this.unsaved && getStorage()) this.loadFromStorage(false);
   }
 
-  private loadFromStorage(): void {
+  private save(what: "note" | "changes"): void {
+    const stored = this.persist();
+    this.scheduleNotify();
+    if (!stored) throw new Error(`Could not save ${what}: storage is unavailable or full.`);
+  }
+
+  private loadFromStorage(seed = true): void {
     this.loaded = true;
+    this.unsaved = false;
     const storage = getStorage();
     if (!storage) {
       this.data = emptyData();
@@ -191,13 +212,13 @@ export class LocalBackend implements Backend {
     }
     try {
       const raw = storage.getItem(STORAGE_KEY);
-      if (isLocalDemoMode() && raw === null) {
+      if (seed && isLocalDemoMode() && raw === null) {
         this.data = buildDemoData();
         this.persist();
         return;
       }
       this.data = raw ? parseStoredBlob(raw) : emptyData();
-      if (isLocalDemoMode() && isEmptyBlob(this.data)) {
+      if (seed && isLocalDemoMode() && isEmptyBlob(this.data)) {
         this.data = buildDemoData();
         this.persist();
       }
@@ -207,6 +228,11 @@ export class LocalBackend implements Backend {
   }
 
   private persist(): boolean {
+    this.unsaved = !this.writeStorage();
+    return !this.unsaved;
+  }
+
+  private writeStorage(): boolean {
     const storage = getStorage();
     if (!storage) return false;
     try {
@@ -228,8 +254,9 @@ export class LocalBackend implements Backend {
     }
   }
 
-  private snapshot(): BackendData {
+  private snapshot(): BackendSnapshot {
     return {
+      synced: true,
       semesters: [...this.data.semesters],
       modules: [...this.data.modules],
       tasks: [...this.data.tasks],

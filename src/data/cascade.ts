@@ -242,6 +242,13 @@ function fieldChanged(field: SyncedTaskField, prev: Task, next: Task): boolean {
   }
 }
 
+/** Moving `due` without a new `start` would leave the event on its old day, so drop the old start. */
+export function dropStaleStart(prev: Task, next: Task, patch: Partial<Task>): Task {
+  if (patch.due === undefined || patch.start !== undefined) return next;
+  if (!prev.start || sameDue(prev, next)) return next;
+  return { ...next, start: null };
+}
+
 /**
  * Given a task before and after a hand edit, returns the task to store: on
  * canvas/automation tasks the changed synced fields are added to `userEdited`,

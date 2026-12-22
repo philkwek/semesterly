@@ -13,9 +13,10 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
+  getDocsFromServer,
   onSnapshot,
   setDoc,
+  updateDoc,
   writeBatch,
   type DocumentData,
   type Firestore,
@@ -25,7 +26,6 @@ import type { AutomationRule, ClassSlot, Module, Semester, Task, UserSettings } 
 import { getFirebase } from "@/lib/firebase";
 import type { CollectionName } from "./contract";
 import {
-  emptyData,
   mergeSettings,
   normalizeTask,
   parseCanvasPendingList,
@@ -33,6 +33,8 @@ import {
   type Backend,
   type BackendData,
   type BackendDoc,
+  type BackendSnapshot,
+  type NotePatch,
 } from "./backend";
 
 const COLLECTIONS: readonly CollectionName[] = [
@@ -73,18 +75,49 @@ export function clean<T>(value: T): T {
   return value;
 }
 
-async function commitChunked<T>(
+const WRITE_TIMEOUT_MS = 5000;
+
+// Offline, a Firestore write never settles, so stop waiting once it is queued.
+function settleWhenQueued(write: Promise<unknown>): Promise<void> {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  return new Promise((resolve, reject) => {
+    let gaveUp = false;
+    const timer = setTimeout(
+      () => {
+        gaveUp = true;
+        resolve();
+      },
+      offline ? 0 : WRITE_TIMEOUT_MS,
+    );
+    write.then(
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        if (gaveUp) console.error("[firestoreStore] queued write failed", error);
+        else reject(error);
+      },
+    );
+  });
+}
+
+// Not async: every batch must be queued before anything is awaited, or offline only the first is stored.
+function commitChunked<T>(
   db: Firestore,
   items: readonly T[],
   apply: (batch: WriteBatch, item: T) => void,
-): Promise<void> {
+): Promise<unknown> {
+  const batches: WriteBatch[] = [];
   for (let i = 0; i < items.length; i += BATCH_LIMIT) {
     const batch = writeBatch(db);
     for (const item of items.slice(i, i + BATCH_LIMIT)) {
       apply(batch, item);
     }
-    await batch.commit();
+    batches.push(batch);
   }
+  return Promise.all(batches.map((batch) => batch.commit()));
 }
 
 export class FirestoreBackend implements Backend {
@@ -102,14 +135,18 @@ export class FirestoreBackend implements Backend {
     return doc(db, "users", this.uid, "meta", "settings");
   }
 
-  subscribe(onChange: (data: BackendData) => void): () => void {
+  subscribe(onChange: (data: BackendSnapshot) => void): () => void {
     const { db } = getFirebase();
     const state: Partial<BackendData> = {};
-    const delivered = new Set<string>();
+    /** Per listener: is its latest snapshot unconfirmed by the server (a failed one stays so). */
+    const fromCache = new Map<string, boolean>();
+    let settingsExist = false;
+    let settingsSeen: string | undefined;
+    let emitted = false;
     let active = true;
 
     const emitIfReady = () => {
-      if (!active || delivered.size < LISTENER_COUNT) return;
+      if (!active || fromCache.size < LISTENER_COUNT) return;
       const { semesters, modules, tasks, rules, slots, canvasPending, notes, settings } = state;
       if (
         !semesters ||
@@ -123,7 +160,28 @@ export class FirestoreBackend implements Backend {
       ) {
         return;
       }
-      onChange({ semesters, modules, tasks, rules, slots, canvasPending, notes, settings });
+      const unconfirmed = [...fromCache.values()].some(Boolean);
+      // An empty cache on a new device is not an empty account: wait for the server.
+      if (
+        !emitted &&
+        unconfirmed &&
+        !settingsExist &&
+        [semesters, modules, tasks, rules, slots, canvasPending, notes].every((l) => l.length === 0)
+      ) {
+        return;
+      }
+      emitted = true;
+      onChange({
+        semesters,
+        modules,
+        tasks,
+        rules,
+        slots,
+        canvasPending,
+        notes,
+        settings,
+        synced: !unconfirmed,
+      });
     };
 
     const assign = (name: CollectionName, items: Array<{ id: string }>) => {
@@ -158,7 +216,11 @@ export class FirestoreBackend implements Backend {
       const ref = this.collectionRef(db, name);
       const unsub = onSnapshot(
         ref,
+        { includeMetadataChanges: true },
         (snapshot) => {
+          const cached = snapshot.metadata.fromCache;
+          // Skip snapshots where only hasPendingWrites changed.
+          if (fromCache.get(name) === cached && snapshot.docChanges().length === 0) return;
           const items = snapshot.docs.map((d) => ({
             ...(d.data() as Record<string, unknown>),
             id: d.id,
@@ -169,13 +231,14 @@ export class FirestoreBackend implements Backend {
               ? (items as unknown as Task[]).map(normalizeTask)
               : items,
           );
-          delivered.add(name);
+          fromCache.set(name, cached);
           emitIfReady();
         },
         (error) => {
           console.error(`[firestoreStore] listener for ${name} failed`, error);
-          assign(name, []);
-          delivered.add(name);
+          // Keep the last known value: an empty list would look like deleted data.
+          if (state[name] === undefined) assign(name, []);
+          fromCache.set(name, true);
           emitIfReady();
         },
       );
@@ -184,17 +247,23 @@ export class FirestoreBackend implements Backend {
 
     const unsubSettings = onSnapshot(
       this.settingsRef(db),
+      { includeMetadataChanges: true },
       (snapshot) => {
-        state.settings = snapshot.exists()
-          ? mergeSettings(snapshot.data() as DocumentData)
-          : mergeSettings(undefined);
-        delivered.add("settings");
+        const cached = snapshot.metadata.fromCache;
+        const exists = snapshot.exists();
+        const settings = mergeSettings(exists ? (snapshot.data() as DocumentData) : undefined);
+        const seen = JSON.stringify([exists, settings]);
+        if (fromCache.get("settings") === cached && settingsSeen === seen) return;
+        settingsSeen = seen;
+        settingsExist = exists;
+        state.settings = settings;
+        fromCache.set("settings", cached);
         emitIfReady();
       },
       (error) => {
         console.error("[firestoreStore] listener for settings failed", error);
-        state.settings = emptyData().settings;
-        delivered.add("settings");
+        // With no known value, stay not ready: saving over shown defaults would replace the real document.
+        fromCache.set("settings", true);
         emitIfReady();
       },
     );
@@ -212,35 +281,46 @@ export class FirestoreBackend implements Backend {
     };
   }
 
-  async put(collectionName: CollectionName, item: BackendDoc): Promise<void> {
+  async put(collectionName: CollectionName, item: BackendDoc, waitForServer = false): Promise<void> {
     const { db } = getFirebase();
-    await setDoc(this.docRef(db, collectionName, item.id), clean(item));
+    const write = setDoc(this.docRef(db, collectionName, item.id), clean(item));
+    await (waitForServer ? write : settleWhenQueued(write));
+  }
+
+  async patchNote(id: string, fields: NotePatch): Promise<void> {
+    const { db } = getFirebase();
+    // updateDoc fails on a missing document instead of creating a partial one.
+    await updateDoc(this.docRef(db, "notes", id), clean(fields));
   }
 
   async putMany(collectionName: CollectionName, docs: BackendDoc[]): Promise<void> {
     if (docs.length === 0) return;
     const { db } = getFirebase();
-    await commitChunked(db, docs, (batch, item) => {
-      batch.set(this.docRef(db, collectionName, item.id), clean(item));
-    });
+    await settleWhenQueued(
+      commitChunked(db, docs, (batch, item) => {
+        batch.set(this.docRef(db, collectionName, item.id), clean(item));
+      }),
+    );
   }
 
   async remove(collectionName: CollectionName, id: string): Promise<void> {
     const { db } = getFirebase();
-    await deleteDoc(this.docRef(db, collectionName, id));
+    await settleWhenQueued(deleteDoc(this.docRef(db, collectionName, id)));
   }
 
   async removeMany(collectionName: CollectionName, ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     const { db } = getFirebase();
-    await commitChunked(db, ids, (batch, id) => {
-      batch.delete(this.docRef(db, collectionName, id));
-    });
+    await settleWhenQueued(
+      commitChunked(db, ids, (batch, id) => {
+        batch.delete(this.docRef(db, collectionName, id));
+      }),
+    );
   }
 
   async putSettings(settings: UserSettings): Promise<void> {
     const { db } = getFirebase();
-    await setDoc(this.settingsRef(db), clean(settings));
+    await settleWhenQueued(setDoc(this.settingsRef(db), clean(settings)));
   }
 
   async replaceAll(data: BackendData): Promise<void> {
@@ -249,13 +329,25 @@ export class FirestoreBackend implements Backend {
       | { kind: "delete"; collection: CollectionName; id: string }
       | { kind: "set"; collection: CollectionName; id: string; data: Record<string, unknown> };
 
+    // The offline cache can miss documents, which would then survive the replace.
+    const unreachable =
+      "Could not reach the server, so nothing was changed. Check your connection and try again.";
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      throw new Error(unreachable);
+    }
+    const current = await Promise.all(
+      COLLECTIONS.map((name) => getDocsFromServer(this.collectionRef(db, name))),
+    ).catch((error: unknown) => {
+      console.error("[firestoreStore] could not read current data", error);
+      throw new Error(unreachable);
+    });
+
     const ops: Op[] = [];
 
-    for (const name of COLLECTIONS) {
+    COLLECTIONS.forEach((name, index) => {
       const incoming = data[name] as unknown as Array<{ id: string }>;
       const nextIds = new Set(incoming.map((item) => item.id));
-      const existing = await getDocs(this.collectionRef(db, name));
-      for (const existingDoc of existing.docs) {
+      for (const existingDoc of current[index].docs) {
         if (!nextIds.has(existingDoc.id)) {
           ops.push({ kind: "delete", collection: name, id: existingDoc.id });
         }
@@ -268,14 +360,14 @@ export class FirestoreBackend implements Backend {
           data: item as unknown as Record<string, unknown>,
         });
       }
-    }
+    });
 
-    await commitChunked(db, ops, (batch, op) => {
+    const documents = commitChunked(db, ops, (batch, op) => {
       const ref = this.docRef(db, op.collection, op.id);
       if (op.kind === "delete") batch.delete(ref);
       else batch.set(ref, clean(op.data));
     });
-
-    await setDoc(this.settingsRef(db), clean(data.settings));
+    const settings = setDoc(this.settingsRef(db), clean(data.settings));
+    await settleWhenQueued(Promise.all([documents, settings]));
   }
 }

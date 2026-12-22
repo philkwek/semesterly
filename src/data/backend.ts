@@ -28,13 +28,21 @@ import {
 /** A stored document always carries its id; the rest is persisted verbatim. */
 export type BackendDoc = { id: string } & Record<string, unknown>;
 
-/** Snapshot payload without the `ready` flag (owned by the provider). */
-export type BackendData = Omit<DataSnapshot, "ready">;
+/** Stored data: the snapshot without its `ready` and `synced` flags. */
+export type BackendData = Omit<DataSnapshot, "ready" | "synced">;
+
+/** What a backend emits. */
+export type BackendSnapshot = BackendData & Pick<DataSnapshot, "synced">;
+
+export type NotePatch = Partial<Pick<Note, "title" | "body" | "week" | "taskIds" | "updatedAt">>;
 
 export interface Backend {
   /** Subscribe to all data for the current user. Returns an unsubscribe function. */
-  subscribe(onChange: (data: BackendData) => void): () => void;
-  put(collection: CollectionName, doc: BackendDoc): Promise<void>;
+  subscribe(onChange: (data: BackendSnapshot) => void): () => void;
+  /** `waitForServer` keeps the promise open until the server answers, even offline. */
+  put(collection: CollectionName, doc: BackendDoc, waitForServer?: boolean): Promise<void>;
+  /** Writes only the given fields and never recreates a deleted note. Waits for the server. */
+  patchNote(id: string, fields: NotePatch): Promise<void>;
   putMany(collection: CollectionName, docs: BackendDoc[]): Promise<void>;
   remove(collection: CollectionName, id: string): Promise<void>;
   removeMany(collection: CollectionName, ids: string[]): Promise<void>;
