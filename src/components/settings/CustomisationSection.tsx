@@ -13,12 +13,17 @@ import {
   Tabs,
   useToast,
 } from "@/components/ui";
-import type { WeekStart } from "@/lib/types";
+import type { NoteEditingMode, WeekStart } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 
 const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
   { value: "monday", label: "Monday" },
   { value: "sunday", label: "Sunday" },
+];
+
+const EDITING_MODE_OPTIONS: Array<{ value: NoteEditingMode; label: string }> = [
+  { value: "live", label: "Live preview" },
+  { value: "plain", label: "Plain Markdown" },
 ];
 
 const THEME_OPTIONS: Array<{
@@ -39,6 +44,16 @@ export function CustomisationSection() {
 
   function handleWeekStart(next: WeekStart) {
     data.updateSettings({ weekStartsOn: next }).catch((error: unknown) => {
+      toast({
+        title: "Could not save preference",
+        description:
+          error instanceof Error && error.message ? error.message : "Please try again.",
+      });
+    });
+  }
+
+  function handleEditingMode(next: NoteEditingMode) {
+    data.updateSettings({ noteEditingMode: next }).catch((error: unknown) => {
       toast({
         title: "Could not save preference",
         description:
@@ -155,6 +170,22 @@ export function CustomisationSection() {
           onChange={handleShowWeekends}
           ariaLabel="Show weekends"
         />
+      </div>
+
+      <div className="border-t-[0.5px] border-hairline px-4 py-4 sm:px-5">
+        <Field
+          label="Note editing"
+          hint="Live preview styles your notes as you type. Plain Markdown shows the text with all its symbols."
+        >
+          <Tabs<NoteEditingMode>
+            options={EDITING_MODE_OPTIONS}
+            value={settings.noteEditingMode}
+            onChange={handleEditingMode}
+            ariaLabel="Note editing"
+            size="sm"
+            className="self-start"
+          />
+        </Field>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">

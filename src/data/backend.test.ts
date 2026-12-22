@@ -57,6 +57,14 @@ describe("mergeSettings announcement watcher fields", () => {
   });
 });
 
+describe("mergeSettings note editing mode", () => {
+  it("keeps a valid mode and falls back to live preview", () => {
+    expect(mergeSettings({ noteEditingMode: "plain" }).noteEditingMode).toBe("plain");
+    expect(mergeSettings({}).noteEditingMode).toBe("live");
+    expect(mergeSettings({ noteEditingMode: "rich" }).noteEditingMode).toBe("live");
+  });
+});
+
 describe("excludedRefs and userEdited", () => {
   it("round-trips excludedRefs as a copy, strings only", () => {
     const merged = mergeSettings({ canvas: { excludedRefs: ["a", 2, "b"] } });

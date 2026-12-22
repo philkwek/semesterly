@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import clsx from "clsx";
 import { Tabs, type TabOption } from "@/components/ui";
+import { useData } from "@/data/provider";
 import { FormatToolbar } from "./FormatToolbar";
 import { LiveMarkdownEditor, type LiveMarkdownEditorHandle } from "./LiveMarkdownEditor";
 import { MarkdownView } from "./MarkdownView";
@@ -59,6 +60,7 @@ export function MarkdownEditor({
   hideToolbar,
   actions,
 }: MarkdownEditorProps) {
+  const { settings } = useData();
   const [mode, setMode] = useState<EditorMode>(initialMode);
   const shownMode = hideToolbar ? "write" : mode;
   const editorRef = useRef<LiveMarkdownEditorHandle>(null);
@@ -98,6 +100,7 @@ export function MarkdownEditor({
       ariaLabel={ariaLabel}
       autoFocus={autoFocus}
       minRows={minRows}
+      preview={settings.noteEditingMode === "live"}
       shortcuts={SHORTCUTS}
       className={clsx("min-w-0 text-text", !bare && "px-3.5 py-2.5")}
     />
