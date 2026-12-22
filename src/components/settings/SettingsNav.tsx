@@ -52,7 +52,10 @@ export function SettingsNav() {
   );
 
   useEffect(() => {
-    const onHashChange = () => setActive(readHash());
+    const onHashChange = () => {
+      pinned.current = true;
+      setActive(readHash());
+    };
     const onScroll = () => {
       if (pinned.current) return;
       const sections = LINKS.map((link) =>
