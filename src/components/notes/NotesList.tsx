@@ -34,6 +34,17 @@ const SORT_OPTIONS: SelectOption<NoteSort>[] = [
   { value: "createdAt", label: "Date created" },
 ];
 
+const SORT_STORAGE_KEY = "semesterly:note-sort";
+
+function loadSort(): NoteSort {
+  try {
+    return localStorage.getItem(SORT_STORAGE_KEY) === "createdAt" ? "createdAt" : "updatedAt";
+  } catch {
+    // No storage (server render, blocked storage): use the default.
+    return "updatedAt";
+  }
+}
+
 function noteTime(note: Note, key: NoteSort): number {
   const ms = Date.parse(note[key]);
   return Number.isFinite(ms) ? ms : 0;
@@ -44,7 +55,7 @@ export function NotesList({ module, notes, className }: NotesListProps) {
   const { toast } = useToast();
   const { createNote } = useCreateNote(module);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<NoteSort>("updatedAt");
+  const [sort, setSort] = useState<NoteSort>(loadSort);
 
   const sortedNotes = useMemo(
     () => [...notes].sort((a, b) => noteTime(b, sort) - noteTime(a, sort)),
@@ -122,7 +133,14 @@ export function NotesList({ module, notes, className }: NotesListProps) {
                 ariaLabel="Sort notes by"
                 className="text-sm"
                 value={sort}
-                onChange={setSort}
+                onChange={(next) => {
+                  setSort(next);
+                  try {
+                    localStorage.setItem(SORT_STORAGE_KEY, next);
+                  } catch {
+                    // Remembering the choice is best effort.
+                  }
+                }}
                 options={SORT_OPTIONS}
               />
             </div>
