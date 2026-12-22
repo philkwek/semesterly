@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import {
   BellRing,
@@ -45,10 +45,44 @@ export function SettingsNav() {
   const ai = useAiAvailable();
   const [active, setActive] = useState<string>(() => readHash());
 
+  // A picked section stays highlighted until the user scrolls on their own, since
+  // the last few sections can't reach the top of the viewport.
+  const pinned = useRef(
+    typeof window !== "undefined" && window.location.hash !== "",
+  );
+
   useEffect(() => {
     const onHashChange = () => setActive(readHash());
+    const onScroll = () => {
+      if (pinned.current) return;
+      const sections = LINKS.map((link) =>
+        document.getElementById(link.id),
+      ).filter((el) => el !== null);
+      if (sections.length === 0) return;
+      const { scrollHeight } = document.documentElement;
+      const atBottom = window.innerHeight + window.scrollY >= scrollHeight - 2;
+      const line = window.innerHeight * 0.3;
+      const current = atBottom
+        ? sections[sections.length - 1]
+        : (sections.findLast((el) => el.getBoundingClientRect().top <= line) ??
+          sections[0]);
+      setActive(current.id);
+    };
+    const unpin = () => {
+      pinned.current = false;
+    };
+    const userInput = ["wheel", "touchstart", "pointerdown", "keydown"];
+    userInput.forEach((type) =>
+      window.addEventListener(type, unpin, { passive: true }),
+    );
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      userInput.forEach((type) => window.removeEventListener(type, unpin));
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   const links = LINKS.filter((link) => link.id !== "ai" || ai.allowed);
@@ -67,7 +101,10 @@ export function SettingsNav() {
               key={link.id}
               href={`#${link.id}`}
               aria-current={isActive ? "location" : undefined}
-              onClick={() => setActive(link.id)}
+              onClick={() => {
+                pinned.current = true;
+                setActive(link.id);
+              }}
               className={clsx(
                 "pressable relative inline-flex h-11 w-full min-w-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200 ease-[var(--ease-out)] lg:h-9 lg:w-full lg:justify-start lg:gap-2.5 lg:rounded-xl lg:px-3 lg:text-sm",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
