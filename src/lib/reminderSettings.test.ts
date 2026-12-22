@@ -144,7 +144,7 @@ describe("mergeSettings wiring", () => {
 
   it("migrates legacy stored settings", () => {
     const settings = mergeSettings({ notifyMinutesBefore: 60, theme: "dark" });
-    expect(settings.theme).toBe("dark");
+    expect("theme" in settings).toBe(false);
     expect(settings.reminders.assignment).toEqual({ enabled: true, offsets: [60] });
     expect(settings.reminders.event).toEqual({ enabled: false, offsets: [60] });
     expect(settings.notifyMinutesBefore).toBe(60);

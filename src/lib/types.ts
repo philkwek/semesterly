@@ -287,7 +287,6 @@ export type AnnouncementSuggestion =
 
 export interface UserSettings {
   activeSemesterId: ID | null;
-  theme: "system" | "light" | "dark";
   /** Show weekends in week view. */
   showWeekends: boolean;
   /** First day of the week in calendar views. */

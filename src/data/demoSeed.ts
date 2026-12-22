@@ -640,7 +640,6 @@ export function buildDemoData(now: Date = new Date()): BackendData {
 
   const settings = mergeSettings({
     activeSemesterId: SEMESTER_ID,
-    theme: "system",
     showWeekends: true,
     reminders: defaultReminderByKind(),
     canvas: {

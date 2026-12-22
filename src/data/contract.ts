@@ -127,7 +127,6 @@ export interface AuthContextValue {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   activeSemesterId: null,
-  theme: "system",
   showWeekends: true,
   weekStartsOn: "monday",
   reminders: defaultReminderByKind(),

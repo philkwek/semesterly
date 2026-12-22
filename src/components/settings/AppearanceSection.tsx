@@ -4,7 +4,9 @@ import { Monitor, Moon, Palette, Sun } from "lucide-react";
 import clsx from "clsx";
 import { LayoutGroup, motion } from "motion/react";
 import { useData } from "@/data/provider";
+import { useThemePreference } from "@/hooks/useThemePreference";
 import { SPRING_DEFAULT } from "@/lib/motion";
+import type { ThemePreference } from "@/lib/themePreference";
 import {
   Checkbox,
   Field,
@@ -14,17 +16,13 @@ import {
 import type { WeekStart } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 
-type ThemeOption = "system" | "light" | "dark";
-
-const THEME_STORAGE_KEY = "semesterly:theme";
-
 const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
   { value: "monday", label: "Monday" },
   { value: "sunday", label: "Sunday" },
 ];
 
 const THEME_OPTIONS: Array<{
-  value: ThemeOption;
+  value: ThemePreference;
   label: string;
   icon: typeof Monitor;
 }> = [
@@ -37,22 +35,7 @@ export function AppearanceSection() {
   const data = useData();
   const { toast } = useToast();
   const settings = data.settings;
-
-  function handleTheme(next: ThemeOption) {
-    try {
-      if (next === "system") window.localStorage.removeItem(THEME_STORAGE_KEY);
-      else window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // localStorage may be unavailable (private mode); settings still persist.
-    }
-    data.updateSettings({ theme: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save theme",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
+  const { theme, setTheme } = useThemePreference();
 
   function handleWeekStart(next: WeekStart) {
     data.updateSettings({ weekStartsOn: next }).catch((error: unknown) => {
@@ -82,7 +65,10 @@ export function AppearanceSection() {
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
-        <Field label="Theme" hint="System follows your device appearance.">
+        <Field
+          label="Theme"
+          hint="Applies to this device. System follows your device appearance."
+        >
           <LayoutGroup id="appearance-theme">
             <div
               role="tablist"
@@ -90,7 +76,7 @@ export function AppearanceSection() {
               className="grid grid-cols-3 gap-2 sm:max-w-sm"
             >
               {THEME_OPTIONS.map((option) => {
-                const active = settings.theme === option.value;
+                const active = theme === option.value;
                 const Icon = option.icon;
                 return (
                   <button
@@ -98,7 +84,7 @@ export function AppearanceSection() {
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    onClick={() => handleTheme(option.value)}
+                    onClick={() => setTheme(option.value)}
                     className={clsx(
                       "pressable relative flex min-h-[72px] flex-col items-center justify-center gap-2 rounded-xl px-2 py-3 text-[13px] font-medium transition-[color,background-color] duration-200 ease-[var(--ease-out)]",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",

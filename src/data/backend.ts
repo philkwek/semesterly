@@ -168,11 +168,9 @@ export function mergeSettings(raw: unknown): UserSettings {
     if (typeof value === "string") courseMap[key] = value;
   }
 
-  const theme = source.theme;
   return {
     activeSemesterId:
       typeof source.activeSemesterId === "string" ? source.activeSemesterId : DEFAULT_SETTINGS.activeSemesterId,
-    theme: theme === "light" || theme === "dark" || theme === "system" ? theme : DEFAULT_SETTINGS.theme,
     showWeekends:
       typeof source.showWeekends === "boolean" ? source.showWeekends : DEFAULT_SETTINGS.showWeekends,
     weekStartsOn:

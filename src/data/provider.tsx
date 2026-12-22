@@ -58,6 +58,7 @@ import {
 import { LocalBackend } from "./localStore";
 import { isLocalDemoMode } from "./demoSeed";
 import { FirestoreBackend } from "./firestoreStore";
+import { useThemePreference } from "@/hooks/useThemePreference";
 import {
   cascadeModule,
   cascadeSemester,
@@ -912,8 +913,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
     [snapshot, actions],
   );
 
-  // ----- theme -----
-  const theme = snapshot.settings.theme;
+  // ----- theme (device-local) -----
+  const { theme } = useThemePreference();
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;

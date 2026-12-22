@@ -240,18 +240,17 @@ describe("LocalBackend", () => {
     const backend = new LocalBackend();
     await backend.putSettings({
       ...DEFAULT_SETTINGS,
-      theme: "dark",
       activeSemesterId: "sem-1",
       canvas: { ...DEFAULT_SETTINGS.canvas, token: "tok-1", includeEvents: false },
     });
 
     const fresh = readFresh();
-    expect(fresh.settings.theme).toBe("dark");
     expect(fresh.settings.activeSemesterId).toBe("sem-1");
     expect(fresh.settings.canvas.token).toBe("tok-1");
     expect(fresh.settings.canvas.includeEvents).toBe(false);
     expect(fresh.settings.canvas.baseUrl).toBe(DEFAULT_SETTINGS.canvas.baseUrl);
     expect(fresh.settings.showWeekends).toBe(DEFAULT_SETTINGS.showWeekends);
+    expect("theme" in fresh.settings).toBe(false);
   });
 
   it("deep-merges the canvas settings of a partial/legacy stored blob over defaults", () => {
@@ -263,7 +262,7 @@ describe("LocalBackend", () => {
     );
 
     const fresh = readFresh();
-    expect(fresh.settings.theme).toBe("dark");
+    expect("theme" in fresh.settings).toBe(false);
     expect(fresh.settings.activeSemesterId).toBeNull();
     expect(fresh.settings.showWeekends).toBe(DEFAULT_SETTINGS.showWeekends);
     expect(fresh.settings.notifyMinutesBefore).toBe(DEFAULT_SETTINGS.notifyMinutesBefore);
@@ -325,7 +324,7 @@ describe("LocalBackend", () => {
       rules: [makeRule({ id: "new-rule", semesterId: "new-sem", moduleId: "new-mod" })],
       slots: [makeSlot({ id: "new-slot", semesterId: "new-sem", moduleId: "new-mod" })],
       canvasPending: [],
-      settings: { ...DEFAULT_SETTINGS, theme: "light", activeSemesterId: "new-sem" },
+      settings: { ...DEFAULT_SETTINGS, activeSemesterId: "new-sem" },
     };
 
     await backend.replaceAll(replacement);
@@ -337,7 +336,7 @@ describe("LocalBackend", () => {
     expect(fresh.rules.map((r) => r.id)).toEqual(["new-rule"]);
     expect(fresh.slots.map((s) => s.id)).toEqual(["new-slot"]);
     expect(fresh.canvasPending).toEqual([]);
-    expect(fresh.settings.theme).toBe("light");
+    expect("theme" in fresh.settings).toBe(false);
     expect(fresh.settings.activeSemesterId).toBe("new-sem");
   });
 

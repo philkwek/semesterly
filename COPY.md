@@ -581,11 +581,10 @@ Dynamic strings are shown with `{}` placeholders.
 **`src/components/settings/AppearanceSection.tsx`**
 - Section title: `Appearance`
 - Description: `Theme and week view.`
-- Label: `Theme`; hint: `System follows your device appearance.`
+- Label: `Theme`; hint: `Applies to this device. System follows your device appearance.`
 - Options: `System`, `Light`, `Dark`
 - Toggle heading: `Show weekends`; desc: `Include Saturday and Sunday in the week view.`
 - Toasts:
-  - `Could not save theme` / `Please try again.`
   - `Could not save preference` / `Please try again.`
 
 **`src/components/settings/NotificationsSection.tsx`**
