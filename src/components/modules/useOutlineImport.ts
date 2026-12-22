@@ -19,6 +19,7 @@ import type { OutlineDraft } from "@/lib/ai/outlineDraft";
 import { loadPdf } from "@/lib/ai/pdf";
 import type { LoadedPdf, PdfPageInfo } from "@/lib/ai/pdf";
 import { joinPages } from "@/lib/ai/pdfText";
+import { planSourcedTask } from "@/lib/ai/sourcedTask";
 import { toISODate } from "@/lib/dates";
 import type { Module } from "@/lib/types";
 
@@ -114,7 +115,7 @@ export function useOutlineImport({
   onClose,
 }: UseOutlineImportOptions): UseOutlineImportResult {
   const { semester } = useSemester();
-  const { tasks: allTasks, addTask } = useData();
+  const { tasks: allTasks, addTask, bulkUpsertTasks, getSnapshot } = useData();
   const { toast } = useToast();
 
   const [step, setStep] = useState<OutlineImportStep>("source");
@@ -137,6 +138,8 @@ export function useOutlineImport({
   const pdfRef = useRef<LoadedPdf | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
   const epochRef = useRef(0);
+  /** Epoch of the import in progress, so a double tap cannot start a second one. */
+  const runningRef = useRef<number | null>(null);
   const transcribeRef = useRef<Map<number, TranscriptionEntry>>(new Map());
 
   const setPageStatus = useCallback((pageNumber: number, status: ScanPageStatus) => {
@@ -339,7 +342,6 @@ export function useOutlineImport({
 
   let tickedTextCount = 0;
   let tickedScanCount = 0;
-  let tickedScanSendable = false;
   if (pdf) {
     for (const page of pdf.pages) {
       if (!tickedPages.has(page.pageNumber)) continue;
@@ -347,8 +349,6 @@ export function useOutlineImport({
         tickedTextCount += 1;
       } else {
         tickedScanCount += 1;
-        const status = pageStatuses[page.pageNumber] ?? "idle";
-        if (status !== "failed") tickedScanSendable = true;
       }
     }
   }
@@ -356,7 +356,7 @@ export function useOutlineImport({
   const canImport =
     mode === "paste"
       ? trimmedPaste.length > 0 && !pasteTooLong
-      : pdf !== null && hasTickedPages && (tickedTextCount > 0 || tickedScanSendable);
+      : pdf !== null && hasTickedPages;
 
   const runImport = async (): Promise<void> => {
     if (!semester || (step === "working" && !error)) return;
@@ -367,6 +367,8 @@ export function useOutlineImport({
     }
 
     const epoch = epochRef.current;
+    if (runningRef.current === epoch) return;
+    runningRef.current = epoch;
     const controller = getController();
     setError(null);
     setWarnings([]);
@@ -428,9 +430,13 @@ export function useOutlineImport({
           }
         }
         const nextWarnings = failedPages.map((pageNumber) => `Couldn't read page ${pageNumber}`);
-        setWarnings(nextWarnings);
-
         const joined = joinPages(pageTexts, AI_LIMITS.outlineMaxChars);
+        if (joined.truncated) {
+          nextWarnings.push(
+            `The outline is too long. Only the first ${AI_LIMITS.outlineMaxChars.toLocaleString()} characters were read.`,
+          );
+        }
+        setWarnings(nextWarnings);
         text = joined.text;
         if (text.trim() === "") {
           setError(
@@ -469,6 +475,8 @@ export function useOutlineImport({
     } catch (err) {
       if (epochRef.current !== epoch) return;
       setError(aiErrorMessage(err));
+    } finally {
+      if (runningRef.current === epoch) runningRef.current = null;
     }
   };
 
@@ -493,12 +501,13 @@ export function useOutlineImport({
     setAdding(true);
     try {
       for (const draft of chosen) {
-        await addTask(
-          draftToNewTask(
-            { ...draft, title: draft.title.trim() },
-            { semesterId: semester.id, moduleId: module.id },
-          ),
+        const input = draftToNewTask(
+          { ...draft, title: draft.title.trim() },
+          { semesterId: semester.id, moduleId: module.id },
         );
+        const planned = planSourcedTask(input, getSnapshot().tasks, new Date().toISOString());
+        if (planned) await bulkUpsertTasks([planned]);
+        else await addTask(input);
         setDrafts((prev) =>
           prev.map((item) => (item.key === draft.key ? { ...item, selected: false } : item)),
         );

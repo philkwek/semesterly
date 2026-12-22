@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Megaphone, Sparkles } from "lucide-react";
 import { Badge, Button, Card, ModuleBadge, useToast } from "@/components/ui";
@@ -10,6 +10,7 @@ import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useAnnouncementWatcher } from "@/hooks/useAnnouncementWatcher";
 import { useSemester } from "@/hooks/useSemester";
 import { suggestionToNewTask } from "@/lib/ai/announcementWatch";
+import { planSourcedTask } from "@/lib/ai/sourcedTask";
 import { safeHttpUrl } from "@/lib/ai/validate";
 import { findSuggestedTask } from "@/lib/canvasPending";
 import { KIND_META } from "@/lib/colors";
@@ -65,21 +66,18 @@ export function AnnouncementInbox() {
     () => settings.canvas.announcementInbox ?? [],
     [settings.canvas.announcementInbox],
   );
-  const inboxRef = useRef(inbox);
-  useEffect(() => {
-    inboxRef.current = inbox;
-  }, [inbox]);
-
   if (!ai.enabled) return null;
   if (inbox.length === 0 && !localDemo) return null;
 
   const sorted = sortNewestFirst(inbox);
 
-  async function removeFromInbox(id: string): Promise<void> {
-    const nextInbox = inboxRef.current.filter((suggestion) => suggestion.id !== id);
-    inboxRef.current = nextInbox;
+  // Filters the stored inbox, so suggestions added meanwhile are kept.
+  async function removeFromInbox(...ids: string[]): Promise<void> {
+    const current = data.getSnapshot().settings.canvas.announcementInbox ?? [];
     await updateSettings({
-      canvas: { announcementInbox: nextInbox },
+      canvas: {
+        announcementInbox: current.filter((suggestion) => !ids.includes(suggestion.id)),
+      },
     });
   }
 
@@ -105,7 +103,10 @@ export function AnnouncementInbox() {
         toast({ title: `Updated ${item.taskTitle}` });
       } else {
         if (!semester) return;
-        await addTask(suggestionToNewTask(item, semester.id));
+        const input = suggestionToNewTask(item, semester.id);
+        const planned = planSourcedTask(input, data.getSnapshot().tasks, new Date().toISOString());
+        if (planned) await data.bulkUpsertTasks([planned]);
+        else await addTask(input);
         await removeFromInbox(item.id);
         toast({ title: `Added ${item.title}` });
       }
@@ -140,10 +141,7 @@ export function AnnouncementInbox() {
     if (busyKey !== null) return;
     setBusyKey("all:dismiss");
     try {
-      inboxRef.current = [];
-      await updateSettings({
-        canvas: { announcementInbox: [] },
-      });
+      await removeFromInbox(...inbox.map((suggestion) => suggestion.id));
     } catch (error) {
       toast({
         title: "Could not dismiss suggestions",
