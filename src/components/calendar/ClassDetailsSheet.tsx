@@ -130,6 +130,7 @@ export function ClassDetailsSheet({ target, open, onClose }: ClassDetailsSheetPr
               {existingNote ? (
                 <Link
                   href={`/modules/${mod.id}/notes/${existingNote.id}`}
+                  prefetch
                   onClick={onClose}
                   className="pressable inline-flex h-11 min-w-0 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-medium text-ink-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 >

@@ -313,6 +313,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
       <Link
         href={`/modules/${module.id}?tab=notes`}
         onClick={handleBackClick}
+        prefetch
         className={BACK_LINK_CLASS}
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

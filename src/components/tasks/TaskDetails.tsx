@@ -314,6 +314,7 @@ export function TaskDetails({
                 >
                   <Link
                     href={`/modules/${note.moduleId}/notes/${note.id}`}
+                    prefetch
                     onClick={onClose}
                     className="min-w-0 flex-1 truncate rounded-sm text-sm font-medium text-text transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   >

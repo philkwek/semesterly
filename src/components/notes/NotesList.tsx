@@ -187,6 +187,7 @@ export function NotesList({ module, notes, className }: NotesListProps) {
               >
                 <Link
                   href={`/modules/${module.id}/notes/${note.id}`}
+                  prefetch
                   className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   <span className="truncate text-[15px] font-medium leading-6 text-text">
