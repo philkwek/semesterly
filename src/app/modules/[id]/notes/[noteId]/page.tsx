@@ -309,7 +309,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
   ];
 
   return (
-    <>
+    <div className="animate-note-in">
       <Link
         href={`/modules/${module.id}?tab=notes`}
         onClick={handleBackClick}
@@ -466,6 +466,6 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
         task={openedTask}
         onClose={closeOpenedTask}
       />
-    </>
+    </div>
   );
 }
