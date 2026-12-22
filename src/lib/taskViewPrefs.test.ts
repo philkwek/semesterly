@@ -30,6 +30,7 @@ const fullFilters: TaskFiltersValue = {
   status: "all",
   groupBy: "week",
   nested: true,
+  hideDone: true,
 };
 
 describe("taskViewPrefs", () => {
@@ -46,6 +47,7 @@ describe("taskViewPrefs", () => {
     expect(loadTaskViewPrefs(storage)).toEqual({
       groupBy: "week",
       nested: true,
+      hideDone: true,
       status: "all",
       kind: "exam",
       moduleIds: ["mod-1", "mod-2"],
