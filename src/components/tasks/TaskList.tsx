@@ -214,8 +214,8 @@ export function TaskList({
       <Heading
         className={clsx(
           level === 1
-            ? "label-mono sticky top-[4.25rem] z-20 -mx-1 mb-2 bg-bg px-1 py-1.5 sm:top-0"
-            : "label-mono mb-1.5 px-1 normal-case tracking-normal text-text-muted",
+            ? "sticky top-[4.25rem] z-20 -mx-1 mb-2 bg-bg px-1 py-1 font-mono text-base font-semibold text-text sm:top-0"
+            : "mb-1.5 px-1 font-mono text-[0.8125rem] font-semibold text-text",
         )}
       >
         <button
@@ -223,7 +223,7 @@ export function TaskList({
           onClick={() => toggleCollapsed(id)}
           aria-expanded={!isCollapsed}
           aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${group.label}`}
-          className="flex min-h-[32px] w-full cursor-pointer items-center gap-1.5 rounded-md text-left transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="flex min-h-[32px] w-full cursor-pointer items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <motion.span
             aria-hidden="true"
@@ -232,16 +232,20 @@ export function TaskList({
             transition={SPRING_SNAPPY}
             className="inline-flex shrink-0"
           >
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className={level === 1 ? "h-4 w-4" : "h-3.5 w-3.5"} />
           </motion.span>
           {group.dotClassName && (
             <span
-              className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", group.dotClassName)}
+              className={clsx(
+                "shrink-0 rounded-full",
+                level === 1 ? "h-2.5 w-2.5" : "h-2 w-2",
+                group.dotClassName,
+              )}
               aria-hidden="true"
             />
           )}
           <span>{group.label}</span>
-          <span className="num">{group.tasks.length}</span>
+          <span className="num font-medium text-text-muted">{group.tasks.length}</span>
         </button>
       </Heading>
     );
