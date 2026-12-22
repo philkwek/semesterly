@@ -75,12 +75,15 @@ export interface DataActions {
   ): Promise<void>;
   /** Turns pending items into tasks. Returns how many were added. */
   addCanvasPending(ids: ID[]): Promise<number>;
-  /** Links a pending item to an existing task, which is otherwise left as it is. */
+  /** Merges a pending item into an existing task: links it and fills in only missing details. */
   linkCanvasPending(id: ID, taskId: ID): Promise<void>;
   /** Removes pending items for good (adds them to settings.canvas.excludedRefs). */
   dismissCanvasPending(ids: ID[]): Promise<void>;
-  /** Undo of linkCanvasPending and dismissCanvasPending. */
-  restoreCanvasPending(items: CanvasPendingItem[]): Promise<void>;
+  /**
+   * Undo of linkCanvasPending and dismissCanvasPending. Pass the task as it was
+   * before a merge to take the filled-in details out again.
+   */
+  restoreCanvasPending(items: CanvasPendingItem[], before?: Task): Promise<void>;
 
   addRule(input: NewRule): Promise<AutomationRule>;
   updateRule(id: ID, patch: Partial<AutomationRule>): Promise<void>;

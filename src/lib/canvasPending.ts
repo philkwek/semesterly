@@ -57,6 +57,70 @@ export function editPending(
   return next;
 }
 
+/** Fields a merge can fill on a task that has none. "due" also covers `start` and `allDay`. */
+type FillField = "moduleId" | "due" | "notes";
+
+function isBlank(task: Task, field: FillField): boolean {
+  return field === "notes" ? task.notes.trim() === "" : task[field] === null;
+}
+
+function fillableFields(task: Task, item: CanvasPendingItem): FillField[] {
+  const fields: FillField[] = ["moduleId", "due", "notes"];
+  return fields.filter((field) => isBlank(task, field) && Boolean(item[field]));
+}
+
+/** Links a Canvas item to a task and fills in the details the task is missing. */
+export function mergeIntoTask(task: Task, item: CanvasPendingItem, nowIso: string): Task {
+  const next: Task = {
+    ...task,
+    canvasRefs: [...new Set([...(task.canvasRefs ?? []), item.ref])],
+    updatedAt: nowIso,
+  };
+  for (const field of fillableFields(task, item)) {
+    if (field === "moduleId") next.moduleId = item.moduleId;
+    else if (field === "notes") next.notes = item.notes;
+    else {
+      next.due = item.due;
+      next.allDay = item.allDay;
+      if (item.start !== undefined) next.start = item.start;
+    }
+  }
+  return next;
+}
+
+/**
+ * Takes out what mergeIntoTask filled in. `before` is the task as it was before
+ * the merge. A filled detail the user has changed since then is kept.
+ */
+export function removeFilledDetails(task: Task, before: Task, item: CanvasPendingItem): Task {
+  const removed = fillableFields(before, item).filter((field) => {
+    if (field === "due") return task.due === item.due && task.allDay === item.allDay;
+    if (field === "notes") return task.notes === item.notes;
+    return task.moduleId === item.moduleId;
+  });
+  if (removed.length === 0) return task;
+
+  const next: Task = { ...task };
+  for (const field of removed) {
+    if (field === "moduleId") next.moduleId = before.moduleId;
+    else if (field === "notes") next.notes = before.notes;
+    else {
+      next.due = before.due;
+      next.allDay = before.allDay;
+      if (before.start !== undefined) next.start = before.start;
+      else delete next.start;
+    }
+  }
+  // The merge marked these as edited on Canvas and automation tasks.
+  const userEdited = (task.userEdited ?? []).filter(
+    (field) =>
+      before.userEdited?.includes(field) || !removed.some((filled) => filled === field),
+  );
+  if (userEdited.length > 0) next.userEdited = userEdited;
+  else delete next.userEdited;
+  return next;
+}
+
 /** Pending items after a module is deleted: kept, but without the module. */
 export function pendingWithoutModule(
   items: CanvasPendingItem[],

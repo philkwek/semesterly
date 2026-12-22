@@ -29,7 +29,13 @@ import type {
   UserSettings,
 } from "@/lib/types";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
-import { editPending, pendingToTask, pendingWithoutModule } from "@/lib/canvasPending";
+import {
+  editPending,
+  mergeIntoTask,
+  pendingToTask,
+  pendingWithoutModule,
+  removeFilledDetails,
+} from "@/lib/canvasPending";
 import type {
   AuthContextValue,
   AuthUser,
@@ -569,13 +575,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
       const item = snap.canvasPending.find((p) => p.id === id);
       const task = snap.tasks.find((t) => t.id === taskId);
       if (!item || !task) return;
-      const refs = task.canvasRefs ?? [];
-      const canvasRefs = refs.includes(item.ref) ? refs : [...refs, item.ref];
-      const updated: Task = {
-        ...task,
-        canvasRefs,
-        updatedAt: new Date().toISOString(),
-      };
+      // Recorded as edits, so a later sync does not blank the filled details again.
+      const updated = recordUserEdits(task, mergeIntoTask(task, item, new Date().toISOString()));
       apply((cur) => ({
         ...cur,
         tasks: cur.tasks.map((t) => (t.id === taskId ? updated : t)),
@@ -615,7 +616,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       ]);
     };
 
-    const restoreCanvasPending: DataActions["restoreCanvasPending"] = async (items) => {
+    const restoreCanvasPending: DataActions["restoreCanvasPending"] = async (items, before) => {
       if (items.length === 0) return;
       const now = new Date().toISOString();
       const refs = items.map((item) => item.ref);
@@ -625,7 +626,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
         const current = task.canvasRefs;
         if (!current?.some((ref) => refs.includes(ref))) continue;
         const remaining = current.filter((ref) => !refs.includes(ref));
-        const next: Task = { ...task, updatedAt: now };
+        let next: Task = { ...task, updatedAt: now };
+        if (before?.id === task.id) {
+          for (const item of items) next = removeFilledDetails(next, before, item);
+        }
         if (remaining.length > 0) next.canvasRefs = remaining;
         else delete next.canvasRefs;
         changedTasks.push(next);

@@ -110,7 +110,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Sheet description: `Nothing is added to your tasks until you choose.`
 - AI check running: `Checking for similar tasks…`
 - Groups: `Possible duplicates`, `Upcoming`, `Past or submitted`
-- Duplicates helper: `Same work? Merge them. Your task keeps its details and is marked done when you submit on Canvas.`
+- Duplicates helper: `Same work? Merge them. Your task keeps its details, gets any missing ones from Canvas, and is marked done when you submit.`
 - Side-by-side labels: `Your task` (left), `From Canvas` (right, with `Edit` / `Close`); badges `Done`, `Submitted`
 - Flagged buttons: `Merge`, `Add as separate`, `Dismiss`
 - Group buttons: `Select all`, `Clear`

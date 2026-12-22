@@ -139,8 +139,9 @@ export interface Task {
   userEdited?: SyncedTaskField[];
   /**
    * Canvas items the user linked to this task (e.g. "canvas:assignment:123").
-   * Sync recognises them but never changes the task, except that a submitted
-   * assignment marks it done. `source` and `sourceRef` stay as they were.
+   * Linking fills in details the task was missing. After that, sync recognises
+   * the refs but never changes the task, except that a submitted assignment
+   * marks it done. `source` and `sourceRef` stay as they were.
    */
   canvasRefs?: string[];
   createdAt: ISODateTime;

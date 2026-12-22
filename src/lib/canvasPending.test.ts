@@ -4,8 +4,10 @@ import { idFromSourceRef } from "@/lib/id";
 import {
   editPending,
   findSuggestedTask,
+  mergeIntoTask,
   pendingToTask,
   pendingWithoutModule,
+  removeFilledDetails,
 } from "@/lib/canvasPending";
 
 const NOW_ISO = "2027-01-15T02:00:00.000Z";
@@ -133,6 +135,78 @@ describe("editPending", () => {
     const titleEdit = editPending(item, { title: "My title" }, NOW_ISO);
     expect(titleEdit.userEdited).toEqual(["title"]);
     expect(titleEdit).not.toHaveProperty("similar");
+  });
+});
+
+describe("mergeIntoTask", () => {
+  it("fills in only the details the task is missing", () => {
+    const item = makePending({ start: "2027-01-20T14:00:00.000Z" });
+    const merged = mergeIntoTask(makeTask({ notes: "  " }), item, NOW_ISO);
+    expect(merged).toEqual(
+      makeTask({
+        moduleId: item.moduleId,
+        notes: item.notes,
+        due: item.due,
+        start: item.start,
+        canvasRefs: [item.ref],
+        updatedAt: NOW_ISO,
+      }),
+    );
+  });
+
+  it("keeps everything the task already has", () => {
+    const task = makeTask({
+      moduleId: "mod-other",
+      notes: "Mine",
+      due: "2027-02-01T15:59:00.000Z",
+      allDay: true,
+      priority: 1,
+      status: "doing",
+    });
+    const item = makePending({ start: "2027-01-20T14:00:00.000Z" });
+    expect(mergeIntoTask(task, item, NOW_ISO)).toEqual({
+      ...task,
+      canvasRefs: [item.ref],
+      updatedAt: NOW_ISO,
+    });
+  });
+
+  it("does not list the same ref twice", () => {
+    const item = makePending();
+    const task = makeTask({ canvasRefs: [item.ref] });
+    expect(mergeIntoTask(task, item, NOW_ISO).canvasRefs).toEqual([item.ref]);
+  });
+});
+
+describe("removeFilledDetails", () => {
+  const item = makePending({ allDay: true });
+
+  it("takes out what the merge filled in", () => {
+    const before = makeTask({ source: "canvas", userEdited: ["title"] });
+    const merged: Task = {
+      ...mergeIntoTask(before, item, NOW_ISO),
+      userEdited: ["title", "moduleId", "due"],
+    };
+    expect(removeFilledDetails(merged, before, item)).toEqual({
+      ...before,
+      canvasRefs: [item.ref],
+      updatedAt: NOW_ISO,
+    });
+  });
+
+  it("keeps a filled detail the user changed after the merge", () => {
+    const before = makeTask();
+    const merged = { ...mergeIntoTask(before, item, NOW_ISO), notes: "Changed" };
+    const undone = removeFilledDetails(merged, before, item);
+    expect(undone.notes).toBe("Changed");
+    expect(undone.due).toBeNull();
+    expect(undone.moduleId).toBeNull();
+  });
+
+  it("leaves details the task had before the merge", () => {
+    const before = makeTask({ notes: item.notes, due: item.due, moduleId: item.moduleId });
+    const merged = mergeIntoTask(before, item, NOW_ISO);
+    expect(removeFilledDetails(merged, before, item)).toBe(merged);
   });
 });
 

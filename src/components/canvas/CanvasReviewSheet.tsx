@@ -100,7 +100,7 @@ export function CanvasReviewSheet({ open, onClose }: CanvasReviewSheetProps) {
         action: {
           label: "Undo",
           onClick: () => {
-            void restoreCanvasPending([item]);
+            void restoreCanvasPending([item], task);
           },
         },
       });
@@ -149,7 +149,7 @@ export function CanvasReviewSheet({ open, onClose }: CanvasReviewSheetProps) {
     {
       key: "flagged",
       title: "Possible duplicates",
-      helper: "Same work? Merge them. Your task keeps its details and is marked done when you submit on Canvas.",
+      helper: "Same work? Merge them. Your task keeps its details, gets any missing ones from Canvas, and is marked done when you submit.",
       entries: groups.flagged,
       selectable: false,
     },
