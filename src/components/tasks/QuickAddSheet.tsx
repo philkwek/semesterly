@@ -87,6 +87,7 @@ function QuickAddSheetInner({
   const [aiError, setAiError] = useState<string | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
   const prevOpenRef = useRef(false);
+  const creatingRef = useRef(false);
 
   function clearAiState() {
     aiAbortRef.current?.abort();
@@ -104,6 +105,7 @@ function QuickAddSheetInner({
   // Reset form state when opening (not on close) so the exit animation preserves content.
   useEffect(() => {
     if (open && !prevOpenRef.current) {
+      creatingRef.current = false;
       setText("");
       setMode("quick");
       setFullPrefill(undefined);
@@ -166,7 +168,8 @@ function QuickAddSheetInner({
   }
 
   const handleCreate = async () => {
-    if (!semester || text.trim() === "") return;
+    if (creatingRef.current || !semester || text.trim() === "") return;
+    creatingRef.current = true;
     const input: NewTask = {
       semesterId: semester.id,
       moduleId: draft.moduleId,
@@ -189,6 +192,7 @@ function QuickAddSheetInner({
       await addTask(input);
       toast({ title: `Added · ${draft.title}` });
     } catch {
+      creatingRef.current = false;
       toast({ title: "Could not add task", description: "Please try again." });
     }
   };

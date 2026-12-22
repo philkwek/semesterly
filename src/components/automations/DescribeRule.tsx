@@ -126,6 +126,7 @@ export function DescribeRule({ onDraft }: DescribeRuleProps) {
           placeholder="e.g. Prep for CS2040S tutorials the night before"
           maxLength={AI_LIMITS.ruleMaxChars}
           aria-label="Describe an automation"
+          disabled={loading}
           className="min-w-0 sm:flex-1"
         />
         <Button

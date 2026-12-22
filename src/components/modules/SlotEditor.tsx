@@ -79,7 +79,8 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
   } else if (end <= start) {
     timeError = "End time must be after start time.";
   }
-  const weeksError = weeks.length === 0 ? "Pick at least one teaching week." : undefined;
+  const savedWeeks = normalizeSortedWeeks(weeks).filter((week) => week <= teachingWeeks);
+  const weeksError = savedWeeks.length === 0 ? "Pick at least one teaching week." : undefined;
 
   const handleSave = async () => {
     if (saving || !semester) return;
@@ -97,7 +98,7 @@ function SlotEditorInner({ open, onClose, moduleId, slot }: SlotEditorProps) {
         start,
         end,
         venue: venue.trim(),
-        weeks: normalizeSortedWeeks(weeks).filter((week) => week <= teachingWeeks),
+        weeks: savedWeeks,
         source: slot?.source ?? "manual",
       };
       if (slot) {
