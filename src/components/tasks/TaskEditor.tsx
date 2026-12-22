@@ -48,7 +48,8 @@ import type {
 } from "@/lib/types";
 import { TaskDetails, TaskSourceNotices } from "./TaskDetails";
 import { TaskReminderField } from "./TaskReminderField";
-import { initialTaskReminder, prepareReminderForSave } from "./reminderFormat";
+import { initialTaskReminder } from "./reminderFormat";
+import { changedTaskFields, taskPayload, type TaskFormValues } from "./taskPayload";
 import { useTaskActions } from "./useTaskActions";
 
 const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
@@ -331,6 +332,22 @@ function TaskEditSheet({
   );
   const [saving, setSaving] = useState(false);
 
+  const form: TaskFormValues = {
+    title,
+    moduleId,
+    kind,
+    priority,
+    status,
+    dueDate,
+    dueTime,
+    notes,
+    subtasks,
+    focusToday,
+    reminder,
+  };
+  // The fields as they were when the form opened.
+  const [initialForm] = useState(form);
+
   const activeModule = moduleId ? moduleById(moduleId) : null;
   const moduleOptions =
     activeModule && !modules.some((mod) => mod.id === activeModule.id)
@@ -369,56 +386,34 @@ function TaskEditSheet({
 
   const handleSave = async () => {
     if (saving) return;
-    const trimmedTitle = title.trim();
-    if (trimmedTitle === "") {
+    if (title.trim() === "") {
       setShowTitleError(true);
       return;
     }
 
-    const noDate = dueDate === "";
-    const effectiveAllDay = noDate ? false : dueTime === "";
-    const due = noDate ? null : combineDateTime(dueDate, effectiveAllDay ? "23:59" : dueTime);
-    const cleanSubtasks = subtasks
-      .map((subtask) => ({ ...subtask, title: subtask.title.trim() }))
-      .filter((subtask) => subtask.title.length > 0);
-    const focusDate = focusToday ? today : null;
-    const savedReminder = prepareReminderForSave(reminder);
+    // A subtask typed but not added yet is saved too.
+    const pending = subtaskInput.trim();
+    const payload = taskPayload(
+      pending
+        ? { ...form, subtasks: [...subtasks, { id: newId(), title: pending, done: false }] }
+        : form,
+      today,
+    );
 
     setSaving(true);
     try {
       if (task) {
-        await updateTask(task.id, {
-          title: trimmedTitle,
-          moduleId,
-          kind,
-          status,
-          priority,
-          due,
-          allDay: effectiveAllDay,
-          focusDate,
-          reminder: savedReminder,
-          subtasks: cleanSubtasks,
-          notes,
-        });
+        const patch = changedTaskFields(taskPayload(initialForm, today), payload);
+        if (Object.keys(patch).length > 0) await updateTask(task.id, patch);
       } else {
         if (!semester) return;
         await addTask({
+          ...payload,
           semesterId: semester.id,
-          moduleId,
-          title: trimmedTitle,
-          notes,
-          kind,
-          status,
-          priority,
-          due,
-          allDay: effectiveAllDay,
           start: prefill?.start ?? null,
-          focusDate,
-          reminder: savedReminder,
-          subtasks: cleanSubtasks,
           source: "manual",
           sourceRef: null,
-          completedAt: status === "done" ? new Date().toISOString() : null,
+          completedAt: payload.status === "done" ? new Date().toISOString() : null,
         });
       }
       // Existing task: back to the reading view. New task: close the sheet.
