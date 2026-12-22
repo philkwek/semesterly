@@ -158,5 +158,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   canvas: { baseUrl: "https://canvas.nus.edu.sg", token: null, lastSyncAt: null, courseMap: {}, includeEvents: true },
   onboarded: false,
   noteTitleHeading: false,
+  noteEditingMode: "live",
+  noteHeadingFont: "mono",
   ai: { enabled: false },
 };

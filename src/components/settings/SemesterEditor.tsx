@@ -475,6 +475,12 @@ export function SemesterForm({
           </div>
 
           <div className="flex items-center gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-medium text-text">Reading week</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+                Add a study week after the last teaching week, before exams.
+              </p>
+            </div>
             <Checkbox
               checked={value.hasReadingWeek}
               onChange={(checked) =>
@@ -482,12 +488,6 @@ export function SemesterForm({
               }
               ariaLabel="Include reading week"
             />
-            <div className="min-w-0">
-              <p className="text-[15px] font-medium text-text">Reading week</p>
-              <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-                Add a study week after the last teaching week, before exams.
-              </p>
-            </div>
           </div>
         </>
       )}

@@ -88,7 +88,7 @@ export function MarkdownView({
         <h1
           {...props}
           className={clsx(
-            "mb-2 mt-4 font-display text-[19px] leading-tight text-text first:mt-0",
+            "mb-2 mt-4 font-note-display text-[19px] leading-tight text-text first:mt-0",
             elementClassName,
           )}
         />
@@ -100,7 +100,7 @@ export function MarkdownView({
         <h2
           {...props}
           className={clsx(
-            "mb-1.5 mt-4 font-display text-[17px] leading-tight text-text first:mt-0",
+            "mb-1.5 mt-4 font-note-display text-[17px] leading-tight text-text first:mt-0",
             elementClassName,
           )}
         />
@@ -112,7 +112,7 @@ export function MarkdownView({
         <h3
           {...props}
           className={clsx(
-            "mb-1 mt-3 font-display text-[15px] leading-snug text-text first:mt-0",
+            "mb-1 mt-3 font-note-display text-[15px] leading-snug text-text first:mt-0",
             elementClassName,
           )}
         />

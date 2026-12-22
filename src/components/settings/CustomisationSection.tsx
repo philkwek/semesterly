@@ -9,16 +9,25 @@ import { SPRING_DEFAULT } from "@/lib/motion";
 import type { ThemePreference } from "@/lib/themePreference";
 import {
   Checkbox,
-  Field,
   Tabs,
   useToast,
 } from "@/components/ui";
-import type { WeekStart } from "@/lib/types";
+import type { NoteEditingMode, NoteHeadingFont, UserSettings, WeekStart } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 
 const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
   { value: "monday", label: "Monday" },
   { value: "sunday", label: "Sunday" },
+];
+
+const EDITING_MODE_OPTIONS: Array<{ value: NoteEditingMode; label: string }> = [
+  { value: "live", label: "Live preview" },
+  { value: "plain", label: "Plain Markdown" },
+];
+
+const NOTE_HEADING_FONT_OPTIONS: Array<{ value: NoteHeadingFont; label: string }> = [
+  { value: "mono", label: "Mono" },
+  { value: "sans", label: "Sans" },
 ];
 
 const THEME_OPTIONS: Array<{
@@ -31,34 +40,25 @@ const THEME_OPTIONS: Array<{
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
-export function AppearanceSection() {
+function SettingText({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="text-[15px] font-medium text-text">{title}</p>
+      <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+export function CustomisationSection() {
   const data = useData();
   const { toast } = useToast();
   const settings = data.settings;
   const { theme, setTheme } = useThemePreference();
 
-  function handleWeekStart(next: WeekStart) {
-    data.updateSettings({ weekStartsOn: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save preference",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
-
-  function handleNoteTitleHeading(next: boolean) {
-    data.updateSettings({ noteTitleHeading: next }).catch((error: unknown) => {
-      toast({
-        title: "Could not save preference",
-        description:
-          error instanceof Error && error.message ? error.message : "Please try again.",
-      });
-    });
-  }
-
-  function handleShowWeekends(next: boolean) {
-    data.updateSettings({ showWeekends: next }).catch((error: unknown) => {
+  function saveSetting(patch: Partial<UserSettings>) {
+    data.updateSettings(patch).catch((error: unknown) => {
       toast({
         title: "Could not save preference",
         description:
@@ -69,16 +69,17 @@ export function AppearanceSection() {
 
   return (
     <SettingsSection
-      id="appearance"
-      title="Appearance"
-      description="Theme, calendar week, week view, and new notes."
+      id="customisation"
+      title="Customisation"
+      description="Theme, calendar, and notes."
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
-        <Field
-          label="Theme"
-          hint="Applies to this device. System follows your device appearance."
-        >
+        <SettingText
+          title="Theme"
+          description="Applies to this device. System follows your device appearance."
+        />
+        <div className="mt-3">
           <LayoutGroup id="appearance-theme">
             <div
               role="tablist"
@@ -124,49 +125,74 @@ export function AppearanceSection() {
               })}
             </div>
           </LayoutGroup>
-        </Field>
-      </div>
-
-      <div className="border-t-[0.5px] border-hairline px-4 py-4 sm:px-5">
-        <Field
-          label="Start week on"
-          hint="Used by the calendar month grid and week view."
-        >
-          <Tabs<WeekStart>
-            options={WEEK_START_OPTIONS}
-            value={settings.weekStartsOn}
-            onChange={handleWeekStart}
-            ariaLabel="Start week on"
-            size="sm"
-            className="self-start"
-          />
-        </Field>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium text-text">Show weekends</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-            Include Saturday and Sunday in the week view.
-          </p>
         </div>
-        <Checkbox
-          checked={settings.showWeekends}
-          onChange={handleShowWeekends}
-          ariaLabel="Show weekends"
+      </div>
+
+      <div className="flex flex-col gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <SettingText
+          title="Start week on"
+          description="Used by the calendar month grid and week view."
+        />
+        <Tabs<WeekStart>
+          options={WEEK_START_OPTIONS}
+          value={settings.weekStartsOn}
+          onChange={(next) => saveSetting({ weekStartsOn: next })}
+          ariaLabel="Start week on"
+          size="sm"
+          className="shrink-0 self-end sm:self-auto"
         />
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium text-text">Add title to note text</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-            Notes created from a task start with the title as a Markdown heading.
-          </p>
-        </div>
+        <SettingText
+          title="Show weekends"
+          description="Include Saturday and Sunday in the week view."
+        />
+        <Checkbox
+          checked={settings.showWeekends}
+          onChange={(next) => saveSetting({ showWeekends: next })}
+          ariaLabel="Show weekends"
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <SettingText
+          title="Note editing"
+          description="Live preview styles your notes as you type. Plain Markdown shows the text with all its symbols."
+        />
+        <Tabs<NoteEditingMode>
+          options={EDITING_MODE_OPTIONS}
+          value={settings.noteEditingMode}
+          onChange={(next) => saveSetting({ noteEditingMode: next })}
+          ariaLabel="Note editing"
+          size="sm"
+          className="shrink-0 self-end sm:self-auto"
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <SettingText
+          title="Note heading font"
+          description="Used for note titles and Markdown headings."
+        />
+        <Tabs<NoteHeadingFont>
+          options={NOTE_HEADING_FONT_OPTIONS}
+          value={settings.noteHeadingFont}
+          onChange={(next) => saveSetting({ noteHeadingFont: next })}
+          ariaLabel="Note heading font"
+          size="sm"
+          className="shrink-0 self-end sm:self-auto"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
+        <SettingText
+          title="Add title to note text"
+          description="Notes created from a task start with the title as a Markdown heading."
+        />
         <Checkbox
           checked={settings.noteTitleHeading}
-          onChange={handleNoteTitleHeading}
+          onChange={(next) => saveSetting({ noteTitleHeading: next })}
           ariaLabel="Add title to note text"
         />
       </div>
@@ -174,4 +200,4 @@ export function AppearanceSection() {
   );
 }
 
-export default AppearanceSection;
+export default CustomisationSection;

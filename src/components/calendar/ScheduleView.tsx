@@ -36,6 +36,7 @@ import { addDays, parseISODate, startOfDay, toISODate } from "@/lib/dates";
 import type { Task } from "@/lib/types";
 import { AgendaView } from "./AgendaView";
 import { CalendarSkeleton } from "./CalendarSkeleton";
+import { ClassDetailsSheet, useClassSheet } from "./ClassDetailsSheet";
 import { MonthView } from "./MonthView";
 import { TimetableView } from "./TimetableView";
 import { WeekView } from "./WeekView";
@@ -171,6 +172,8 @@ export function ScheduleView() {
       visibleWeekDays(selectedDate, !isDesktop, settings.showWeekends, settings.weekStartsOn),
     [isDesktop, selectedDate, settings.showWeekends, settings.weekStartsOn],
   );
+
+  const { openClass, sheetProps } = useClassSheet();
 
   const openTask = useCallback((task: Task) => {
     setEditingTask(task);
@@ -405,22 +408,29 @@ export function ScheduleView() {
               onSelectDate={goToDate}
               showClasses={showClasses}
               onOpenTask={openTask}
+              onOpenClass={openClass}
             />
           )}
-          {view === "week" && <WeekView days={weekDays} onOpenTask={openTask} />}
+          {view === "week" && <WeekView days={weekDays} onOpenTask={openTask} onOpenClass={openClass} />}
           {view === "timetable" && (
             <TimetableView
               orientation={timetableOrientation}
               activeWeekOnly={thisWeekOnly ? currentTeachingWeek : null}
+              onOpenClass={openClass}
             />
           )}
           {view === "agenda" && (
-            <AgendaView selectedDate={selectedDate} onOpenTask={openTask} />
+            <AgendaView
+              selectedDate={selectedDate}
+              onOpenTask={openTask}
+              onOpenClass={openClass}
+            />
           )}
         </motion.div>
       </AnimatePresence>
 
       <TaskEditor open={editorOpen} task={editingTask} onClose={closeEditor} />
+      <ClassDetailsSheet {...sheetProps} />
     </>
   );
 }

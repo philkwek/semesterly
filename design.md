@@ -55,6 +55,8 @@ components (module colours from `src/lib/colors.ts` are the only exception).
 
 - Display: **JetBrains Mono 600**, tracking −0.035em, leading 1.1 — utility
   `font-display`. Never italic. Headings are always `font-style: normal`.
+  Note titles and note headings use `font-note-display`, which users can
+  switch to sans in Settings.
 - Body: system UI sans (`font-sans`), 400/500/600. Tracking near 0.
 - Mono label: utility `label-mono` — 11px, 500, uppercase, +0.06em, muted.
   Used for grouped-list headers (like iOS Settings group titles) and small

@@ -57,6 +57,22 @@ describe("mergeSettings announcement watcher fields", () => {
   });
 });
 
+describe("mergeSettings note editing mode", () => {
+  it("keeps a valid mode and falls back to live preview", () => {
+    expect(mergeSettings({ noteEditingMode: "plain" }).noteEditingMode).toBe("plain");
+    expect(mergeSettings({}).noteEditingMode).toBe("live");
+    expect(mergeSettings({ noteEditingMode: "rich" }).noteEditingMode).toBe("live");
+  });
+});
+
+describe("mergeSettings note heading font", () => {
+  it("keeps a valid font and falls back to mono", () => {
+    expect(mergeSettings({ noteHeadingFont: "sans" }).noteHeadingFont).toBe("sans");
+    expect(mergeSettings({}).noteHeadingFont).toBe("mono");
+    expect(mergeSettings({ noteHeadingFont: "serif" }).noteHeadingFont).toBe("mono");
+  });
+});
+
 describe("excludedRefs and userEdited", () => {
   it("round-trips excludedRefs as a copy, strings only", () => {
     const merged = mergeSettings({ canvas: { excludedRefs: ["a", 2, "b"] } });

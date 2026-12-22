@@ -49,7 +49,7 @@ Dynamic strings are shown with `{}` placeholders.
 - `Notification permission was not granted`
 
 **`src/components/settings/...` / shared settings nav**
-- Section nav labels: `Account`, `Semester`, `NUSMods`, `Canvas`, `Appearance`, `Notifications`, `Data`
+- Section nav labels: `Account`, `Semester`, `NUSMods`, `Canvas`, `Customisation`, `Notifications`, `Data`
 
 ---
 
@@ -325,6 +325,16 @@ Dynamic strings are shown with `{}` placeholders.
 - Clip toggle: `Show more`, `Show less`
 - Editor and empty placeholder: `Add notes`; aria: `Notepad`
 
+**`src/components/notes/MarkdownEditor.tsx`**
+- Mode tabs: `Write`, `Preview`; aria: `Note mode`
+
+**`src/components/notes/FormatToolbar.tsx`**
+- Toolbar aria: `Formatting`
+- Buttons (aria and tooltip): `Bold`, `Italic`, `Strikethrough`, `Heading 1`, `Heading 2`, `Heading 3`, `Bullet list`, `Numbered list`, `Task list`, `Quote`, `Inline code`, `Code block`, `Link`
+
+**`src/components/notes/livePreview.ts`**
+- Checkbox aria: `Mark as done`, `Mark as not done`
+
 **`src/components/notes/NotesList.tsx`**
 - Group header: `Notes`
 - Button: `New note`
@@ -470,7 +480,7 @@ Dynamic strings are shown with `{}` placeholders.
 
 **`src/app/settings/page.tsx`**
 - Title: `Settings`
-- Subtitle: `Semester, sync, notifications, appearance and backup.`
+- Subtitle: `Semester, sync, notifications, customisation and backup.`
 
 **`src/components/settings/SetupWizard.tsx`**
 - Title: `Set up Semesterly`
@@ -609,12 +619,15 @@ Dynamic strings are shown with `{}` placeholders.
   - `Canvas returned an invalid response`
   - `Canvas returned an unexpected response`
 
-**`src/components/settings/AppearanceSection.tsx`**
-- Section title: `Appearance`
-- Description: `Theme and week view.`
+**`src/components/settings/CustomisationSection.tsx`**
+- Section title: `Customisation`
+- Description: `Theme, calendar, and notes.`
 - Label: `Theme`; hint: `Applies to this device. System follows your device appearance.`
 - Options: `System`, `Light`, `Dark`
 - Toggle heading: `Show weekends`; desc: `Include Saturday and Sunday in the week view.`
+- Label: `Note editing`; hint: `Live preview styles your notes as you type. Plain Markdown shows the text with all its symbols.`
+- Options: `Live preview`, `Plain Markdown`
+- Label: `Note heading font`; hint: `Used for note titles and Markdown headings.`; options: `Mono`, `Sans`
 - Toasts:
   - `Could not save preference` / `Please try again.`
 

@@ -10,7 +10,7 @@ import { SemesterSection } from "@/components/settings/SemesterSection";
 import { NusmodsSection } from "@/components/settings/NusmodsSection";
 import { CanvasSection } from "@/components/settings/CanvasSection";
 import { AiSection } from "@/components/settings/AiSection";
-import { AppearanceSection } from "@/components/settings/AppearanceSection";
+import { CustomisationSection } from "@/components/settings/CustomisationSection";
 import { NotificationsSection } from "@/components/settings/NotificationsSection";
 import { DataSection } from "@/components/settings/DataSection";
 import { SetupWizard } from "@/components/settings/SetupWizard";
@@ -20,7 +20,7 @@ function SettingsSkeleton() {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Semester, sync, notifications, appearance and backup."
+        subtitle="Semester, sync, notifications, customisation and backup."
       />
       <div className="mb-4 lg:hidden">
         <Skeleton className="h-12 w-full rounded-full" />
@@ -75,7 +75,7 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
     <>
       <PageHeader
         title="Settings"
-        subtitle="Semester, sync, notifications, appearance and backup."
+        subtitle="Semester, sync, notifications, customisation and backup."
       />
 
       {showWizard && (
@@ -98,7 +98,7 @@ function SettingsBody({ setupRequested }: { setupRequested: boolean }) {
           <NusmodsSection />
           <CanvasSection />
           <AiSection />
-          <AppearanceSection />
+          <CustomisationSection />
           <NotificationsSection />
           <DataSection />
         </div>

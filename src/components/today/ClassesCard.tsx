@@ -5,13 +5,14 @@ import Link from "next/link";
 import { format } from "date-fns";
 import clsx from "clsx";
 import { CalendarClock, Coffee, MapPin } from "lucide-react";
+import type { OpenClass } from "@/components/calendar/ClassDetailsSheet";
 import { Badge, Card, ModuleBadge } from "@/components/ui";
 import { useSemester } from "@/hooks/useSemester";
 import { buildCalendarItems, type CalendarItem } from "@/lib/calendarItems";
 import { startOfDay } from "@/lib/dates";
 import { SectionEmpty } from "./SectionEmpty";
 
-export function ClassesCard() {
+export function ClassesCard({ onOpenClass }: { onOpenClass: OpenClass }) {
   const { slots, semester, moduleById, now } = useSemester();
 
   const classes = useMemo<CalendarItem[]>(() => {
@@ -65,49 +66,52 @@ export function ClassesCard() {
               const isNext = nextIndex === index;
 
               return (
-                <li
-                  key={item.id}
-                  className={clsx(
-                    "relative flex gap-3 px-4 py-3 sm:px-5",
-                    isCurrent && "bg-accent-soft/70",
-                  )}
-                >
-                  <div className="flex w-11 shrink-0 flex-col items-end pt-0.5 text-right">
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenClass(slot, item.start)}
+                    className={clsx(
+                      "relative flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50 sm:px-5",
+                      isCurrent && "bg-accent-soft/70",
+                    )}
+                  >
+                    <span className="flex w-11 shrink-0 flex-col items-end pt-0.5 text-right">
+                      <span
+                        className={clsx(
+                          "num text-sm font-medium",
+                          isCurrent ? "text-accent" : "text-text",
+                        )}
+                      >
+                        {format(item.start, "HH:mm")}
+                      </span>
+                      <span className="num text-[11px] leading-snug text-text-faint">
+                        {format(end, "HH:mm")}
+                      </span>
+                    </span>
+
                     <span
                       className={clsx(
-                        "num text-sm font-medium",
-                        isCurrent ? "text-accent" : "text-text",
+                        "w-px shrink-0 self-stretch rounded-full",
+                        isCurrent ? "bg-accent/60" : "bg-hairline",
                       )}
-                    >
-                      {format(item.start, "HH:mm")}
-                    </span>
-                    <span className="num text-[11px] leading-snug text-text-faint">
-                      {format(end, "HH:mm")}
-                    </span>
-                  </div>
+                      aria-hidden="true"
+                    />
 
-                  <span
-                    className={clsx(
-                      "w-px shrink-0 self-stretch rounded-full",
-                      isCurrent ? "bg-accent/60" : "bg-hairline",
-                    )}
-                    aria-hidden="true"
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {mod && <ModuleBadge module={mod} />}
-                      {isCurrent && <Badge tone="accent">Now</Badge>}
-                      {!isCurrent && isNext && <Badge tone="neutral">Next</Badge>}
-                    </div>
-                    <p className="mt-1.5 text-sm font-medium leading-snug text-text">
-                      {slot.lessonType}
-                    </p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-text-muted">
-                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{slot.venue || "Venue TBC"}</span>
-                    </p>
-                  </div>
+                    <span className="block min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        {mod && <ModuleBadge module={mod} />}
+                        {isCurrent && <Badge tone="accent">Now</Badge>}
+                        {!isCurrent && isNext && <Badge tone="neutral">Next</Badge>}
+                      </span>
+                      <span className="mt-1.5 block text-sm font-medium leading-snug text-text">
+                        {slot.lessonType}
+                      </span>
+                      <span className="mt-0.5 flex items-center gap-1 text-xs text-text-muted">
+                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{slot.venue || "Venue TBC"}</span>
+                      </span>
+                    </span>
+                  </button>
                 </li>
               );
             })}

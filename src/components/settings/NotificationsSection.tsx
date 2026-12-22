@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
 import { useAuth, useData } from "@/data/provider";
-import { Badge, Button, Field, useToast } from "@/components/ui";
+import { Badge, Button, useToast } from "@/components/ui";
 import { getFirebase } from "@/lib/firebase";
 import { TASK_KINDS, type ReminderByKind } from "@/lib/types";
 import {
@@ -314,15 +314,15 @@ export function NotificationsSection() {
       icon={BellRing}
     >
       <div className="px-4 py-4 sm:px-5">
-        <Field
-          label="Remind me about"
-          hint="Reminders arrive via push on devices with push turned on, or in this browser while Semesterly is open."
-        >
-          <ReminderTimesPicker
-            reminders={settings.reminders}
-            onChange={handleRemindersChange}
-          />
-        </Field>
+        <p className="text-[15px] font-medium text-text">Remind me about</p>
+        <p className="mb-3 mt-0.5 text-[13px] leading-relaxed text-text-muted">
+          Reminders arrive via push on devices with push turned on, or in this
+          browser while Semesterly is open.
+        </p>
+        <ReminderTimesPicker
+          reminders={settings.reminders}
+          onChange={handleRemindersChange}
+        />
       </div>
 
       <div className="px-4 py-4 sm:px-5">
@@ -430,18 +430,18 @@ export function NotificationsSection() {
             </div>
           )}
           {permission === "granted" && anyReminderEnabled && (
-            <p className="text-xs leading-relaxed text-text-muted">
+            <p className="text-[13px] leading-relaxed text-text-muted">
               Browser notifications are on.
             </p>
           )}
           {permission === "denied" && (
-            <p className="text-xs leading-relaxed text-text-muted">
+            <p className="text-[13px] leading-relaxed text-text-muted">
               Notifications are blocked for this site. Allow them in your
               browser settings to turn reminders back on.
             </p>
           )}
           {permission === "unsupported" && (
-            <p className="text-xs leading-relaxed text-text-muted">
+            <p className="text-[13px] leading-relaxed text-text-muted">
               This browser does not support notifications.
             </p>
           )}

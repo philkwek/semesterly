@@ -276,17 +276,17 @@ export function CanvasPanel() {
       </p>
 
       <div className="flex items-center gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
-        <Checkbox
-          checked={includeEvents}
-          onChange={handleToggleEvents}
-          ariaLabel="Include Canvas calendar events"
-        />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-[15px] font-medium text-text">Include calendar events</p>
           <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
             Also import Canvas events, not just assignments.
           </p>
         </div>
+        <Checkbox
+          checked={includeEvents}
+          onChange={handleToggleEvents}
+          ariaLabel="Include Canvas calendar events"
+        />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -424,7 +424,7 @@ export function CanvasSection() {
     >
       {total > 0 && (
         <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
-          <p className="text-sm font-medium text-text">
+          <p className="text-[15px] font-medium text-text">
             {total} item{total === 1 ? "" : "s"} to review
           </p>
           <Button size="sm" onClick={() => setReviewOpen(true)}>

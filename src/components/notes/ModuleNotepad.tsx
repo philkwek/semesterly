@@ -122,10 +122,10 @@ export function ModuleNotepad({ module }: ModuleNotepadProps) {
       onMouseDown={(event) => {
         // The card's padding is part of the input too.
         if (event.target !== event.currentTarget) return;
-        const textarea = event.currentTarget.querySelector("textarea");
-        if (!textarea) return;
+        const editor = event.currentTarget.querySelector<HTMLElement>(".cm-content");
+        if (!editor) return;
         event.preventDefault();
-        textarea.focus();
+        editor.focus();
       }}
     >
       {editing || isEmpty ? (

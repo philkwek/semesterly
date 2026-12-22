@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { CalendarClock, Download, Layers } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { WEEKDAY_SHORT, formatWeeks } from "@/components/automations/format";
+import type { OpenClass } from "./ClassDetailsSheet";
 import { useSemester } from "@/hooks/useSemester";
 import { moduleColor } from "@/lib/colors";
 import { isoWeekday } from "@/lib/dates";
@@ -28,6 +29,7 @@ export interface TimetableViewProps {
   orientation: "horizontal" | "vertical";
   /** When a teaching week number is passed, filter slots to those active in that week; null = all weeks. */
   activeWeekOnly: number | null;
+  onOpenClass: OpenClass;
 }
 
 function slotTooltip(slot: ClassSlot, mod: Module | null): string {
@@ -53,6 +55,7 @@ function HorizontalTimetable({
   todayWeekday,
   teachingWeeks,
   moduleById,
+  onOpenClass,
 }: {
   days: Weekday[];
   hours: number[];
@@ -61,6 +64,7 @@ function HorizontalTimetable({
   todayWeekday: Weekday;
   teachingWeeks: number;
   moduleById: (id: string | null) => Module | null;
+  onOpenClass: OpenClass;
 }) {
   const startMin = startHour * 60;
   const totalTracks = hours.length * TRACKS_PER_HOUR;
@@ -163,9 +167,10 @@ function HorizontalTimetable({
                             const weekTag = formatCompactWeeks(slot.weeks, teachingWeeks);
 
                             return (
-                              <Link
+                              <button
                                 key={slot.id}
-                                href={`/modules/${slot.moduleId}`}
+                                type="button"
+                                onClick={() => onOpenClass(slot, null)}
                                 title={slotTooltip(slot, mod)}
                                 style={{
                                   gridColumn: `${startTrack} / ${endTrack}`,
@@ -201,7 +206,7 @@ function HorizontalTimetable({
                                     {weekTag}
                                   </p>
                                 )}
-                              </Link>
+                              </button>
                             );
                           })}
                         </div>
@@ -227,6 +232,7 @@ function VerticalTimetable({
   todayWeekday,
   teachingWeeks,
   moduleById,
+  onOpenClass,
 }: {
   days: Weekday[];
   hours: number[];
@@ -236,6 +242,7 @@ function VerticalTimetable({
   todayWeekday: Weekday;
   teachingWeeks: number;
   moduleById: (id: string | null) => Module | null;
+  onOpenClass: OpenClass;
 }) {
   const startMin = startHour * 60;
   const totalHeight = (endHour - startHour) * VERTICAL_HOUR_HEIGHT;
@@ -332,9 +339,10 @@ function VerticalTimetable({
                     const weekTag = formatCompactWeeks(slot.weeks, teachingWeeks);
 
                     return (
-                      <Link
+                      <button
                         key={slot.id}
-                        href={`/modules/${slot.moduleId}`}
+                        type="button"
+                        onClick={() => onOpenClass(slot, null)}
                         title={slotTooltip(slot, mod)}
                         style={{
                           top,
@@ -370,7 +378,7 @@ function VerticalTimetable({
                             {weekTag}
                           </p>
                         )}
-                      </Link>
+                      </button>
                     );
                   })}
                 </div>
@@ -383,7 +391,7 @@ function VerticalTimetable({
   );
 }
 
-export function TimetableView({ orientation, activeWeekOnly }: TimetableViewProps) {
+export function TimetableView({ orientation, activeWeekOnly, onOpenClass }: TimetableViewProps) {
   const { slots, semester, moduleById, now } = useSemester();
 
   const visibleSlots = useMemo(() => {
@@ -477,6 +485,7 @@ export function TimetableView({ orientation, activeWeekOnly }: TimetableViewProp
           todayWeekday={todayWeekday}
           teachingWeeks={teachingWeeks}
           moduleById={moduleById}
+          onOpenClass={onOpenClass}
         />
       ) : (
         <VerticalTimetable
@@ -488,6 +497,7 @@ export function TimetableView({ orientation, activeWeekOnly }: TimetableViewProp
           todayWeekday={todayWeekday}
           teachingWeeks={teachingWeeks}
           moduleById={moduleById}
+          onOpenClass={onOpenClass}
         />
       )}
 

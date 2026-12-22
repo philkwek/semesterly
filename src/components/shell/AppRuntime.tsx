@@ -43,6 +43,7 @@ export function AppRuntime({ children }: { children: ReactNode }) {
 
   return (
     <ShellInfoProvider semesterName={semester?.name} weekLabel={weekLabel || undefined}>
+      <NoteHeadingFontSync />
       <AutomationRunner />
       <DeadlineNotifier />
       <ReminderSync />
@@ -52,6 +53,18 @@ export function AppRuntime({ children }: { children: ReactNode }) {
       <UpdatePrompt />
     </ShellInfoProvider>
   );
+}
+
+/** Mirrors the note heading font setting onto <html>, where globals.css picks it up. */
+function NoteHeadingFontSync() {
+  const { settings } = useData();
+  const font = settings.noteHeadingFont;
+
+  useEffect(() => {
+    document.documentElement.dataset.noteHeadingFont = font;
+  }, [font]);
+
+  return null;
 }
 
 function CanvasAutoSync() {
