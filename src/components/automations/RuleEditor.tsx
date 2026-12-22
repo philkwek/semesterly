@@ -327,18 +327,25 @@ function RuleEditorInner({ open, onClose, rule, prefill }: RuleEditorProps) {
         excludedKeys: rule ? rule.excludedKeys : [],
       };
 
+      let saved: AutomationRule;
       if (rule) {
         await updateRule(rule.id, payload);
-        const result = await applyRule({ ...rule, ...payload });
-        if (result.created + result.updated + result.deleted === 0) {
-          toast({ title: "Automation saved" });
-        }
+        saved = { ...rule, ...payload };
       } else {
-        const created = await addRule(payload);
-        const result = await applyRule(created);
+        saved = await addRule(payload);
+      }
+      const done = rule ? "Automation saved" : "Automation created";
+      try {
+        const result = await applyRule(saved);
         if (result.created + result.updated + result.deleted === 0) {
-          toast({ title: "Automation created" });
+          toast({ title: done });
         }
+      } catch {
+        // The rule is saved, so asking for another try would add it twice.
+        toast({
+          title: rule ? "Automation saved" : "Automation added",
+          description: "Its tasks could not be saved yet.",
+        });
       }
       onClose();
     } catch {

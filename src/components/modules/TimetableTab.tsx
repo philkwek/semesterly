@@ -152,9 +152,14 @@ export function TimetableTab({
         excludedKeys: built.excludedKeys ?? [],
       };
       const created = await addRule(input);
-      const result = await applyRule(created);
-      if (result.created + result.updated + result.deleted === 0) {
-        toast({ title: "Automation added", description: label });
+      try {
+        const result = await applyRule(created);
+        if (result.created + result.updated + result.deleted === 0) {
+          toast({ title: "Automation added", description: label });
+        }
+      } catch {
+        // The rule is saved, so asking for another try would add it twice.
+        toast({ title: "Automation added", description: "Its tasks could not be saved yet." });
       }
     } catch {
       toast({ title: "Could not add automation", description: "Please try again." });
