@@ -208,6 +208,7 @@ export class AutosaveController {
 
     if (seq === this.draftSeq) {
       if (seq > this.confirmedSeq) this.confirmedSeq = seq;
+      this.forgetSupersededIfSettled();
       this.clearTimer();
       this.status = "saved";
       this.emit();
@@ -216,6 +217,7 @@ export class AutosaveController {
 
     // An older save finished. Never mark newer text as saved.
     if (this.status === "error") return;
+    this.forgetSupersededIfSettled();
     if (this.draftSeq <= this.confirmedSeq) return;
 
     if (this.inFlight.has(this.draftSeq)) {
@@ -242,10 +244,19 @@ export class AutosaveController {
       return;
     }
 
+    this.forgetSupersededIfSettled();
+
     // A stale failure must not mark newer typing as failed.
     if (this.status === "saving" && !this.inFlight.has(this.draftSeq)) {
       this.status = "dirty";
       this.emit();
+    }
+  }
+
+  // Once everything is saved there are no echoes left to ignore; a match is a real remote edit.
+  private forgetSupersededIfSettled(): void {
+    if (this.inFlight.size === 0 && this.draftSeq === this.confirmedSeq) {
+      this.supersededValues.clear();
     }
   }
 

@@ -295,6 +295,47 @@ describe("AutosaveController", () => {
     expect(controller.getSnapshot()).toEqual({ draft: "ab", status: "saved" });
   });
 
+  it("adopts a later remote value equal to a superseded save once settled", async () => {
+    for (const [first, second] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const { saves, onSave } = makeSaveSpy();
+      const controller = new AutosaveController({ value: "", onSave });
+
+      controller.setDraft("a");
+      controller.flush();
+      controller.setDraft("ab");
+      controller.flush();
+      saves[first].deferred.resolve();
+      await settle();
+      saves[second].deferred.resolve();
+      await settle();
+
+      controller.setValue("ab");
+      controller.setValue("a");
+      expect(controller.getSnapshot().draft).toBe("a");
+    }
+  });
+
+  it("forgets superseded values when a stale save fails last", async () => {
+    const { saves, onSave } = makeSaveSpy();
+    const controller = new AutosaveController({ value: "", onSave });
+
+    controller.setDraft("a");
+    controller.flush();
+    controller.setDraft("ab");
+    controller.flush();
+    saves[1].deferred.resolve();
+    await settle();
+    saves[0].deferred.reject(new Error("late"));
+    await settle();
+
+    controller.setValue("ab");
+    controller.setValue("a");
+    expect(controller.getSnapshot().draft).toBe("a");
+  });
+
   it("keeps unsaved text through an error even when the external value changes", async () => {
     const { saves, onSave } = makeSaveSpy();
     const controller = new AutosaveController({ value: "old", onSave });
