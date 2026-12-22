@@ -540,12 +540,7 @@ export function NusmodsImportPanel() {
               </ul>
 
               <div className="flex items-center gap-3 rounded-xl bg-surface-2 ring-1 ring-hairline px-3.5 py-3">
-                <Checkbox
-                  checked={createAutomations}
-                  onChange={setCreateAutomations}
-                  ariaLabel="Create weekly automations"
-                />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-medium text-text">
                     Create weekly automations
                   </p>
@@ -554,6 +549,11 @@ export function NusmodsImportPanel() {
                     tutorial” reminder.
                   </p>
                 </div>
+                <Checkbox
+                  checked={createAutomations}
+                  onChange={setCreateAutomations}
+                  ariaLabel="Create weekly automations"
+                />
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
