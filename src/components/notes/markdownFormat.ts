@@ -584,32 +584,6 @@ function trimSelection(
   return { start: from, end: to };
 }
 
-function inlineContentStart(lineText: string): number {
-  let index = 0;
-  while (index < lineText.length && (lineText[index] === " " || lineText[index] === "\t")) {
-    index++;
-  }
-  while (lineText[index] === ">") {
-    index++;
-    if (lineText[index] === " ") index++;
-    while (
-      index < lineText.length &&
-      (lineText[index] === " " || lineText[index] === "\t")
-    ) {
-      index++;
-    }
-  }
-  const heading = /^#{1,6}[ \t]+/.exec(lineText.slice(index));
-  if (heading) index += heading[0].length;
-  const list = /^(?:[-*+]|\d{1,9}[.)])[ \t]+/.exec(lineText.slice(index));
-  if (list) {
-    index += list[0].length;
-    const task = /^\[[ xX]\](?:[ \t]+|$)/.exec(lineText.slice(index));
-    if (task) index += task[0].length;
-  }
-  return index;
-}
-
 function applyMultilineInline(
   value: string,
   start: number,
@@ -628,10 +602,15 @@ function applyMultilineInline(
   for (let i = first; i <= last; i++) {
     const text = lines[i].text;
     if (text.trim() === "") continue;
-    const contentStart = inlineContentStart(text);
-    let ts = contentStart;
-    while (ts < text.length && WHITESPACE.test(text[ts])) ts++;
-    let te = text.length;
+    const parsed = parseBlockLine(text);
+    const contentStart = parsed.container.length + parsed.markerLen;
+    const lineStart =
+      i === first ? Math.max(contentStart, start - lines[i].start) : contentStart;
+    const lineEnd =
+      i === last ? Math.min(text.length, end - lines[i].start) : text.length;
+    let ts = lineStart;
+    while (ts < lineEnd && WHITESPACE.test(text[ts])) ts++;
+    let te = lineEnd;
     while (te > ts && WHITESPACE.test(text[te - 1])) te--;
     if (ts >= te) continue;
     const spans = scanLineSpans(text);
@@ -721,6 +700,16 @@ function findExistingLink(
   return null;
 }
 
+function urlBoundsAt(value: string, position: number): { start: number; end: number } | null {
+  let start = position;
+  while (start > 0 && !WHITESPACE.test(value[start - 1])) start--;
+  let end = position;
+  while (end < value.length && !WHITESPACE.test(value[end])) end++;
+  while (end > start && /[.,;:!?]/.test(value[end - 1])) end--;
+  if (start >= end || position < start || position > end) return null;
+  return /^https?:\/\/\S+$/i.test(value.slice(start, end)) ? { start, end } : null;
+}
+
 function applyLink(value: string, start: number, end: number): TextEdit {
   const lines = splitLines(value);
   const existing = findExistingLink(lines, start, end);
@@ -735,61 +724,39 @@ function applyLink(value: string, start: number, end: number): TextEdit {
     };
   }
 
-  if (start === end) {
-    const word = wordBoundsAt(value, start);
-    if (!word) {
-      const replacement = "[text](url)";
-      return {
-        value: value.slice(0, start) + replacement + value.slice(start),
-        from: start + 1,
-        to: start + 5,
-      };
-    }
-    const text = value.slice(word.start, word.end);
-    if (/^https?:\/\/\S+$/i.test(text)) {
-      return {
-        value:
-          value.slice(0, word.start) +
-          `[${text}](${text})` +
-          value.slice(word.end),
-        from: word.start + 1,
-        to: word.start + 1 + text.length,
-      };
-    }
-    const replacement = `[${text}](url)`;
-    const urlStart = word.start + 1 + text.length + 2;
+  const trimmed = start === end ? null : trimSelection(value, start, end);
+  const target =
+    trimmed === null
+      ? (urlBoundsAt(value, start) ?? wordBoundsAt(value, start))
+      : trimmed.start < trimmed.end
+        ? trimmed
+        : null;
+
+  if (!target) {
+    const insertAt = trimmed ? trimmed.start : start;
+    const replacement = "[text](url)";
     return {
-      value: value.slice(0, word.start) + replacement + value.slice(word.end),
-      from: urlStart,
-      to: urlStart + 3,
+      value: value.slice(0, insertAt) + replacement + value.slice(insertAt),
+      from: insertAt + 1,
+      to: insertAt + 5,
     };
   }
 
-  const trimmed = trimSelection(value, start, end);
-  if (trimmed.start === trimmed.end) {
-    const replacement = "[text](url)";
-    return {
-      value:
-        value.slice(0, trimmed.start) + replacement + value.slice(trimmed.end),
-      from: trimmed.start + 1,
-      to: trimmed.start + 5,
-    };
-  }
-  const text = value.slice(trimmed.start, trimmed.end);
+  const text = value.slice(target.start, target.end);
   if (/^https?:\/\/\S+$/i.test(text)) {
     return {
       value:
-        value.slice(0, trimmed.start) +
+        value.slice(0, target.start) +
         `[${text}](${text})` +
-        value.slice(trimmed.end),
-      from: trimmed.start + 1,
-      to: trimmed.start + 1 + text.length,
+        value.slice(target.end),
+      from: target.start + 1,
+      to: target.start + 1 + text.length,
     };
   }
   const replacement = `[${text}](url)`;
-  const urlStart = trimmed.start + 1 + text.length + 2;
+  const urlStart = target.start + 1 + text.length + 2;
   return {
-    value: value.slice(0, trimmed.start) + replacement + value.slice(trimmed.end),
+    value: value.slice(0, target.start) + replacement + value.slice(target.end),
     from: urlStart,
     to: urlStart + 3,
   };

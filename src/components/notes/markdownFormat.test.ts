@@ -226,12 +226,27 @@ describe("inline formatting", () => {
     });
   });
 
+  it("wraps and unwraps only the selected slice on a partial multi-line selection", () => {
+    const wrapped = run("hello world\nfoo bar", 6, 15, "bold");
+    expect(wrapped).toEqual({
+      value: "hello **world**\n**foo** bar",
+      from: 8,
+      to: 21,
+    });
+    expect(run(wrapped.value, wrapped.from, wrapped.to, "bold")).toEqual({
+      value: "hello world\nfoo bar",
+      from: 6,
+      to: 15,
+    });
+  });
+
   it("wraps after list, quote and heading prefixes on each line", () => {
     const value = "- one\n  > two";
     expect(run(value, 0, value.length, "bold").value).toBe(
       "- **one**\n  > **two**",
     );
-    expect(run("## one\n- [ ] two", 0, 15, "italic").value).toBe(
+    const headingAndTask = "## one\n- [ ] two";
+    expect(run(headingAndTask, 0, headingAndTask.length, "italic").value).toBe(
       "## *one*\n- [ ] *two*",
     );
   });
@@ -409,6 +424,14 @@ describe("link action", () => {
       value: "[hello](url)",
       from: 8,
       to: 11,
+    });
+  });
+
+  it("links the whole url when the caret is inside a url", () => {
+    expect(run("see https://example.com. next", 10, 10, "link")).toEqual({
+      value: "see [https://example.com](https://example.com). next",
+      from: 5,
+      to: 24,
     });
   });
 
