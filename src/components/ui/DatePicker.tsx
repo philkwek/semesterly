@@ -181,9 +181,6 @@ export function DatePicker({
         event.preventDefault();
         if (!isOutOfRange(focusedDay, minDate, maxDate)) selectDate(focusedDay);
         return;
-      case "Tab":
-        closeMenu(true);
-        return;
       case "Escape":
         return;
       default:
@@ -191,9 +188,22 @@ export function DatePicker({
     }
   }
 
+  // Tab moves within the popover; past either end returns to the trigger.
+  function handlePopoverKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+    const stops = event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not(:disabled):not([tabindex="-1"])',
+    );
+    if (event.target !== stops[event.shiftKey ? 0 : stops.length - 1]) return;
+    event.preventDefault();
+    closeMenu(true);
+  }
+
   // Move DOM focus to the focused day whenever the grid moves.
   useEffect(() => {
     if (!open) return;
+    // Stay on a month button so it can be pressed again.
+    if (document.activeElement?.hasAttribute("data-month-nav")) return;
     const el = gridRef.current?.querySelector<HTMLElement>('[data-focused="true"]');
     el?.focus({ preventScroll: true });
   }, [open, viewMonth, focusedDay]);
@@ -270,10 +280,11 @@ export function DatePicker({
         ariaLabel="Choose date"
         className="w-[19rem] p-2"
       >
-        <div>
+        <div onKeyDown={handlePopoverKeyDown}>
           <div className="mb-1 flex items-center justify-between">
             <button
               type="button"
+              data-month-nav
               aria-label="Previous month"
               disabled={!canGoPrev}
               onClick={() => focusDay(subMonths(focusedDay, 1))}
@@ -286,6 +297,7 @@ export function DatePicker({
             </div>
             <button
               type="button"
+              data-month-nav
               aria-label="Next month"
               disabled={!canGoNext}
               onClick={() => focusDay(addMonths(focusedDay, 1))}

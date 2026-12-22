@@ -8,7 +8,7 @@ import { SPRING_SNAPPY } from "@/lib/motion";
 
 export interface PopoverProps {
   open: boolean;
-  onClose: () => void;
+  onClose: (reason: "outside" | "escape") => void;
   anchorRef: React.RefObject<HTMLElement | null>;
   align?: "start" | "end";
   /** Match the popup width to its anchor (e.g. select fields). */
@@ -129,14 +129,14 @@ export function Popover({
       if (anchorRef.current?.contains(target) || popoverRef.current?.contains(target)) {
         return;
       }
-      onCloseRef.current();
+      onCloseRef.current("outside");
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       anchorRef.current?.focus();
-      onCloseRef.current();
+      onCloseRef.current("escape");
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -156,6 +156,7 @@ export function Popover({
         {open && (
           <motion.div
             ref={popoverRef}
+            data-popover
             role={role}
             aria-label={ariaLabel}
             initial={{ opacity: 0, scale: 0.92, y: placementOffset }}
@@ -166,7 +167,6 @@ export function Popover({
               top: position?.top ?? 0,
               left: position?.left ?? 0,
               width: position?.width ?? undefined,
-              visibility: position ? "visible" : "hidden",
             }}
             className={clsx(
               "fixed z-50 max-w-[calc(100vw-2rem)] rounded-[14px] border border-hairline bg-surface shadow-float",

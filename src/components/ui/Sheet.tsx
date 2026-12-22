@@ -133,13 +133,21 @@ export function Sheet({
     }, 0);
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // A popover opened from this sheet handles its own Escape.
+      const popoverOpen = Boolean(
+        panelRef.current?.querySelector('[aria-haspopup][aria-expanded="true"]'),
+      );
       if (event.key === "Escape") {
+        if (popoverOpen) return;
         event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
         return;
       }
       if (event.key !== "Tab" || !panelRef.current) return;
+      // The popover is portalled outside the panel; leave focus in it.
+      const target = document.activeElement;
+      if (popoverOpen && target?.closest("[data-popover]")) return;
       const panelEl = panelRef.current;
       const focusables = getFocusable(panelEl);
       if (focusables.length === 0) {

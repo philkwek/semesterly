@@ -194,7 +194,8 @@ export function Select<T extends string>({
         return;
       }
       case "Tab":
-        closeMenu();
+        // Back to the trigger first, so Tab carries on from there.
+        closeMenu(true);
         return;
       case "Escape":
         // Popover's document listener closes and restores focus to the trigger.

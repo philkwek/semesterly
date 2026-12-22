@@ -76,6 +76,7 @@ export function TimePicker({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listboxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const typedRef = useRef(false);
   const listboxId = useId();
 
   const activeOption =
@@ -89,8 +90,16 @@ export function TimePicker({
     if (restoreFocus) triggerRef.current?.focus();
   }
 
+  function commitTyped() {
+    if (!typedRef.current) return;
+    typedRef.current = false;
+    const next = !text.trim() && emptyLabel ? "" : parseTimeInput(text);
+    if (next !== null && next !== normalizedValue) onChange(next);
+  }
+
   function openMenu() {
     if (disabled) return;
+    typedRef.current = false;
     const selectedIndex = options.findIndex((option) => option.value === normalizedValue);
     setText(normalizedValue ? formatTime12h(normalizedValue) : "");
     setInvalidText(false);
@@ -107,6 +116,7 @@ export function TimePicker({
   }
 
   function moveActive(direction: 1 | -1) {
+    typedRef.current = false;
     setMode("list");
     setInvalidText(false);
     const len = options.length;
@@ -147,12 +157,14 @@ export function TimePicker({
         return;
       case "Home":
         event.preventDefault();
+        typedRef.current = false;
         setMode("list");
         setInvalidText(false);
         setActiveIndex(options.length ? 0 : -1);
         return;
       case "End":
         event.preventDefault();
+        typedRef.current = false;
         setMode("list");
         setInvalidText(false);
         setActiveIndex(options.length ? options.length - 1 : -1);
@@ -173,9 +185,11 @@ export function TimePicker({
         return;
       }
       case "Tab":
+        commitTyped();
         closeMenu(true);
         return;
       case "Escape":
+        typedRef.current = false;
         return;
       default:
         return;
@@ -227,8 +241,10 @@ export function TimePicker({
         disabled={disabled}
         onClick={() => {
           if (disabled) return;
-          if (open) closeMenu();
-          else openMenu();
+          if (open) {
+            commitTyped();
+            closeMenu();
+          } else openMenu();
         }}
         onKeyDown={handleKeyDown}
         className={variant === "field" ? triggerFieldClass : triggerGhostClass}
@@ -247,7 +263,10 @@ export function TimePicker({
 
       <Popover
         open={open}
-        onClose={() => closeMenu()}
+        onClose={(reason) => {
+          if (reason === "outside") commitTyped();
+          closeMenu();
+        }}
         anchorRef={triggerRef}
         align="start"
         matchWidth={variant === "field"}
@@ -260,6 +279,7 @@ export function TimePicker({
               type="text"
               value={text}
               onChange={(event) => {
+                typedRef.current = true;
                 setText(event.target.value);
                 setMode("text");
                 setInvalidText(false);
