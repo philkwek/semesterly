@@ -65,6 +65,7 @@ export function ModuleProgress() {
                 <li key={mod.id}>
                   <Link
                     href={`/modules/${mod.id}`}
+                    prefetch
                     className="pressable group flex min-h-11 items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:px-5"
                   >
                     <ProgressRing

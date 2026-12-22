@@ -171,6 +171,15 @@
     scroll-behavior: smooth;
   }
 
+  /* On phones PageHeader is sticky, so it sits at top 0 however far you've scrolled
+     and Next.js treats a new page as already in view. A 1px scroll padding puts
+     top 0 out of view, so navigation scrolls back to the top. */
+  @media (width < 40rem) {
+    html {
+      scroll-padding-top: 1px;
+    }
+  }
+
   /* iOS 26 can lay an installed (standalone) PWA out a status-bar height short of
      the screen, so fixed bottom chrome (tab bar) stops above the bottom and
      reveals page content underneath. Giving <html> a full-screen floor makes iOS

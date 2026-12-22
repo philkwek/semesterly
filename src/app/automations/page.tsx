@@ -217,6 +217,7 @@ export default function AutomationsPage() {
                 {group.module ? (
                   <Link
                     href={`/modules/${group.module.id}`}
+                    prefetch
                     className="pressable flex min-w-0 items-center gap-2 rounded-sm hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   >
                     <h2 className="label-mono shrink-0">{group.module.code}</h2>

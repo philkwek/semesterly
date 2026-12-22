@@ -509,6 +509,7 @@ export function TimetableView({ orientation, activeWeekOnly, onOpenClass }: Time
               <Link
                 key={mod.id}
                 href={`/modules/${mod.id}`}
+                prefetch
                 className="pressable inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs shadow-card transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               >
                 <span className={clsx("h-2 w-2 shrink-0 rounded-full", c.dot)} aria-hidden="true" />

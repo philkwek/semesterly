@@ -44,6 +44,7 @@ export function ModuleCard({ module, tasks, now }: ModuleCardProps) {
   return (
     <Link
       href={`/modules/${module.id}`}
+      prefetch
       className="group block h-full rounded-2xl pressable focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
       <Card

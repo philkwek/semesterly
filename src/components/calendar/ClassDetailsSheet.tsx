@@ -150,6 +150,7 @@ export function ClassDetailsSheet({ target, open, onClose }: ClassDetailsSheetPr
               )}
               <Link
                 href={`/modules/${mod.id}`}
+                prefetch
                 onClick={onClose}
                 className="pressable inline-flex h-11 items-center rounded-full px-4 text-[15px] font-medium text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               >
