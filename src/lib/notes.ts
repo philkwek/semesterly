@@ -13,12 +13,12 @@ export function noteTitle(note: Pick<Note, "title">): string {
 
 /** Download filename for a note, safe on Windows, macOS and phones. */
 export function noteFileName(title: string): string {
-  const name = title
+  const cleaned = title
     .replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ")
     .replace(/\s+/g, " ")
-    .replace(/^[. ]+/, "")
-    .slice(0, 100)
-    .trim();
+    .replace(/^[. ]+/, "");
+  // By code point, so an emoji is never cut in half.
+  const name = Array.from(cleaned).slice(0, 100).join("").trim();
   return `${name || "Untitled note"}.md`;
 }
 

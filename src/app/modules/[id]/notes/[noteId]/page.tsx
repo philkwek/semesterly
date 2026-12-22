@@ -313,7 +313,8 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    // iOS can cancel the download if the URL goes away straight after the click.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
   const menuItems: MenuItem[] = [

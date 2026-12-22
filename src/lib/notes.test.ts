@@ -162,3 +162,10 @@ describe("noteFileName", () => {
     expect(noteFileName("  /// ")).toBe("Untitled note.md");
   });
 });
+
+describe("noteFileName truncation", () => {
+  it("never cuts an emoji in half", () => {
+    const title = `${"a".repeat(99)}\u{1F600}tail`;
+    expect(noteFileName(title)).toBe(`${"a".repeat(99)}\u{1F600}.md`);
+  });
+});
