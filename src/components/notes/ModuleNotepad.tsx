@@ -165,7 +165,7 @@ export function ModuleNotepad({ module }: ModuleNotepadProps) {
             size="sm"
             variant="ghost"
             aria-label="Edit notes"
-            className="absolute right-2 top-2 sm:right-3 sm:top-3"
+            className="absolute right-2 top-2 z-10 sm:right-3 sm:top-3"
             onClick={() => setEditing(true)}
           >
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
