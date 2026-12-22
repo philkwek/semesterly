@@ -12,7 +12,7 @@ import {
   useToast,
 } from "@/components/ui";
 import type { SelectOption } from "@/components/ui";
-import { useCreateNote } from "@/components/notes";
+import { useCreateNote } from "@/components/notes/useCreateNote";
 import { useData } from "@/data/provider";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
 import { formatDue, formatShortDate } from "@/lib/dates";
