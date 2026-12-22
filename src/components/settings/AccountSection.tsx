@@ -147,7 +147,7 @@ export function AccountSection() {
       ) : (
         <div className="flex flex-col gap-3 px-4 py-4 sm:px-5">
           <p className="text-[13px] leading-relaxed text-text-muted">
-            Sign in to sync your semesters, modules and tasks across devices.
+            Sign in to sync your semesters, modules, tasks and notes across devices.
           </p>
           <div>
             <Button

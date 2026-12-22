@@ -121,6 +121,20 @@ export function DataSection() {
     }
   }
 
+  const semesterNotes = semester
+    ? data.notes.filter(
+        (note) => note.semesterId === semester.id && note.kind === "note",
+      )
+    : [];
+  const semesterHasPadContent = semester
+    ? data.notes.some(
+        (note) =>
+          note.semesterId === semester.id &&
+          note.kind === "pad" &&
+          note.body.trim() !== "",
+      )
+    : false;
+
   return (
     <SettingsSection
       id="data"
@@ -133,7 +147,7 @@ export function DataSection() {
           <p className="text-[15px] font-medium text-text">Export backup</p>
           <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
             Download all semesters, modules, tasks, automations, timetable
-            slots and settings as a JSON file.
+            slots, notes and settings as a JSON file.
           </p>
         </div>
         <Button
@@ -179,7 +193,7 @@ export function DataSection() {
           <p className="text-[15px] font-medium text-text">Delete semester</p>
           <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
             {semester
-              ? `Permanently remove “${semester.name}” and its modules, tasks, automations and timetable.`
+              ? `Permanently remove “${semester.name}” and its modules, tasks, automations, timetable and notes.`
               : "There is no semester to delete."}
           </p>
         </div>
@@ -221,8 +235,8 @@ export function DataSection() {
       >
         <div className="flex flex-col gap-3 pb-2">
           <p className="text-sm leading-relaxed text-text-muted">
-            Your current semesters, modules, tasks, automations, timetable slots
-            and settings will be overwritten.
+            Your current semesters, modules, tasks, automations, timetable slots,
+            notes and settings will be overwritten.
           </p>
           {importError && <Notice tone="danger">{importError}</Notice>}
         </div>
@@ -261,8 +275,11 @@ export function DataSection() {
       >
         <div className="flex flex-col gap-3 pb-2">
           <Notice tone="warning">
-            Deleting a semester also removes its modules, tasks, automations and
-            timetable slots.
+            Deleting a semester also removes its modules, tasks, automations,
+            timetable slots and{" "}
+            <span className="num">{semesterNotes.length}</span> note
+            {semesterNotes.length === 1 ? "" : "s"}
+            {semesterHasPadContent ? ", as well as its notepad content" : ""}.
           </Notice>
         </div>
       </Sheet>
