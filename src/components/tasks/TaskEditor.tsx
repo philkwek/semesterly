@@ -267,6 +267,7 @@ function TaskEditorInner({ open, onClose, task, prefill }: TaskEditorProps) {
             void setStatus(resolvedTask, next);
           }}
           onAddNotes={() => setMode("edit")}
+          onClose={onClose}
         />
       )}
     </Sheet>
