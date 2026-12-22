@@ -6,6 +6,7 @@ import {
   computeReminders,
   diffReminders,
   resolveTaskReminderItems,
+  taskUrl,
   type ReminderDoc,
 } from "@/lib/push/reminders";
 
@@ -66,6 +67,15 @@ function makeReminder(overrides: Partial<ReminderDoc> = {}): ReminderDoc {
   };
 }
 
+describe("taskUrl", () => {
+  it("escapes ids so they survive the query string", () => {
+    const id = "rule:r1&w=3#a";
+    const url = new URL(taskUrl(id), "https://example.com");
+    expect(url.pathname).toBe("/tasks");
+    expect(url.searchParams.get("task")).toBe(id);
+  });
+});
+
 describe("resolveTaskReminderItems", () => {
   it("follows the task kind's settings by default and when mode is default", () => {
     const reminders = makeReminders({
@@ -124,7 +134,7 @@ describe("computeReminders", () => {
         taskId: "t1",
         title: "CS2040S · Problem Set 1",
         body: "Due tomorrow at 10:00",
-        url: "/tasks",
+        url: "/tasks?task=t1",
         tag: "t1:b1440@2027-01-25T10:00:00+08:00",
         fireAt: at("2027-01-24T10:00:00+08:00").getTime(),
         due: "2027-01-25T10:00:00+08:00",

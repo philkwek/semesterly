@@ -28,7 +28,7 @@ while a tab is open, and there is no service worker.
  ──────────────────────                         ───────────────                 ─────────
  public/sw.js  ◀──── Web Push (VAPID) ─────────  /api/push/dispatch  ◀── GET ──  cron-job.org
    push → showNotification                         │ firebase-admin               every minute
-   notificationclick → open /tasks                 │ collectionGroup("reminders")
+   notificationclick → open /tasks?task=<id>       │ collectionGroup("reminders")
                                                    │   sent==false, fireAt<=now
  Settings ▸ "Enable push" ── writes ──▶ users/{uid}/pushSubscriptions/{hash(endpoint)}
  ReminderSync (AppRuntime) ── writes ─▶ users/{uid}/reminders/{taskId}
@@ -48,7 +48,7 @@ Index in `firestore.indexes.json`: collection-group `reminders` on (`sent` ASC, 
 ### Reminder rules (pure function `computeReminders`)
 - One reminder per task with `due`, `status !== "done"`, `kind !== "event"`, and
   `fireAt = due − notifyMinutesBefore` still in the future (or within the last 10 min).
-- Title `"<CODE> · <task title>"` (or the task title), body `"Due <formatDue>"`, url `/tasks`.
+- Title `"<CODE> · <task title>"` (or the task title), body `"Due <formatDue>"`, url `/tasks?task=<taskId>`, which opens that task.
 - Settings `notifyMinutesBefore === 0` → no reminders (all deleted).
 - The sync diffs against the existing reminder docs: upsert changed ones (resetting `sent`
   if `fireAt` changed), delete ones whose task is gone or done. It never rewrites unchanged docs.

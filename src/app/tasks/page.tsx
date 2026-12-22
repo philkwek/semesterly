@@ -6,9 +6,10 @@ import { CalendarDays, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, EmptyState, PageHeader, Skeleton } from "@/components/ui";
 import { SPRING_SNAPPY } from "@/lib/motion";
-import { TaskFilters, TaskList } from "@/components/tasks";
+import { TaskEditor, TaskFilters, TaskList } from "@/components/tasks";
 import type { TaskFiltersValue, TaskGroupBy, TaskStatusFilter } from "@/components/tasks";
 import { useQuickAdd } from "@/components/shell/QuickAddContext";
+import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { KIND_META } from "@/lib/colors";
 import { calendarDayDiff, startOfISOWeek } from "@/lib/dates";
@@ -145,7 +146,18 @@ function TasksView() {
   const { ready, semester, modules, tasks, now, moduleById } = useSemester();
   const { openQuickAdd } = useQuickAdd();
 
-  const queryKey = searchParams.toString();
+  // `?task=<id>` opens that task (reminder notifications link here). It is kept
+  // out of queryKey so it never counts as a filter.
+  const linkedTaskId = searchParams.get("task");
+  const filterParams = new URLSearchParams(searchParams.toString());
+  filterParams.delete("task");
+  const queryKey = filterParams.toString();
+  // Looked up across all semesters, since a reminder may be for an inactive one.
+  const { tasks: allTasks } = useData();
+  const linkedTask = linkedTaskId
+    ? allTasks.find((task) => task.id === linkedTaskId) ?? null
+    : null;
+
   const [transitionDir, setTransitionDir] = useState<1 | -1 | 0>(0);
   const [viewState, setViewState] = useState<FiltersViewState>(() =>
     viewStateForUrl(searchParams, queryKey),
@@ -156,10 +168,16 @@ function TasksView() {
   const restoredQuery = view.fromPrefs ? view.query : null;
 
   useEffect(() => {
-    if (restoredQuery === null) return;
+    // Closing the linked task restores the query; replacing now would close it.
+    if (restoredQuery === null || linkedTaskId !== null) return;
     if (restoredQuery === "" || restoredQuery === queryKey) return;
     router.replace(`${pathname}?${restoredQuery}`, { scroll: false });
-  }, [pathname, queryKey, restoredQuery, router]);
+  }, [linkedTaskId, pathname, queryKey, restoredQuery, router]);
+
+  const viewQuery = view.query;
+  const closeLinkedTask = useCallback(() => {
+    window.history.replaceState(null, "", viewQuery ? `${pathname}?${viewQuery}` : pathname);
+  }, [pathname, viewQuery]);
 
   const updateFilters = useCallback(
     (patch: Partial<TaskFiltersValue>) => {
@@ -318,6 +336,7 @@ function TasksView() {
           />
         </motion.div>
       </AnimatePresence>
+      <TaskEditor open={linkedTask !== null} task={linkedTask} onClose={closeLinkedTask} />
     </>
   );
 }

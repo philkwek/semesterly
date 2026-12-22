@@ -34,6 +34,11 @@ export const REMINDER_GRACE_MS = 10 * 60_000;
 
 const NOTE_BODY_MAX = 120;
 
+/** Where tapping a reminder goes: the Tasks page with this task opened. */
+export function taskUrl(taskId: string): string {
+  return `/tasks?task=${encodeURIComponent(taskId)}`;
+}
+
 /**
  * Which reminder items apply to a task: an explicit `off`/`custom` override
  * wins (even when the task's kind is disabled); otherwise the task kind's
@@ -122,7 +127,7 @@ export function computeReminders(
         taskId: t.id,
         title,
         body,
-        url: "/tasks",
+        url: taskUrl(t.id),
         tag: `${id}@${anchorIso}`,
         fireAt,
         due: t.due ?? "",

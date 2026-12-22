@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth, useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { materializeAll } from "@/lib/recurrence";
@@ -90,6 +91,7 @@ function DeadlineNotifier() {
   const { tasks, now } = useSemester();
   const { settings, modules } = useData();
   const reminders = settings.reminders;
+  const router = useRouter();
 
   useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
@@ -116,14 +118,19 @@ function DeadlineNotifier() {
       if (sent[reminder.id]) continue;
       sent[reminder.id] = true;
       changed = true;
-      new Notification(reminder.title, {
+      const notification = new Notification(reminder.title, {
         body: reminder.body,
         tag: reminder.tag,
         icon: "/icons/icon-192.png",
       });
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+        router.push(reminder.url);
+      };
     }
     if (changed) localStorage.setItem(NOTIFIED_KEY, JSON.stringify(sent));
-  }, [tasks, modules, now, reminders]);
+  }, [tasks, modules, now, reminders, router]);
 
   return null;
 }
