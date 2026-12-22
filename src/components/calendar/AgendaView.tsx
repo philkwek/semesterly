@@ -54,13 +54,7 @@ export function AgendaView({ selectedDate, onOpenTask }: AgendaViewProps) {
       const iso = toISODate(date);
       const dayItems = byDay.get(iso);
       if (!dayItems || dayItems.length === 0) continue;
-      const sorted = [...dayItems].sort((a, b) => {
-        if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
-        const diff = a.start.getTime() - b.start.getTime();
-        if (diff !== 0) return diff;
-        return a.id.localeCompare(b.id);
-      });
-      result.push({ date, iso, items: sorted });
+      result.push({ date, iso, items: dayItems });
     }
     return result;
   }, [byDay, start]);
