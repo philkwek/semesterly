@@ -153,7 +153,7 @@ export function TaskDetails({
   }));
 
   const handleNewNote = () => {
-    createNote({ title: task.title, taskIds: [task.id] });
+    createNote({ title: `${task.title} Notes`, taskIds: [task.id] });
     onClose();
   };
 
