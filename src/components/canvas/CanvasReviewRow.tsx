@@ -541,7 +541,7 @@ export function CanvasReviewRow({
             disabled={disabled}
             onClick={() => runAfterTitleSave(() => onLink(chosenTask.id))}
           >
-            Link
+            Merge
           </Button>
           <Button
             variant="secondary"

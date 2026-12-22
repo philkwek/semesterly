@@ -110,18 +110,18 @@ Dynamic strings are shown with `{}` placeholders.
 - Sheet description: `Nothing is added to your tasks until you choose.`
 - AI check running: `Checking for similar tasks…`
 - Groups: `Possible duplicates`, `Upcoming`, `Past or submitted`
-- Duplicates helper: `If they're the same work, link them. Your task stays as it is and no copy is added.`
+- Duplicates helper: `Same work? Merge them. Your task keeps its details and is marked done when you submit on Canvas.`
 - Side-by-side labels: `Your task` (left), `From Canvas` (right, with `Edit` / `Close`); badges `Done`, `Submitted`
-- Flagged buttons: `Link`, `Add as separate`, `Dismiss`
+- Flagged buttons: `Merge`, `Add as separate`, `Dismiss`
 - Group buttons: `Select all`, `Clear`
 - Footer: `Dismiss {n}`, `Add {n} task(s)`
 - Badge: `Submitted`; no module `No module`; no due date `No date`
 - Empty: `All caught up` / `New Canvas items will show up here.`
 - Toasts:
   - `Added {title}` / `Added {n} tasks`
-  - `Linked to {task title}` with `Undo`
+  - `Merged with {task title}` with `Undo`
   - `Dismissed {title}` / `Dismissed {n} items` with `Undo`
-  - `Could not add tasks`, `Could not link task`, `Could not dismiss` / `Please try again.`
+  - `Could not add tasks`, `Could not merge`, `Could not dismiss` / `Please try again.`
 
 **`src/components/today/ModuleProgress.tsx`**
 - Section title: `Module progress`

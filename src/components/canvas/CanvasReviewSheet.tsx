@@ -96,7 +96,7 @@ export function CanvasReviewSheet({ open, onClose }: CanvasReviewSheetProps) {
     try {
       await linkCanvasPending(id, taskId);
       toast({
-        title: `Linked to ${task?.title ?? "your task"}`,
+        title: `Merged with ${task?.title ?? "your task"}`,
         action: {
           label: "Undo",
           onClick: () => {
@@ -105,7 +105,7 @@ export function CanvasReviewSheet({ open, onClose }: CanvasReviewSheetProps) {
         },
       });
     } catch {
-      toast({ title: "Could not link task", description: "Please try again." });
+      toast({ title: "Could not merge", description: "Please try again." });
     } finally {
       setBusyKey(null);
     }
@@ -149,7 +149,7 @@ export function CanvasReviewSheet({ open, onClose }: CanvasReviewSheetProps) {
     {
       key: "flagged",
       title: "Possible duplicates",
-      helper: "If they're the same work, link them. Your task stays as it is and no copy is added.",
+      helper: "Same work? Merge them. Your task keeps its details and is marked done when you submit on Canvas.",
       entries: groups.flagged,
       selectable: false,
     },
