@@ -6,8 +6,8 @@ import { ChevronRight, SquareCheck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Collapse, EmptyState } from "@/components/ui";
 import { SPRING_DEFAULT, SPRING_SNAPPY } from "@/lib/motion";
-import { useSemester } from "@/hooks/useSemester";
-import { getAcademicWeek, weekLabel } from "@/lib/academic";
+import { useNow, useSemester } from "@/hooks/useSemester";
+import { getAcademicWeek, weekLabel, type AcademicWeek } from "@/lib/academic";
 import { moduleColor } from "@/lib/colors";
 import { loadCollapsedGroups, saveCollapsedGroups } from "@/lib/collapsedGroups";
 import type { ID, Module, Semester, Task } from "@/lib/types";
@@ -88,10 +88,17 @@ function groupByModule(
   return groups.map(([, group]) => group);
 }
 
+/** Group key of the week a date falls in. Matches the `key` of groupByWeek's groups. */
+function weekKey(week: AcademicWeek): string {
+  return week.kind === "teaching" || week.kind === "exam"
+    ? `week-${week.kind}-${week.week}`
+    : `week-${week.kind}`;
+}
+
 function groupByWeek(tasks: Task[], semester: Semester | null): TaskGroup[] {
   const weekMap = new Map<string, { label: string; sortMs: number; tasks: Task[] }>();
   for (const task of tasks) {
-    let key = "none";
+    let key = "week-none";
     let label = "No date";
     let sortMs = Number.POSITIVE_INFINITY;
 
@@ -101,15 +108,10 @@ function groupByWeek(tasks: Task[], semester: Semester | null): TaskGroup[] {
         sortMs = dueDate.getTime();
         if (semester) {
           const academicWeek = getAcademicWeek(semester, dueDate);
-          key =
-            academicWeek.kind === "teaching"
-              ? `teaching-${academicWeek.week}`
-              : academicWeek.kind === "exam"
-                ? `exam-${academicWeek.week}`
-                : academicWeek.kind;
+          key = weekKey(academicWeek);
           label = weekLabel(academicWeek);
         } else {
-          key = "scheduled";
+          key = "week-scheduled";
           label = "Scheduled";
         }
       }
@@ -127,7 +129,7 @@ function groupByWeek(tasks: Task[], semester: Semester | null): TaskGroup[] {
 
   return Array.from(weekMap.entries())
     .map(([key, entry]) => ({
-      key: `week-${key}`,
+      key,
       label: entry.label,
       sortMs: entry.sortMs,
       tasks: entry.tasks.sort(compareTasks),
@@ -180,6 +182,14 @@ export function TaskList({
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
 
+  const now = useNow();
+  // "before" and "after" span many weeks, so neither counts as the current one.
+  const thisWeek = semester ? getAcademicWeek(semester, now) : null;
+  const currentWeekKey =
+    thisWeek && thisWeek.kind !== "before" && thisWeek.kind !== "after"
+      ? weekKey(thisWeek)
+      : null;
+
   const [collapsed, setCollapsed] = useState<Set<string>>(() => loadCollapsedGroups());
 
   const toggleCollapsed = useCallback((id: string) => {
@@ -210,6 +220,7 @@ export function TaskList({
   const renderHeader = (group: TaskGroup, id: string, level: 1 | 2) => {
     const isCollapsed = collapsed.has(id);
     const Heading = level === 1 ? "h2" : "h3";
+    const isCurrentWeek = group.key === currentWeekKey;
     return (
       <Heading
         className={clsx(
@@ -222,7 +233,7 @@ export function TaskList({
           type="button"
           onClick={() => toggleCollapsed(id)}
           aria-expanded={!isCollapsed}
-          aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${group.label}`}
+          aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${group.label}${isCurrentWeek ? " (this week)" : ""}`}
           className="flex min-h-[32px] w-full cursor-pointer items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <motion.span
@@ -244,8 +255,13 @@ export function TaskList({
               aria-hidden="true"
             />
           )}
-          <span>{group.label}</span>
+          <span className={isCurrentWeek ? "text-accent" : undefined}>{group.label}</span>
           <span className="num font-medium text-text-muted">{group.tasks.length}</span>
+          {isCurrentWeek && (
+            <span className="rounded-full bg-accent px-2 py-0.5 text-[0.6875rem] font-semibold leading-4 text-accent-fg">
+              This week
+            </span>
+          )}
         </button>
       </Heading>
     );
