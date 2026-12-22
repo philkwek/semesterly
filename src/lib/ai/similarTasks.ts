@@ -3,6 +3,7 @@
 
 import type { SimilarAiRequest, SimilarAiResponse } from "@/lib/ai/contract";
 import { AI_LIMITS } from "@/lib/ai/contract";
+import { hashString } from "@/lib/hash";
 import { createTaskMatcher } from "@/lib/taskMatch";
 import type {
   CanvasPendingItem,
@@ -43,16 +44,6 @@ export interface SimilarTasksInput {
 export interface SimilarCheckDeps {
   post: (req: SimilarAiRequest) => Promise<SimilarAiResponse>;
   onResult: (results: SimilarResult[]) => void | Promise<void>;
-}
-
-/** Small FNV-1a string hash, base36 for a short stable key. */
-function hashString(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
 }
 
 function dueMs(due: ISODateTime | null | undefined): number | null {
