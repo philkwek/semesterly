@@ -9,9 +9,10 @@ import {
   EmptyState,
   Input,
   Menu,
+  Select,
   useToast,
 } from "@/components/ui";
-import type { MenuItem } from "@/components/ui";
+import type { MenuItem, SelectOption } from "@/components/ui";
 import { useData } from "@/data/provider";
 import { formatShortDate } from "@/lib/dates";
 import { linkedTasks, noteTitle } from "@/lib/notes";
@@ -26,8 +27,15 @@ export interface NotesListProps {
   className?: string;
 }
 
-function updatedTime(note: Note): number {
-  const ms = Date.parse(note.updatedAt);
+type NoteSort = "updatedAt" | "createdAt";
+
+const SORT_OPTIONS: SelectOption<NoteSort>[] = [
+  { value: "updatedAt", label: "Recently edited" },
+  { value: "createdAt", label: "Date created" },
+];
+
+function noteTime(note: Note, key: NoteSort): number {
+  const ms = Date.parse(note[key]);
   return Number.isFinite(ms) ? ms : 0;
 }
 
@@ -36,10 +44,11 @@ export function NotesList({ module, notes, className }: NotesListProps) {
   const { toast } = useToast();
   const { createNote } = useCreateNote(module);
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<NoteSort>("updatedAt");
 
   const sortedNotes = useMemo(
-    () => [...notes].sort((a, b) => updatedTime(b) - updatedTime(a)),
-    [notes],
+    () => [...notes].sort((a, b) => noteTime(b, sort) - noteTime(a, sort)),
+    [notes, sort],
   );
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -89,19 +98,35 @@ export function NotesList({ module, notes, className }: NotesListProps) {
       </div>
 
       {notes.length > 0 && (
-        <div className="relative mb-3">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-faint"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search notes…"
-            aria-label="Search notes"
-            className="pl-9"
-          />
+        <div className="mb-3 flex flex-col items-end gap-2">
+          <div className="relative w-full">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-faint"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search notes…"
+              aria-label="Search notes"
+              className="pl-9"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span aria-hidden="true" className="text-[13px] text-text-muted">
+              Sort by:
+            </span>
+            <div className="w-44">
+              <Select<NoteSort>
+                ariaLabel="Sort notes by"
+                className="text-sm"
+                value={sort}
+                onChange={setSort}
+                options={SORT_OPTIONS}
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -122,8 +147,8 @@ export function NotesList({ module, notes, className }: NotesListProps) {
           {visibleNotes.map((note) => {
             const title = noteTitle(note);
             const excerpt = noteExcerpt(note.body);
-            const edited = new Date(note.updatedAt);
-            const hasDate = !Number.isNaN(edited.getTime());
+            const date = new Date(note[sort]);
+            const hasDate = !Number.isNaN(date.getTime());
             const linkedTaskCount = linkedTasks(note, tasks).length;
             const linkedLabel = `${linkedTaskCount} linked ${
               linkedTaskCount === 1 ? "task" : "tasks"
@@ -165,8 +190,8 @@ export function NotesList({ module, notes, className }: NotesListProps) {
                     )}
                     {hasDate && (
                       <span>
-                        Edited{" "}
-                        <span className="num">{formatShortDate(edited)}</span>
+                        {sort === "createdAt" ? "Created" : "Edited"}{" "}
+                        <span className="num">{formatShortDate(date)}</span>
                       </span>
                     )}
                     {(note.week != null || hasDate) && linkedTaskCount > 0 && (

@@ -329,8 +329,9 @@ Dynamic strings are shown with `{}` placeholders.
 - Group header: `Notes`
 - Button: `New note`
 - Search placeholder: `Search notes…`; aria: `Search notes`
+- Sort: label `Sort by:`; options `Recently edited`, `Date created`; aria: `Sort notes by`
 - Row fallback title: `Untitled note`
-- Row meta: `Week {n}`, `Edited {d MMM}`
+- Row meta: `Week {n}`, `Edited {d MMM}` (`Created {d MMM}` when sorted by date created)
 - Row menu: `Delete`; aria: `Actions for {title}`
 - Empty: `No notes yet` / `Write down hints, checklists or exam details for this module.`
 - No results: `No notes match` / `Try another search.`
