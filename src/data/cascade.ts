@@ -1,7 +1,16 @@
 // Pure cascade helpers: compute which ids must be deleted alongside a semester,
-// module or automation-generated task.
+// module or automation-generated task. Also the bookkeeping that keeps a user's
+// deletions and hand edits from being undone by Canvas sync or automations.
 
-import type { AutomationRule, ID, Task } from "@/lib/types";
+import { toISODate } from "@/lib/dates";
+import {
+  SYNCED_TASK_FIELDS,
+  type AutomationRule,
+  type ID,
+  type SyncedTaskField,
+  type Task,
+  type UserSettings,
+} from "@/lib/types";
 import type { BackendData } from "./backend";
 
 export type CascadeSource = Pick<
@@ -119,4 +128,117 @@ export function excludeAutomationOccurrence(
   if (excluded.includes(parsed.key)) return null;
 
   return { ...rule, excludedKeys: [...excluded, parsed.key] };
+}
+
+/** What deleting or restoring a task changes besides the task itself (null = unchanged). */
+export interface ExclusionChange {
+  rule: AutomationRule | null;
+  settings: UserSettings | null;
+}
+
+type ExclusionSource = Pick<BackendData, "rules" | "settings">;
+
+function withExcludedRefs(settings: UserSettings, excludedRefs: string[]): UserSettings {
+  return { ...settings, canvas: { ...settings.canvas, excludedRefs } };
+}
+
+/** Exclusion to record when the user deletes a task, so it is never recreated. */
+export function excludeDeletedTask(
+  task: Pick<Task, "source" | "sourceRef">,
+  data: ExclusionSource,
+  now: string,
+): ExclusionChange {
+  const change: ExclusionChange = { rule: null, settings: null };
+  if (!task.sourceRef) return change;
+  if (task.source === "automation") {
+    const rule = excludeAutomationOccurrence(task, data.rules);
+    if (rule) change.rule = { ...rule, updatedAt: now };
+  } else if (task.source === "canvas") {
+    const refs = data.settings.canvas.excludedRefs ?? [];
+    if (!refs.includes(task.sourceRef)) {
+      change.settings = withExcludedRefs(data.settings, [...refs, task.sourceRef]);
+    }
+  }
+  return change;
+}
+
+/** Undo of `excludeDeletedTask`. */
+export function liftExclusion(
+  task: Pick<Task, "source" | "sourceRef">,
+  data: ExclusionSource,
+  now: string,
+): ExclusionChange {
+  const change: ExclusionChange = { rule: null, settings: null };
+  if (!task.sourceRef) return change;
+  if (task.source === "automation") {
+    const parsed = parseAutomationSourceRef(task.sourceRef);
+    const rule = parsed && data.rules.find((r) => r.id === parsed.ruleId);
+    if (parsed && rule && rule.excludedKeys?.includes(parsed.key)) {
+      const excludedKeys = rule.excludedKeys.filter((key) => key !== parsed.key);
+      change.rule = { ...rule, excludedKeys, updatedAt: now };
+    }
+  } else if (task.source === "canvas") {
+    const refs = data.settings.canvas.excludedRefs ?? [];
+    if (refs.includes(task.sourceRef)) {
+      const next = refs.filter((ref) => ref !== task.sourceRef);
+      change.settings = withExcludedRefs(data.settings, next);
+    }
+  }
+  return change;
+}
+
+/** Same due time to the minute (the editor drops seconds and rewrites the offset). */
+function sameMinute(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  const x = Math.floor(Date.parse(a) / 60_000);
+  const y = Math.floor(Date.parse(b) / 60_000);
+  return Number.isNaN(x) || Number.isNaN(y) ? a === b : x === y;
+}
+
+/** The editor saves every all-day task as 23:59, so only the calendar day counts. */
+function sameDue(prev: Task, next: Task): boolean {
+  if (prev.allDay && next.allDay && prev.due && next.due) {
+    const a = new Date(prev.due);
+    const b = new Date(next.due);
+    if (!Number.isNaN(a.getTime()) && !Number.isNaN(b.getTime())) {
+      return toISODate(a) === toISODate(b);
+    }
+  }
+  return sameMinute(prev.due, next.due);
+}
+
+function fieldChanged(field: SyncedTaskField, prev: Task, next: Task): boolean {
+  switch (field) {
+    case "due":
+      return (
+        !sameDue(prev, next) ||
+        Boolean(prev.allDay) !== Boolean(next.allDay) ||
+        !sameMinute(prev.start, next.start)
+      );
+    case "title":
+      return prev.title.trim() !== next.title.trim();
+    case "moduleId":
+      return (prev.moduleId ?? null) !== (next.moduleId ?? null);
+    default:
+      return prev[field] !== next[field];
+  }
+}
+
+/**
+ * Given a task before and after a hand edit, returns the task to store: on
+ * canvas/automation tasks the changed synced fields are added to `userEdited`,
+ * and an unchanged due keeps its stored string.
+ */
+export function recordUserEdits(prev: Task, next: Task): Task {
+  if (prev.source !== "canvas" && prev.source !== "automation") return next;
+  const result: Task = { ...next };
+  if (sameDue(prev, next)) result.due = prev.due;
+  const edited = new Set<SyncedTaskField>([
+    ...(prev.userEdited ?? []),
+    ...(next.userEdited ?? []),
+    ...SYNCED_TASK_FIELDS.filter((field) => fieldChanged(field, prev, next)),
+  ]);
+  if (edited.size > 0) result.userEdited = [...edited];
+  else delete result.userEdited;
+  return result;
 }
