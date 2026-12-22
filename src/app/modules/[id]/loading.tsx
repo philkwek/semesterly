@@ -24,7 +24,8 @@ export default function ModuleDetailLoading() {
         <Skeleton className="h-6 w-24 rounded-full" />
         <Skeleton className="h-6 w-20 rounded-full" />
       </div>
-      <Skeleton className="mb-5 h-11 w-72 max-w-full rounded-xl" />
+      <Skeleton className="mb-4 h-11 w-72 max-w-full rounded-xl" />
+      <Skeleton className="mb-4 h-28 w-full rounded-2xl sm:mb-5" />
       <div className="flex flex-col gap-2">
         {Array.from({ length: 4 }).map((_, index) => (
           <Skeleton key={index} className="h-[56px] w-full rounded-2xl" />
