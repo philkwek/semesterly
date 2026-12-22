@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { mergeSettings } from "./backend";
+import type { Task } from "@/lib/types";
+import {
+  cloneSettings,
+  mergeSettings,
+  normalizeTask,
+  settingsForBackup,
+  settingsFromBackup,
+} from "./backend";
 
 describe("mergeSettings announcement watcher fields", () => {
   it("keeps valid ids and inbox entries, drops malformed ones", () => {
@@ -41,5 +48,43 @@ describe("mergeSettings announcement watcher fields", () => {
       },
     });
     expect(merged.canvas.announcementInbox?.[0]?.htmlUrl).toBe("");
+  });
+});
+
+describe("excludedRefs and userEdited", () => {
+  it("round-trips excludedRefs as a copy, strings only", () => {
+    const merged = mergeSettings({ canvas: { excludedRefs: ["a", 2, "b"] } });
+    expect(merged.canvas.excludedRefs).toEqual(["a", "b"]);
+    const clone = cloneSettings(merged);
+    expect(clone.canvas.excludedRefs).toEqual(["a", "b"]);
+    expect(clone.canvas.excludedRefs).not.toBe(merged.canvas.excludedRefs);
+    expect(mergeSettings({}).canvas.excludedRefs).toBeUndefined();
+  });
+
+  it("keeps a valid userEdited and drops bad entries", () => {
+    const task = (userEdited: unknown) => ({ id: "t", userEdited }) as unknown as Task;
+    const valid = task(["due", "title"]);
+    expect(normalizeTask(valid)).toBe(valid);
+    expect(normalizeTask(task(["title", "nope"])).userEdited).toEqual(["title"]);
+    for (const bad of [[], "title", ["nope"], null]) {
+      expect("userEdited" in normalizeTask(task(bad))).toBe(false);
+    }
+  });
+});
+
+describe("backup Canvas token", () => {
+  const live = mergeSettings({ canvas: { token: "test-token" } });
+
+  it("is stripped on export without touching live settings", () => {
+    expect(settingsForBackup(live).canvas.token).toBeNull();
+    expect(live.canvas.token).toBe("test-token");
+  });
+
+  it("keeps the current token on import unless the backup has one", () => {
+    expect(settingsFromBackup(settingsForBackup(live), live).canvas.token).toBe("test-token");
+    const old = mergeSettings({ canvas: { token: "old-token" } });
+    expect(settingsFromBackup(old, live).canvas.token).toBe("old-token");
+    const elsewhere = mergeSettings({ canvas: { baseUrl: "https://other.example" } });
+    expect(settingsFromBackup(elsewhere, live).canvas.token).toBeNull();
   });
 });

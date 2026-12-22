@@ -4,8 +4,10 @@
 import { AI_LIMITS } from "@/lib/ai/contract";
 import { safeHttpUrl } from "@/lib/ai/validate";
 import {
+  SYNCED_TASK_FIELDS,
   TASK_KINDS,
   type AnnouncementSuggestion,
+  type SyncedTaskField,
   type Task,
   type TaskKind,
   type UserSettings,
@@ -140,6 +142,13 @@ export function mergeSettings(raw: unknown): UserSettings {
         typeof canvasSource.includeEvents === "boolean"
           ? canvasSource.includeEvents
           : DEFAULT_SETTINGS.canvas.includeEvents,
+      ...(Array.isArray(canvasSource.excludedRefs)
+        ? {
+            excludedRefs: canvasSource.excludedRefs.filter(
+              (value): value is string => typeof value === "string",
+            ),
+          }
+        : {}),
       ...(Array.isArray(canvasSource.seenAnnouncementIds)
         ? {
             seenAnnouncementIds: canvasSource.seenAnnouncementIds
@@ -182,6 +191,9 @@ export function cloneSettings(settings: UserSettings): UserSettings {
     canvas: {
       ...settings.canvas,
       courseMap: { ...(settings.canvas.courseMap ?? {}) },
+      ...(settings.canvas.excludedRefs
+        ? { excludedRefs: [...settings.canvas.excludedRefs] }
+        : {}),
       ...(settings.canvas.seenAnnouncementIds
         ? { seenAnnouncementIds: [...settings.canvas.seenAnnouncementIds] }
         : {}),
@@ -193,11 +205,32 @@ export function cloneSettings(settings: UserSettings): UserSettings {
   };
 }
 
+/** Settings as written to a backup file: the Canvas token stays out. */
+export function settingsForBackup(settings: UserSettings): UserSettings {
+  return { ...settings, canvas: { ...settings.canvas, token: null } };
+}
+
 /**
- * Keeps a valid per-task `reminder` override on a stored task and drops an
- * invalid one (the task then falls back to its kind's default reminders).
+ * Settings to apply from a backup. One without a token keeps the current token,
+ * but only for the same Canvas host, so a backup can't redirect it elsewhere.
+ */
+export function settingsFromBackup(imported: UserSettings, current: UserSettings): UserSettings {
+  const host = (url: string) => url.trim().replace(/\/+$/, "").toLowerCase();
+  if (imported.canvas.token || host(imported.canvas.baseUrl) !== host(current.canvas.baseUrl)) {
+    return imported;
+  }
+  return { ...imported, canvas: { ...imported.canvas, token: current.canvas.token } };
+}
+
+/**
+ * Keeps a valid per-task `reminder` override and `userEdited` list on a stored
+ * task and drops invalid ones.
  */
 export function normalizeTask(raw: Task): Task {
+  return normalizeUserEdited(normalizeReminder(raw));
+}
+
+function normalizeReminder(raw: Task): Task {
   const source = raw as Task & { reminder?: unknown };
   const reminder = normalizeTaskReminder(source.reminder);
   if (reminder) return { ...raw, reminder };
@@ -207,6 +240,18 @@ export function normalizeTask(raw: Task): Task {
     return rest;
   }
   return raw;
+}
+
+function normalizeUserEdited(task: Task): Task {
+  if (!("userEdited" in task)) return task;
+  const value: unknown = task.userEdited;
+  const list = Array.isArray(value) ? value : [];
+  const known = SYNCED_TASK_FIELDS.filter((field: SyncedTaskField) => list.includes(field));
+  if (known.length > 0 && known.length === list.length) return task;
+  const rest = { ...task };
+  if (known.length > 0) rest.userEdited = known;
+  else delete rest.userEdited;
+  return rest;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
