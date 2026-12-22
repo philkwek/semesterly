@@ -265,3 +265,10 @@ describe("createTaskMatcher: ordering", () => {
     ]);
   });
 });
+
+describe("month-like words", () => {
+  it("keeps the number before a word starting like a month", () => {
+    expect(numbersConflict("Lab 3 Decision Trees", "Lab 4 Decision Trees")).toBe(true);
+    expect(titleKey("Essay 3 December").numbers).toEqual([]);
+  });
+});
