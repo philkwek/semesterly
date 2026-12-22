@@ -99,9 +99,9 @@ export function ClassDetailsSheet({ target, open, onClose }: ClassDetailsSheetPr
             <div className="flex flex-col gap-1">
               <span className="label-mono">{target?.date ? "When" : "Next class"}</span>
               <p className="num text-sm leading-relaxed text-text">
+                {week !== null && `Week ${week} · `}
                 {date ? `${format(date, "EEE d MMM")} · ` : ""}
                 {slot.start}–{slot.end}
-                {week !== null && ` · Week ${week}`}
               </p>
               <p className="num text-xs text-text-muted">Runs {formatWeeks(slot.weeks)}</p>
             </div>

@@ -24,6 +24,7 @@ const TOTAL_HEIGHT = (END_HOUR - START_HOUR) * HOUR_HEIGHT;
 const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, index) => START_HOUR + index);
 const MIN_BLOCK_HEIGHT = 20;
 const MARKER_HEIGHT = 18;
+const BADGE_SIZE = 16;
 
 function minutesOfDay(date: Date): number {
   return date.getHours() * 60 + date.getMinutes();
@@ -56,6 +57,93 @@ function markerTop(item: CalendarItem): number {
   const clamped = clamp(due, START_MIN, END_MIN);
   const top = ((clamped - START_MIN) / 60) * HOUR_HEIGHT;
   return clamp(top, 0, TOTAL_HEIGHT - MARKER_HEIGHT);
+}
+
+/**
+ * Markers whose pill would cover a block are grouped under that block (the
+ * rightmost one, if several) to be drawn as a corner badge. The rest stay pills.
+ */
+function groupMarkers(blocks: CalendarItem[], lanes: Lane[], markers: CalendarItem[]) {
+  const badges = new Map<number, CalendarItem[]>();
+  const pills: CalendarItem[] = [];
+  for (const marker of markers) {
+    const pillTop = markerTop(marker);
+    let host = -1;
+    blocks.forEach((block, index) => {
+      const { top, height } = blockPosition(block);
+      if (pillTop >= top + height || pillTop + MARKER_HEIGHT <= top) return;
+      if (host === -1 || (lanes[index]?.lane ?? 0) > (lanes[host]?.lane ?? 0)) host = index;
+    });
+    if (host === -1) pills.push(marker);
+    else badges.set(host, [...(badges.get(host) ?? []), marker]);
+  }
+  return { badges, pills };
+}
+
+function markerLabel(item: CalendarItem): string {
+  return `${item.title} · due ${format(item.start, "HH:mm")}`;
+}
+
+/** One task: a dot that opens it. Several: a count with a native picker over it. */
+function MarkerBadge({
+  items,
+  dotClass,
+  style,
+  onOpenTask,
+}: {
+  items: CalendarItem[];
+  dotClass: string;
+  style: React.CSSProperties;
+  onOpenTask: (task: Task) => void;
+}) {
+  const label = items.map(markerLabel).join("\n");
+  const className = clsx(
+    "absolute z-10 flex items-center justify-center rounded-full border-[0.5px] border-hairline bg-surface text-[10px] font-semibold text-text shadow-card focus-within:ring-2 focus-within:ring-accent/50 hover:bg-surface-2",
+    items.every((item) => item.done) && "opacity-55",
+  );
+  const size = { ...style, width: BADGE_SIZE, height: BADGE_SIZE };
+
+  if (items.length === 1) {
+    const task = items[0].task;
+    return (
+      <button
+        type="button"
+        onClick={() => task && onOpenTask(task)}
+        title={label}
+        aria-label={label}
+        style={size}
+        className={clsx(className, "pressable focus-visible:outline-none")}
+      >
+        <span className={clsx("h-2 w-2 rounded-full", dotClass)} aria-hidden="true" />
+      </button>
+    );
+  }
+
+  return (
+    <div title={label} style={size} className={className}>
+      <span className="num" aria-hidden="true">
+        {items.length}
+      </span>
+      <select
+        value=""
+        onChange={(event) => {
+          const task = items.find((item) => item.id === event.target.value)?.task;
+          if (task) onOpenTask(task);
+        }}
+        aria-label={`${items.length} tasks due`}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        <option value="" disabled>
+          Tasks due
+        </option>
+        {items.map((item) => (
+          <option key={item.id} value={item.id}>
+            {markerLabel(item)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 function BlockContent({ item, mod }: { item: CalendarItem; mod: Module | null }) {
@@ -265,6 +353,7 @@ export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
                   endMs: (item.end ?? item.start).getTime(),
                 })),
               );
+              const { badges, pills } = groupMarkers(blocks, lanes, markers);
               const isToday = calendarDayDiff(now, day) === 0;
               const showNowLine = isToday && nowMinutes >= START_MIN && nowMinutes <= END_MIN;
 
@@ -303,7 +392,7 @@ export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
                       ? clsx(c.soft, c.border, c.text)
                       : "border-hairline bg-surface-2 text-text";
                     const blockClass = clsx(
-                      "absolute z-[5] overflow-hidden rounded-[8px] border px-1.5 py-1 text-left text-[12px] leading-tight sm:text-[13px]",
+                      "absolute z-[5] flex flex-col justify-start overflow-hidden rounded-[8px] border px-1.5 py-1 text-left text-[12px] leading-tight sm:text-[13px]",
                       colorClasses,
                       item.done && "opacity-55",
                     );
@@ -332,7 +421,27 @@ export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
                     );
                   })}
 
-                  {markers.map((item) => {
+                  {Array.from(badges, ([index, grouped]) => {
+                    const { top } = blockPosition(blocks[index]);
+                    const lane: Lane = lanes[index] ?? { lane: 0, lanes: 1 };
+                    const moduleId = grouped[0].moduleId;
+                    const mod: Module | null = moduleId ? moduleById(moduleId) : null;
+                    return (
+                      <MarkerBadge
+                        key={grouped[0].id}
+                        items={grouped}
+                        dotClass={mod ? moduleColor(mod.color).dot : "bg-text-muted"}
+                        style={{
+                          // Straddles the top edge so it never covers the module code.
+                          top: top - BADGE_SIZE / 2,
+                          left: `calc(${((lane.lane + 1) / lane.lanes) * 100}% - ${BADGE_SIZE + 1}px)`,
+                        }}
+                        onOpenTask={onOpenTask}
+                      />
+                    );
+                  })}
+
+                  {pills.map((item) => {
                     const mod: Module | null = item.moduleId
                       ? moduleById(item.moduleId)
                       : null;
@@ -344,7 +453,7 @@ export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
                         key={item.id}
                         type="button"
                         onClick={() => onOpenTask(task)}
-                        title={`${item.title} · due ${format(item.start, "HH:mm")}`}
+                        title={markerLabel(item)}
                         style={{ top: markerTop(item) }}
                         className={clsx(
                           "pressable absolute inset-x-0.5 z-10 flex min-w-0 items-center gap-1 rounded-[8px] border-[0.5px] border-hairline bg-surface px-1 py-0.5 text-left text-[11px] font-medium leading-tight shadow-card transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
