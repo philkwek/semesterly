@@ -256,12 +256,14 @@ export function TaskList({
             />
           )}
           <span className={isCurrentWeek ? "text-accent" : undefined}>{group.label}</span>
-          <span className="num font-medium text-text-muted">{group.tasks.length}</span>
           {isCurrentWeek && (
             <span className="rounded-full bg-accent px-2 py-0.5 text-[0.6875rem] font-semibold leading-4 text-accent-fg">
               This week
             </span>
           )}
+          <span className="num ml-auto shrink-0 pl-2 text-xs font-medium text-text-muted">
+            {group.tasks.length} {group.tasks.length === 1 ? "task" : "tasks"}
+          </span>
         </button>
       </Heading>
     );
