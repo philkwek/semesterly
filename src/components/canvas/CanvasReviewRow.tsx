@@ -223,48 +223,119 @@ function RowTitleToggle({
   );
 }
 
-function SimilarBlock({
+/** One side of the duplicate comparison. Only the new Canvas item gets the green edge. */
+function CompareSide({
+  label,
+  isNew = false,
+  title,
+  module,
+  kind,
+  due,
+  badge,
+  action,
+}: {
+  label: string;
+  isNew?: boolean;
+  title: React.ReactNode;
+  module: Module | null;
+  kind: TaskKind;
+  due: string;
+  badge?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={clsx(
+        "flex min-w-0 flex-col items-start gap-1.5 rounded-xl border bg-surface-2 p-3",
+        isNew ? "border-success" : "border-border-strong",
+      )}
+    >
+      <div className="flex w-full items-start justify-between gap-2 text-xs font-medium">
+        <p className={isNew ? "text-success" : "text-text-muted"}>{label}</p>
+        {action}
+      </div>
+      <div className="w-full min-w-0 break-words text-[15px] font-medium leading-snug text-text">
+        {title}
+      </div>
+      <div className="flex min-w-0 flex-col items-start gap-1 text-xs leading-relaxed text-text-muted">
+        {module ? <ModuleBadge module={module} /> : <span>No module</span>}
+        <span>{KIND_META[kind].label}</span>
+        <span>{due}</span>
+        {badge}
+      </div>
+    </div>
+  );
+}
+
+/** Existing task on the left, new Canvas item on the right. */
+function DuplicateCompare({
   item,
+  itemModule,
   similar,
   chosen,
+  chosenModule,
+  disabled,
+  editing,
+  onToggleEdit,
   onPick,
   now,
 }: {
   item: CanvasPendingItem;
+  itemModule: Module | null;
   similar: Task[];
-  chosen: Task | null;
+  chosen: Task;
+  chosenModule: Module | null;
+  disabled: boolean;
+  editing: boolean;
+  onToggleEdit: () => void;
   onPick: (taskId: ID) => void;
   now: Date;
 }) {
-  if (!chosen) return null;
-
   return (
-    <div className="min-w-0 rounded-xl bg-surface-2 px-3 py-2 ring-1 ring-hairline">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[13px]">
-        <span className="shrink-0 text-text-muted">Similar to:</span>
-        {similar.length > 1 ? (
-          <Select<ID>
-            ariaLabel="Similar task"
-            variant="ghost"
-            searchable={false}
-            className="min-w-0 max-w-full"
-            value={chosen.id}
-            onChange={onPick}
-            options={similar.map((task) => ({ value: task.id, label: task.title }))}
-            renderValue={(option) => (
-              <span className="min-w-0 truncate font-medium text-text">
-                {option?.label ?? ""}
-              </span>
-            )}
-          />
-        ) : (
-          <span className="min-w-0 break-words font-medium text-text">{chosen.title}</span>
-        )}
-      </div>
-      <p className="mt-1 break-words text-xs leading-relaxed text-text-muted">
-        Canvas: {formatDueLabel(item.due, item.allDay, now, item.submitted)} · Your task:{" "}
-        {formatDueLabel(chosen.due, chosen.allDay, now, chosen.status === "done")}
-      </p>
+    <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3">
+      <CompareSide
+        label="Your task"
+        title={
+          similar.length > 1 ? (
+            <Select<ID>
+              ariaLabel="Similar task"
+              searchable={false}
+              disabled={disabled}
+              className="w-full min-w-0"
+              value={chosen.id}
+              onChange={onPick}
+              options={similar.map((task) => ({ value: task.id, label: task.title }))}
+            />
+          ) : (
+            chosen.title
+          )
+        }
+        module={chosenModule}
+        kind={chosen.kind}
+        due={formatDueLabel(chosen.due, chosen.allDay, now, chosen.status === "done")}
+        badge={chosen.status === "done" && <Badge tone="success">Done</Badge>}
+      />
+      <CompareSide
+        isNew
+        label="From Canvas"
+        title={item.title}
+        module={itemModule}
+        kind={item.kind}
+        due={formatDueLabel(item.due, item.allDay, now, item.submitted)}
+        badge={item.submitted && <Badge tone="success">Submitted</Badge>}
+        action={
+          <button
+            type="button"
+            aria-expanded={editing}
+            aria-label={`Edit ${item.title}`}
+            disabled={disabled}
+            onClick={onToggleEdit}
+            className="pressable -m-3 shrink-0 rounded-xl p-3 text-text-muted transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:pointer-events-none disabled:opacity-50"
+          >
+            {editing ? "Close" : "Edit"}
+          </button>
+        }
+      />
     </div>
   );
 }
@@ -298,7 +369,6 @@ export function CanvasReviewRow({
   onDismiss,
 }: CanvasReviewRowProps) {
   const { item, similar } = entry;
-  const flagged = similar.length > 0;
   const [editing, setEditing] = useState(false);
   const [pickedTaskId, setPickedTaskId] = useState<ID>(() => similar[0]?.id ?? "");
   const [titleSaveRef] = useState<TitleSaveRef>(() => ({ current: null }));
@@ -448,21 +518,18 @@ export function CanvasReviewRow({
     </Collapse>
   );
 
-  if (flagged) {
+  if (chosenTask) {
     return (
-      <li className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:px-5">
-        <RowTitleToggle
-          title={item.title}
-          meta={meta}
-          expanded={editing}
-          disabled={disabled}
-          onToggle={() => setEditing((value) => !value)}
-          className="w-full"
-        />
-        <SimilarBlock
+      <li className="flex min-w-0 flex-col gap-3 px-4 py-4 sm:px-5">
+        <DuplicateCompare
           item={item}
+          itemModule={module}
           similar={similar}
           chosen={chosenTask}
+          chosenModule={modules.find((mod) => mod.id === chosenTask.moduleId) ?? null}
+          disabled={disabled}
+          editing={editing}
+          onToggleEdit={() => setEditing((value) => !value)}
           onPick={setPickedTaskId}
           now={now}
         />
@@ -471,11 +538,8 @@ export function CanvasReviewRow({
             variant="primary"
             size="sm"
             loading={linking}
-            disabled={disabled || !chosenTask}
-            onClick={() => {
-              if (!chosenTask) return;
-              runAfterTitleSave(() => onLink(chosenTask.id));
-            }}
+            disabled={disabled}
+            onClick={() => runAfterTitleSave(() => onLink(chosenTask.id))}
           >
             Link
           </Button>

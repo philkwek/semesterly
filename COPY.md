@@ -111,7 +111,7 @@ Dynamic strings are shown with `{}` placeholders.
 - AI check running: `Checking for similar tasks…`
 - Groups: `Possible duplicates`, `Upcoming`, `Past or submitted`
 - Duplicates helper: `If they're the same work, link them. Your task stays as it is and no copy is added.`
-- Flagged item: `Similar to: {task title}`, `Canvas: {due} · Your task: {due}`
+- Side-by-side labels: `Your task` (left), `From Canvas` (right, with `Edit` / `Close`); badges `Done`, `Submitted`
 - Flagged buttons: `Link`, `Add as separate`, `Dismiss`
 - Group buttons: `Select all`, `Clear`
 - Footer: `Dismiss {n}`, `Add {n} task(s)`
