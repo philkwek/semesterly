@@ -26,6 +26,8 @@ not carry information.
    Keep the accent to well under 5 % of any screen.
 4. **Status colours mean status.** danger = overdue / destructive,
    warning = due soon, success = done. Never use them decoratively.
+   One exception: in the Canvas duplicate comparison, a `success` edge marks the
+   new item next to the existing task.
 5. **Instant feedback.** Press states fire on pointer-down (`pressable`,
    `active:scale-[0.97]`). No artificial delays.
 
