@@ -57,6 +57,9 @@ export function continueMarkdownList(
     };
   }
 
+  // Splitting inside the marker would duplicate it, so leave a plain newline to the editor.
+  if (start < contentEnd - itemText.length) return null;
+
   const newline = value.includes("\r\n") ? "\r\n" : "\n";
   const taskSpacing = hasTask ? taskMatch[2] ?? " " : "";
   const continuation =

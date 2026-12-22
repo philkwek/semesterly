@@ -90,6 +90,16 @@ describe("continueMarkdownList", () => {
     expect(continueMarkdownList("1.no space", 10)).toBeNull();
   });
 
+  it("returns null when the caret is before the item text", () => {
+    expect(continueMarkdownList("- item", 0)).toBeNull();
+    expect(continueMarkdownList("- [ ] task", 2)).toBeNull();
+    expect(continueMarkdownList("2. b", 0)).toBeNull();
+    expect(continueMarkdownList("- item", 2)).toEqual({
+      value: "- \n- item",
+      caret: 5,
+    });
+  });
+
   it("uses the existing line ending style", () => {
     const value = "- a\r\n- b";
     expect(continueMarkdownList(value, value.length)).toEqual({
