@@ -177,6 +177,20 @@ export interface CanvasPendingItem {
   updatedAt: ISODateTime;
 }
 
+/** A free-form note attached to a module. kind "pad" is the module's single notepad. */
+export interface Note {
+  id: ID;
+  semesterId: ID;
+  moduleId: ID;
+  kind: "pad" | "note"; // "pad" = the module's single always-visible notepad
+  title: string; // "" for pads
+  body: string; // markdown source
+  week: number | null; // teaching week, optional
+  taskIds: ID[]; // linked tasks; may contain ids of deleted tasks, UI filters them
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
 export type LessonType =
   | "Lecture" | "Tutorial" | "Lab" | "Recitation" | "Sectional Teaching" | "Seminar" | "Workshop" | "Other";
 
