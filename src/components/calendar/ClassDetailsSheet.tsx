@@ -63,11 +63,16 @@ export function ClassDetailsSheet({ target, open, onClose }: ClassDetailsSheetPr
   const academic = semester && date ? getAcademicWeek(semester, date) : null;
   const week = academic?.kind === "teaching" ? academic.week : null;
 
-  const noteName = [week !== null && `Week ${week}`, mod?.code, slot?.lessonType, "Notes"]
-    .filter(Boolean)
-    .join(" ");
+  const weekLabel = week !== null && `Week ${week}`;
+  const toTitle = (parts: unknown[]) => parts.filter(Boolean).join(" ");
+  const noteName = toTitle([mod?.code, weekLabel, slot?.lessonType, "Notes"]);
+  // Notes made before the module code moved to the front still count.
+  const oldNoteName = toTitle([weekLabel, mod?.code, slot?.lessonType, "Notes"]);
   const existingNote = notes.find(
-    (note) => note.kind === "note" && note.moduleId === mod?.id && note.title === noteName,
+    (note) =>
+      note.kind === "note" &&
+      note.moduleId === mod?.id &&
+      (note.title === noteName || note.title === oldNoteName),
   );
 
   const venue = slot?.venue.trim() ?? "";
