@@ -7,12 +7,14 @@ import clsx from "clsx";
 import {
   ArrowLeft,
   CalendarDays,
+  Download,
   Ellipsis,
   FileText,
   Trash2,
   X,
 } from "lucide-react";
 import {
+  Button,
   EmptyState,
   Menu,
   Select,
@@ -29,10 +31,11 @@ import {
 } from "@/components/notes";
 import { TaskEditor } from "@/components/tasks";
 import { useData } from "@/data/provider";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSemester } from "@/hooks/useSemester";
 import { weekOptions } from "@/lib/academic";
 import { formatShortDate, toLocalIsoDateTime } from "@/lib/dates";
-import { linkedTasks, linkTask, unlinkTask } from "@/lib/notes";
+import { linkedTasks, linkTask, noteFileName, unlinkTask } from "@/lib/notes";
 import type { ID, Module, Note, Semester, Task } from "@/lib/types";
 
 function NotePageSkeleton() {
@@ -158,6 +161,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
   const { tasks, updateNote, deleteNote, restoreNote } = useData();
   const { toast } = useToast();
   const [openedTask, setOpenedTask] = useState<Task | null>(null);
+  const isSm = useMediaQuery("(min-width: 640px)");
 
   // Activity keeps refs and state across navigations; close the task sheet
   // when this note page is hidden so it cannot linger over another route.
@@ -300,7 +304,23 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
     router.push(`/modules/${module.id}?tab=notes`);
   };
 
+  const handleDownload = () => {
+    const blob = new Blob([bodyDraft], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = noteFileName(titleDraft);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const menuItems: MenuItem[] = [
+    // Phones have no room for a second header button.
+    ...(isSm
+      ? []
+      : [{ label: "Download as Markdown", icon: Download, onSelect: handleDownload }]),
     {
       label: "Delete",
       icon: Trash2,
@@ -322,15 +342,40 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
       </Link>
 
       <div className="mb-2 flex items-start justify-between gap-2">
-        <input
-          type="text"
-          value={titleDraft}
-          onChange={(event) => setTitleDraft(event.target.value)}
-          placeholder="Untitled note"
-          aria-label="Note title"
-          autoFocus={note.title.trim() === "" && note.body.trim() === ""}
-          className="min-w-0 flex-1 rounded-md border-0 bg-transparent p-0 font-note-display text-[26px] text-text placeholder:text-text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:text-[32px]"
-        />
+        {/* The hidden copy sizes the grid cell, so the textarea grows as the title wraps. */}
+        <div className="grid min-w-0 flex-1 font-note-display text-[26px] sm:text-[32px]">
+          <span
+            aria-hidden="true"
+            className="invisible whitespace-pre-wrap wrap-anywhere [grid-area:1/1]"
+          >
+            {titleDraft || "Untitled note"}{" "}
+          </span>
+          <textarea
+            rows={1}
+            value={titleDraft}
+            onChange={(event) =>
+              setTitleDraft(event.target.value.replace(/[\r\n]+/g, " "))
+            }
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.preventDefault();
+            }}
+            placeholder="Untitled note"
+            aria-label="Note title"
+            autoFocus={note.title.trim() === "" && note.body.trim() === ""}
+            className="w-full min-w-0 resize-none overflow-hidden rounded-md border-0 bg-transparent p-0 wrap-anywhere text-text [grid-area:1/1] placeholder:text-text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          />
+        </div>
+        {isSm && (
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={handleDownload}
+            aria-label="Download as Markdown"
+            title="Download as Markdown"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
         <Menu
           trigger={<Ellipsis className="h-4 w-4" aria-hidden="true" />}
           items={menuItems}

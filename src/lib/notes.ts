@@ -11,6 +11,17 @@ export function noteTitle(note: Pick<Note, "title">): string {
   return trimmed === "" ? "Untitled note" : note.title;
 }
 
+/** Download filename for a note, safe on Windows, macOS and phones. */
+export function noteFileName(title: string): string {
+  const name = title
+    .replace(/[\u0000-\u001f\\/:*?"<>|]+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[. ]+/, "")
+    .slice(0, 100)
+    .trim();
+  return `${name || "Untitled note"}.md`;
+}
+
 type IdRef = ID | { id: ID };
 
 function resolveId(ref: IdRef): ID {

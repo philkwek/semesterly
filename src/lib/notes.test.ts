@@ -7,6 +7,7 @@ import {
   notesForTask,
   padId,
   unlinkTask,
+  noteFileName,
 } from "@/lib/notes";
 
 function makeNote(overrides: Partial<Note> = {}): Note {
@@ -147,5 +148,17 @@ describe("linkedTasks", () => {
 
   it("returns an empty list when only deleted tasks remain", () => {
     expect(linkedTasks(makeNote({ taskIds: ["deleted"] }), [makeTask()])).toEqual([]);
+  });
+});
+
+describe("noteFileName", () => {
+  it("keeps a normal title and adds .md", () => {
+    expect(noteFileName("Week 3 lecture")).toBe("Week 3 lecture.md");
+  });
+  it("strips characters filesystems reject", () => {
+    expect(noteFileName('../a/b: "c"?')).toBe("a b c.md");
+  });
+  it("falls back when nothing is left", () => {
+    expect(noteFileName("  /// ")).toBe("Untitled note.md");
   });
 });
