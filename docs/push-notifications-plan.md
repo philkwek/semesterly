@@ -13,10 +13,11 @@ while a tab is open, and there is no service worker.
 - **Data**: real push needs a server that knows what is due. Only Firebase mode (signed in)
   can push; local mode (data in localStorage) keeps today's in-tab reminders.
 - **Scheduling**: Vercel Hobby crons run once a day at most, which is too coarse. Something must call
-  a dispatch endpoint every ~10 min. Default: a GitHub Actions scheduled workflow (free;
-  can lag a few minutes). Vercel Pro users can use `vercel.json` `crons` instead, since the endpoint
+  a dispatch endpoint every minute. Default: a cron-job.org job (free). GitHub Actions
+  was tried first and removed: its scheduled runs were 2.5 to 8.5 hours apart. Vercel Pro users can
+  use `vercel.json` `crons` instead, since the endpoint
   accepts the same `Authorization: Bearer $CRON_SECRET` header that Vercel Cron sends.
-- **Firestore cost**: the dispatcher must not scan every task every 10 min. The client
+- **Firestore cost**: the dispatcher must not scan every task on every run. The client
   pre-computes one small reminder doc per upcoming task, and the server queries only those
   that are due.
 
@@ -25,8 +26,8 @@ while a tab is open, and there is no service worker.
 ```
  client (phone/desktop)                         server (Vercel)                 scheduler
  ──────────────────────                         ───────────────                 ─────────
- public/sw.js  ◀──── Web Push (VAPID) ─────────  /api/push/dispatch  ◀── GET ──  GitHub Actions
-   push → showNotification                         │ firebase-admin               */10 * * * *
+ public/sw.js  ◀──── Web Push (VAPID) ─────────  /api/push/dispatch  ◀── GET ──  cron-job.org
+   push → showNotification                         │ firebase-admin               every minute
    notificationclick → open /tasks                 │ collectionGroup("reminders")
                                                    │   sent==false, fireAt<=now
  Settings ▸ "Enable push" ── writes ──▶ users/{uid}/pushSubscriptions/{hash(endpoint)}
@@ -64,7 +65,7 @@ rather than stacks. `DeadlineNotifier` also skips when this device holds a push 
 | 0 | *(orchestrator)* install `web-push`, `firebase-admin`, `@types/web-push`; generate VAPID keys into `.env.local` | `package.json`, lockfile |
 | 1 | Service worker + browser push helpers + `sw.js` headers | `public/sw.js`, `src/lib/push/client.ts` (+test), `next.config.ts` |
 | 2 | Reminder computation + client Firestore store + index | `src/lib/push/reminders.ts` (+test), `src/data/pushStore.ts`, `firestore.indexes.json`, `firebase.json` |
-| 3 | Server: admin SDK, web-push sender, dispatcher, API routes, scheduler | `src/lib/server/firebaseAdmin.ts`, `src/lib/server/push.ts`, `src/lib/server/dispatch.ts` (+test), `src/app/api/push/dispatch/route.ts`, `src/app/api/push/test/route.ts`, `.github/workflows/push-dispatch.yml`, `.env.example` |
+| 3 | Server: admin SDK, web-push sender, dispatcher, API routes, scheduler | `src/lib/server/firebaseAdmin.ts`, `src/lib/server/push.ts`, `src/lib/server/dispatch.ts` (+test), `src/app/api/push/dispatch/route.ts`, `src/app/api/push/test/route.ts`, `.env.example` |
 | 4 | UI + runtime wiring (after 1–3 land) | `src/components/settings/AppearanceSection.tsx` → new `NotificationsSection.tsx`, `src/components/shell/AppRuntime.tsx` |
 | 5 | *(orchestrator)* review, typecheck, lint, tests, build, browser check; README setup | `README.md` |
 
@@ -75,7 +76,7 @@ Checks for every worker: `npx tsc --noEmit`, `npm test`.
 1. Vercel env vars: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
    (`mailto:` address), `FIREBASE_SERVICE_ACCOUNT_BASE64` (Firebase console ▸ Project settings ▸
    Service accounts ▸ Generate key, then `base64` it), `CRON_SECRET`.
-2. GitHub repo secrets for the workflow: `APP_URL`, `CRON_SECRET`.
+2. cron-job.org job: GET `/api/push/dispatch` every minute with `Authorization: Bearer <CRON_SECRET>`.
 3. Deploy the index: `firebase deploy --only firestore:indexes`.
 4. On iPhone: Share ▸ Add to Home Screen, open from the icon, Settings ▸ Enable push.
 
