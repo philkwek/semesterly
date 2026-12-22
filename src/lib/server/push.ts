@@ -12,6 +12,9 @@ export interface PushPayload {
 
 export type SendResult = "ok" | "gone" | "error";
 
+const SOCKET_TIMEOUT_MS = 10_000;
+const SEND_DEADLINE_MS = 15_000;
+
 interface VapidConfig {
   subject: string;
   publicKey: string;
@@ -55,11 +58,20 @@ export async function sendPush(
     return "error";
   }
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await sendNotification(sub, JSON.stringify(payload), {
-      TTL: 60 * 60,
-      urgency: "high",
+    // The socket timeout only fires on an idle connection, so also cap the whole send.
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Push send timed out")), SEND_DEADLINE_MS);
     });
+    await Promise.race([
+      sendNotification(sub, JSON.stringify(payload), {
+        TTL: 12 * 60 * 60,
+        urgency: "high",
+        timeout: SOCKET_TIMEOUT_MS,
+      }),
+      deadline,
+    ]);
     return "ok";
   } catch (error) {
     if (
@@ -70,5 +82,7 @@ export async function sendPush(
     }
     console.error("Push send failed", error);
     return "error";
+  } finally {
+    clearTimeout(timer);
   }
 }

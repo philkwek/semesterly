@@ -1,6 +1,7 @@
 // Deadline reminder dispatch orchestration. Pure logic with injected
 // dependencies so it can be unit tested without Firebase or Web Push.
 
+import { STALE_AFTER_MS } from "@/lib/push/reminders";
 import { getAdmin } from "./firebaseAdmin";
 import { sendPush, type PushPayload, type SendResult } from "./push";
 
@@ -28,13 +29,18 @@ export interface DispatchDeps {
   findDueReminders(nowMs: number, limit: number): Promise<DueReminder[]>;
   getSubscriptions(uid: string): Promise<StoredSubscription[]>;
   send(sub: StoredSubscription, payload: PushPayload): Promise<SendResult>;
-  /** Marks reminder documents (by doc id) as sent. */
-  markSent(uid: string, docIds: string[], sentAt: number): Promise<void>;
+  /** Takes a short lock on an unsent reminder; false when another run has it or it changed. */
+  claim(reminder: DueReminder, nowMs: number): Promise<boolean>;
+  /** Drops the lock after a failed send so the next run retries. */
+  release(reminder: DueReminder): Promise<void>;
+  /** Marks a reminder sent, unless it was deleted or moved to a new time. */
+  markSent(reminder: DueReminder, sentAt: number): Promise<void>;
   deleteSubscription(uid: string, id: string): Promise<void>;
 }
 
-export const STALE_AFTER_MS = 6 * 60 * 60_000;
+export { STALE_AFTER_MS };
 export const BATCH_LIMIT = 200;
+const CLAIM_MS = 2 * 60_000;
 
 export interface DispatchResult {
   reminders: number;
@@ -63,90 +69,124 @@ export async function dispatchDueReminders(deps: DispatchDeps): Promise<Dispatch
     else byUid.set(reminder.uid, [reminder]);
   }
 
-  for (const [uid, reminders] of byUid) {
-    const staleDocIds: string[] = [];
-    const fresh: DueReminder[] = [];
-    for (const reminder of reminders) {
-      if (reminder.fireAt < now - STALE_AFTER_MS) staleDocIds.push(reminder.docId);
-      else fresh.push(reminder);
+  const users = [...byUid];
+  const outcomes = await Promise.allSettled(
+    users.map(([uid, reminders]) => dispatchForUser(deps, uid, reminders, now, result)),
+  );
+  outcomes.forEach((outcome, index) => {
+    if (outcome.status === "rejected") {
+      console.error(`Push dispatch failed for user ${users[index][0]}`, outcome.reason);
     }
-
-    if (staleDocIds.length > 0) {
-      await deps.markSent(uid, staleDocIds, now);
-      result.stale += staleDocIds.length;
-    }
-    if (fresh.length === 0) continue;
-
-    const subscriptions = await deps.getSubscriptions(uid);
-    if (subscriptions.length === 0) {
-      // No devices to deliver to: mark sent so we don't retry forever.
-      await deps.markSent(
-        uid,
-        fresh.map((reminder) => reminder.docId),
-        now,
-      );
-      result.sent += fresh.length;
-      continue;
-    }
-
-    const live: StoredSubscription[] = [...subscriptions];
-    const deliveredDocIds: string[] = [];
-
-    for (const reminder of fresh) {
-      const payload: PushPayload = {
-        title: reminder.title,
-        body: reminder.body,
-        url: reminder.url,
-        tag: reminder.tag,
-      };
-
-      let anyOk = false;
-      let anyError = false;
-
-      for (const sub of [...live]) {
-        let outcome: SendResult;
-        try {
-          outcome = await deps.send(sub, payload);
-        } catch (error) {
-          console.error("Push send threw", error);
-          outcome = "error";
-        }
-
-        if (outcome === "ok") {
-          anyOk = true;
-        } else if (outcome === "gone") {
-          const index = live.findIndex((item) => item.id === sub.id);
-          if (index !== -1) live.splice(index, 1);
-          await deps.deleteSubscription(uid, sub.id);
-          result.gone += 1;
-        } else {
-          anyError = true;
-        }
-      }
-
-      if (anyOk) {
-        deliveredDocIds.push(reminder.docId);
-        result.sent += 1;
-      } else if (!anyError) {
-        // Every remaining subscription was gone; there is nowhere left to send.
-        deliveredDocIds.push(reminder.docId);
-        result.sent += 1;
-      } else {
-        // At least one transient/unknown error and no success: retry next run.
-        result.failed += 1;
-      }
-    }
-
-    if (deliveredDocIds.length > 0) {
-      await deps.markSent(uid, deliveredDocIds, now);
-    }
-  }
+  });
 
   return result;
 }
 
+async function dispatchForUser(
+  deps: DispatchDeps,
+  uid: string,
+  reminders: DueReminder[],
+  now: number,
+  result: DispatchResult,
+): Promise<void> {
+  // One failed write must not stop the others, which would re-send them next run.
+  const mark = async (reminder: DueReminder) => {
+    try {
+      await deps.markSent(reminder, now);
+    } catch (error) {
+      console.warn("[push] markSent skipped", error);
+    }
+  };
+
+  const stale: DueReminder[] = [];
+  const fresh: DueReminder[] = [];
+  for (const reminder of reminders) {
+    if (reminder.fireAt < now - STALE_AFTER_MS) stale.push(reminder);
+    else fresh.push(reminder);
+  }
+
+  await Promise.all(stale.map(mark));
+  result.stale += stale.length;
+  if (fresh.length === 0) return;
+
+  const subscriptions = await deps.getSubscriptions(uid);
+  if (subscriptions.length === 0) {
+    // No devices to deliver to: mark sent so we don't retry forever.
+    await Promise.all(fresh.map(mark));
+    result.sent += fresh.length;
+    return;
+  }
+
+  let live = subscriptions;
+
+  for (const reminder of fresh) {
+    try {
+      if (!(await deps.claim(reminder, deps.now()))) continue;
+    } catch (error) {
+      console.error("Push claim failed", error);
+      result.failed += 1;
+      continue;
+    }
+
+    const payload: PushPayload = {
+      title: reminder.title,
+      body: reminder.body,
+      url: reminder.url,
+      tag: reminder.tag,
+    };
+
+    const sends = await Promise.all(
+      live.map(async (sub) => {
+        try {
+          return { sub, outcome: await deps.send(sub, payload) };
+        } catch (error) {
+          console.error("Push send threw", error);
+          return { sub, outcome: "error" as const };
+        }
+      }),
+    );
+    const gone = sends.filter((s) => s.outcome === "gone").map((s) => s.sub);
+    live = live.filter((sub) => !gone.includes(sub));
+
+    // With no success and no error, every device is gone and there is nowhere left to send.
+    if (sends.some((s) => s.outcome === "ok") || !sends.some((s) => s.outcome === "error")) {
+      await mark(reminder);
+      result.sent += 1;
+    } else {
+      // At least one transient/unknown error and no success: retry next run.
+      result.failed += 1;
+      try {
+        await deps.release(reminder);
+      } catch (error) {
+        console.warn("[push] claim release skipped", error);
+      }
+    }
+
+    for (const sub of gone) {
+      try {
+        await deps.deleteSubscription(uid, sub.id);
+        result.gone += 1;
+      } catch (error) {
+        console.warn("[push] subscription delete failed", error);
+      }
+    }
+  }
+}
+
 export function createFirestoreDeps(): DispatchDeps {
   const { db } = getAdmin();
+
+  const reminderRef = ({ uid, docId }: DueReminder) =>
+    db.collection(`users/${uid}/reminders`).doc(docId);
+
+  // The client may delete or reschedule a reminder mid-run; leave those alone.
+  const updateIfUnmoved = (reminder: DueReminder, fields: Record<string, number | boolean>) => {
+    const ref = reminderRef(reminder);
+    return db.runTransaction(async (tx) => {
+      const data = (await tx.get(ref)).data();
+      if (data?.fireAt === reminder.fireAt) tx.update(ref, fields);
+    });
+  };
 
   return {
     now: () => Date.now(),
@@ -208,19 +248,23 @@ export function createFirestoreDeps(): DispatchDeps {
       return sendPush(sub, payload);
     },
 
-    async markSent(uid: string, docIds: string[], sentAt: number): Promise<void> {
-      if (docIds.length === 0) return;
-      // Independent updates, not one batch: the client may delete a reminder
-      // (task done/removed) mid-run, and one NOT_FOUND must not fail the rest,
-      // which would re-send every push in the batch on the next run.
-      const results = await Promise.allSettled(
-        docIds.map((docId) =>
-          db.collection(`users/${uid}/reminders`).doc(docId).update({ sent: true, sentAt }),
-        ),
-      );
-      for (const r of results) {
-        if (r.status === "rejected") console.warn("[push] markSent skipped", r.reason);
-      }
+    claim(reminder: DueReminder, nowMs: number): Promise<boolean> {
+      const ref = reminderRef(reminder);
+      return db.runTransaction(async (tx) => {
+        const data = (await tx.get(ref)).data();
+        if (!data || data.sent !== false || data.fireAt !== reminder.fireAt) return false;
+        if (typeof data.claimedUntil === "number" && data.claimedUntil > nowMs) return false;
+        tx.update(ref, { claimedUntil: nowMs + CLAIM_MS });
+        return true;
+      });
+    },
+
+    release(reminder: DueReminder): Promise<void> {
+      return updateIfUnmoved(reminder, { claimedUntil: 0 });
+    },
+
+    markSent(reminder: DueReminder, sentAt: number): Promise<void> {
+      return updateIfUnmoved(reminder, { sent: true, sentAt });
     },
 
     async deleteSubscription(uid: string, id: string): Promise<void> {

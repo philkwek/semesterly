@@ -32,6 +32,9 @@ export interface ReminderDoc {
 /** Reminders whose fire time passed more than this long ago are dropped. */
 export const REMINDER_GRACE_MS = 10 * 60_000;
 
+/** The push sender retries an unsent reminder for this long after its fire time. */
+export const STALE_AFTER_MS = 6 * 60 * 60_000;
+
 const NOTE_BODY_MAX = 120;
 
 /** Where tapping a reminder goes: the Tasks page with this task opened. */
@@ -139,6 +142,20 @@ export function computeReminders(
   return result;
 }
 
+/**
+ * Reminders the push sender may still deliver. Pass to diffReminders so it does
+ * not delete overdue docs; these are never used to create or rewrite docs.
+ */
+export function computeRetryableReminders(
+  tasks: Task[],
+  modules: Module[],
+  reminders: ReminderByKind,
+  now: Date,
+): ReminderDoc[] {
+  // Computed as of the oldest retryable moment, so a task that is now past due still counts.
+  return computeReminders(tasks, modules, reminders, new Date(now.getTime() - STALE_AFTER_MS), 0);
+}
+
 export interface ReminderDiff {
   upsert: ReminderDoc[];
   /** ids of existing reminders that are no longer desired. */
@@ -156,15 +173,20 @@ function reminderId(reminder: ReminderDoc): string {
 export function diffReminders(
   desired: ReminderDoc[],
   existing: ReminderDoc[],
+  retryable: ReminderDoc[] = [],
 ): ReminderDiff {
   const existingById = new Map(existing.map((r) => [reminderId(r), r]));
   const desiredIds = new Set(desired.map((r) => reminderId(r)));
+
+  const retryableFireAt = new Map(retryable.map((r) => [reminderId(r), r.fireAt]));
 
   const remove: string[] = [];
   const removedLegacy: ReminderDoc[] = [];
   for (const e of existing) {
     const id = reminderId(e);
     if (!desiredIds.has(id)) {
+      // Overdue but not delivered yet: leave the doc for the push sender.
+      if (!e.sent && retryableFireAt.get(id) === e.fireAt) continue;
       remove.push(id);
       if (!id.includes(":")) removedLegacy.push(e);
     }

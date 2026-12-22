@@ -4,6 +4,7 @@ import { defaultReminderByKind } from "@/lib/reminderSettings";
 import {
   REMINDER_GRACE_MS,
   computeReminders,
+  computeRetryableReminders,
   diffReminders,
   resolveTaskReminderItems,
   taskUrl,
@@ -662,5 +663,35 @@ describe("diffReminders", () => {
       expect(diff.remove).toEqual(["t1:b30"]);
       expect(diff.upsert[0].sent).toBe(false);
     });
+  });
+});
+
+describe("overdue unsent reminders", () => {
+  const reminders = makeReminders({ assignment: { enabled: true, offsets: [30, 0] } });
+  const task = makeTask(); // due 14:00
+  const stored = computeReminders([task], [], reminders, NOW);
+  const later = at("2027-01-15T15:00:00+08:00");
+
+  function diffAt(now: Date, tasks: Task[], existing: ReminderDoc[]) {
+    return diffReminders(
+      computeReminders(tasks, [], reminders, now),
+      existing,
+      computeRetryableReminders(tasks, [], reminders, now),
+    );
+  }
+
+  it("keeps them for 6 hours without rewriting, then removes them", () => {
+    expect(diffAt(later, [task], stored)).toEqual({ upsert: [], remove: [] });
+    expect(diffAt(at("2027-01-15T20:01:00+08:00"), [task], stored).remove).toHaveLength(2);
+    expect(diffAt(later, [task], []).upsert).toEqual([]);
+  });
+
+  it("still removes them when sent, or the task is done, deleted or moved", () => {
+    const sent = stored.map((r) => ({ ...r, sent: true }));
+    expect(diffAt(later, [task], sent).remove).toHaveLength(2);
+    expect(diffAt(later, [{ ...task, status: "done" }], stored).remove).toHaveLength(2);
+    expect(diffAt(later, [], stored).remove).toHaveLength(2);
+    const moved = { ...task, due: "2027-01-15T13:00:00+08:00" };
+    expect(diffAt(later, [moved], stored).remove).toHaveLength(2);
   });
 });

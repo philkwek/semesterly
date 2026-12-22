@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BATCH_LIMIT,
   STALE_AFTER_MS,
+  createFirestoreDeps,
   dispatchDueReminders,
   type DispatchDeps,
   type DueReminder,
@@ -10,6 +11,22 @@ import {
 import type { PushPayload, SendResult } from "./push";
 
 const NOW = 1_800_000_000_000;
+
+// A one-document Firestore for the transaction tests.
+const store = vi.hoisted(() => ({ doc: undefined as Record<string, unknown> | undefined }));
+vi.mock("./firebaseAdmin", () => ({
+  getAdmin: () => ({
+    db: {
+      collection: () => ({ doc: () => ({}) }),
+      runTransaction: async (fn: (tx: unknown) => unknown) =>
+        fn({
+          get: async () => ({ data: () => store.doc && { ...store.doc } }),
+          update: (_ref: unknown, fields: Record<string, unknown>) =>
+            Object.assign(store.doc!, fields),
+        }),
+    },
+  }),
+}));
 
 function reminder(overrides: Partial<DueReminder> & { uid: string; taskId: string }): DueReminder {
   return {
@@ -49,6 +66,7 @@ function makeHarness(options: HarnessOptions) {
   const deleted: Array<{ uid: string; id: string }> = [];
   const findCalls: Array<{ nowMs: number; limit: number }> = [];
   const getSubCalls: string[] = [];
+  const claimed = new Set<string>();
 
   const deps: DispatchDeps = {
     now: () => NOW,
@@ -65,8 +83,17 @@ function makeHarness(options: HarnessOptions) {
       if (options.send) return options.send(s, payload);
       return "ok";
     },
-    async markSent(uid, docIds, sentAt) {
-      marked.push({ uid, docIds, sentAt });
+    async claim(r) {
+      const key = `${r.uid}/${r.docId}`;
+      if (claimed.has(key)) return false;
+      claimed.add(key);
+      return true;
+    },
+    async release(r) {
+      claimed.delete(`${r.uid}/${r.docId}`);
+    },
+    async markSent(r, sentAt) {
+      marked.push({ uid: r.uid, docIds: [r.docId], sentAt });
     },
     async deleteSubscription(uid, id) {
       deleted.push({ uid, id });
@@ -78,7 +105,7 @@ function makeHarness(options: HarnessOptions) {
     },
   };
 
-  return { deps, sentCalls, marked, deleted, findCalls, getSubCalls };
+  return { deps, sentCalls, marked, deleted, findCalls, getSubCalls, claimed };
 }
 
 function markedTaskIds(marked: Array<{ docIds: string[] }>): string[] {
@@ -303,5 +330,99 @@ describe("dispatchDueReminders", () => {
 
     expect(result).toEqual({ reminders: 0, sent: 0, stale: 0, gone: 0, failed: 0 });
     expect(h.marked).toEqual([]);
+  });
+
+  it("marks each reminder as soon as it is delivered, without waiting on slow ones", async () => {
+    const h = makeHarness({
+      reminders: [
+        reminder({ uid: "u1", taskId: "t1" }),
+        reminder({ uid: "u1", taskId: "t2" }),
+        reminder({ uid: "u2", taskId: "t3" }),
+      ],
+      subscriptions: { u1: [sub("u1", "s1")], u2: [sub("u2", "hangs"), sub("u2", "s2")] },
+      send: (s, payload) =>
+        s.id === "hangs" || payload.title === "Title t2" ? new Promise<SendResult>(() => {}) : "ok",
+    });
+
+    void dispatchDueReminders(h.deps);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(markedTaskIds(h.marked)).toEqual(["t1"]);
+    // The second device is sent to even though the first never answers.
+    expect(h.sentCalls.map((call) => call.sub.id)).toContain("s2");
+  });
+
+  it("keeps going for other users when one user's lookup fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const h = makeHarness({
+      reminders: [reminder({ uid: "bad", taskId: "t1" }), reminder({ uid: "u2", taskId: "t2" })],
+      subscriptions: { u2: [sub("u2", "s2")] },
+    });
+    const getSubscriptions = h.deps.getSubscriptions;
+    h.deps.getSubscriptions = async (uid) => {
+      if (uid === "bad") throw new Error("boom");
+      return getSubscriptions(uid);
+    };
+
+    await expect(dispatchDueReminders(h.deps)).resolves.toMatchObject({ sent: 1 });
+    expect(markedTaskIds(h.marked)).toEqual(["t2"]);
+    spy.mockRestore();
+  });
+
+  it("sends once when two runs overlap", async () => {
+    const h = makeHarness({
+      reminders: [reminder({ uid: "u1", taskId: "t1" })],
+      subscriptions: { u1: [sub("u1", "s1")] },
+    });
+
+    await Promise.all([dispatchDueReminders(h.deps), dispatchDueReminders(h.deps)]);
+
+    expect(h.sentCalls).toHaveLength(1);
+  });
+
+  it("releases the claim when every send fails", async () => {
+    const h = makeHarness({
+      reminders: [reminder({ uid: "u1", taskId: "t1" })],
+      subscriptions: { u1: [sub("u1", "s1")] },
+      send: () => "error",
+    });
+
+    await dispatchDueReminders(h.deps);
+
+    expect(h.claimed.size).toBe(0);
+  });
+});
+
+describe("Firestore claim and markSent", () => {
+  const r = reminder({ uid: "u1", taskId: "t1" });
+
+  it("claims only an unsent, unmoved, unlocked reminder", async () => {
+    const deps = createFirestoreDeps();
+    store.doc = { sent: false, fireAt: r.fireAt };
+    await expect(deps.claim(r, NOW)).resolves.toBe(true);
+    expect(store.doc.claimedUntil).toBe(NOW + 120_000);
+    await expect(deps.claim(r, NOW)).resolves.toBe(false);
+    await deps.release(r);
+    await expect(deps.claim(r, NOW)).resolves.toBe(true);
+    await expect(deps.claim(r, NOW + 120_001)).resolves.toBe(true);
+
+    for (const doc of [undefined, { sent: true, fireAt: r.fireAt }, { sent: false, fireAt: NOW + 1 }]) {
+      store.doc = doc;
+      await expect(deps.claim(r, NOW)).resolves.toBe(false);
+    }
+  });
+
+  it("does not mark a moved or deleted reminder sent", async () => {
+    const deps = createFirestoreDeps();
+    store.doc = { sent: false, fireAt: NOW + 60_000 };
+    await deps.markSent(r, NOW);
+    expect(store.doc.sent).toBe(false);
+
+    store.doc = undefined;
+    await expect(deps.markSent(r, NOW)).resolves.toBeUndefined();
+
+    store.doc = { sent: false, fireAt: r.fireAt };
+    await deps.markSent(r, NOW);
+    expect(store.doc).toMatchObject({ sent: true, sentAt: NOW });
   });
 });
