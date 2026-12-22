@@ -14,49 +14,27 @@ import {
 import { moduleColor } from "@/lib/colors";
 import { calendarDayDiff, toISODate } from "@/lib/dates";
 import type { Module, Task } from "@/lib/types";
+import {
+  END_MIN,
+  HOUR_HEIGHT,
+  HOURS,
+  MARKER_HEIGHT,
+  START_HOUR,
+  START_MIN,
+  TOTAL_HEIGHT,
+  blockInterval,
+  blockPosition,
+  clusterMarkers,
+  markerTop,
+  minutesOfDay,
+} from "./weekLayout";
 
-const START_HOUR = 8;
-const END_HOUR = 22;
-const HOUR_HEIGHT = 56;
-const START_MIN = START_HOUR * 60;
-const END_MIN = END_HOUR * 60;
-const TOTAL_HEIGHT = (END_HOUR - START_HOUR) * HOUR_HEIGHT;
-const HOURS = Array.from({ length: END_HOUR - START_HOUR }, (_, index) => START_HOUR + index);
-const MIN_BLOCK_HEIGHT = 20;
-const MARKER_HEIGHT = 18;
 const BADGE_SIZE = 16;
-
-function minutesOfDay(date: Date): number {
-  return date.getHours() * 60 + date.getMinutes();
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
 
 function pushToMap(map: Map<string, CalendarItem[]>, key: string, item: CalendarItem): void {
   const list = map.get(key);
   if (list) list.push(item);
   else map.set(key, [item]);
-}
-
-function blockPosition(item: CalendarItem): { top: number; height: number } {
-  const startRaw = minutesOfDay(item.start);
-  const endRaw = item.end ? minutesOfDay(item.end) : startRaw + 30;
-  const startMin = clamp(startRaw, START_MIN, END_MIN);
-  const endMin = clamp(endRaw <= startRaw ? startRaw + 30 : endRaw, START_MIN, END_MIN);
-  const rawTop = ((startMin - START_MIN) / 60) * HOUR_HEIGHT;
-  const top = Math.min(rawTop, TOTAL_HEIGHT - MIN_BLOCK_HEIGHT);
-  const rawHeight = ((Math.max(endMin, startMin) - startMin) / 60) * HOUR_HEIGHT;
-  const height = clamp(rawHeight, MIN_BLOCK_HEIGHT, TOTAL_HEIGHT - top);
-  return { top, height };
-}
-
-function markerTop(item: CalendarItem): number {
-  const due = minutesOfDay(item.start);
-  const clamped = clamp(due, START_MIN, END_MIN);
-  const top = ((clamped - START_MIN) / 60) * HOUR_HEIGHT;
-  return clamp(top, 0, TOTAL_HEIGHT - MARKER_HEIGHT);
 }
 
 /**
@@ -347,12 +325,7 @@ export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
               const markers = dayTimed.filter(
                 (item) => item.kind === "task" && item.end === null,
               );
-              const lanes = assignLanes(
-                blocks.map((item) => ({
-                  startMs: item.start.getTime(),
-                  endMs: (item.end ?? item.start).getTime(),
-                })),
-              );
+              const lanes = assignLanes(blocks.map(blockInterval));
               const { badges, pills } = groupMarkers(blocks, lanes, markers);
               const isToday = calendarDayDiff(now, day) === 0;
               const showNowLine = isToday && nowMinutes >= START_MIN && nowMinutes <= END_MIN;
@@ -441,7 +414,20 @@ export function WeekView({ days, onOpenTask, onOpenClass }: WeekViewProps) {
                     );
                   })}
 
-                  {pills.map((item) => {
+                  {clusterMarkers(pills).map((cluster) => {
+                    const item = cluster[0];
+                    if (cluster.length > 1) {
+                      // Left side, clear of the badges that sit on a block's right corner.
+                      return (
+                        <MarkerBadge
+                          key={item.id}
+                          items={cluster}
+                          dotClass="bg-text-muted"
+                          style={{ top: markerTop(item), left: 2 }}
+                          onOpenTask={onOpenTask}
+                        />
+                      );
+                    }
                     const mod: Module | null = item.moduleId
                       ? moduleById(item.moduleId)
                       : null;

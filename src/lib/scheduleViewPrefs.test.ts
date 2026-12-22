@@ -30,7 +30,6 @@ function createFakeStorage(options: { failGet?: boolean; failSet?: boolean } = {
 const fullPrefs: ScheduleViewPrefs = {
   view: "month",
   showClasses: true,
-  date: "2027-02-15",
   timetableOrientation: "vertical",
 };
 
@@ -42,6 +41,16 @@ describe("scheduleViewPrefs", () => {
 
     expect(storage.data.get(SCHEDULE_VIEW_STORAGE_KEY)).toBeDefined();
     expect(loadScheduleViewPrefs(storage)).toEqual(fullPrefs);
+  });
+
+  it("ignores the date that older versions stored", () => {
+    const storage = createFakeStorage();
+    storage.data.set(
+      SCHEDULE_VIEW_STORAGE_KEY,
+      JSON.stringify({ view: "week", date: "2027-02-15" }),
+    );
+
+    expect(loadScheduleViewPrefs(storage)).toEqual({ view: "week" });
   });
 
   it("falls back to the legacy calendar-view storage key", () => {
@@ -59,7 +68,6 @@ describe("scheduleViewPrefs", () => {
     expect(loadScheduleViewPrefs(storage)).toEqual({
       view: "timetable",
       showClasses: false,
-      date: "2027-02-15",
       timetableOrientation: "vertical",
     });
   });
@@ -103,7 +111,6 @@ describe("scheduleViewPrefs", () => {
     expect(loadScheduleViewPrefs(storage)).toEqual({
       view: "agenda",
       showClasses: false,
-      date: "2027-02-15",
     });
 
     storage.data.set(
@@ -113,7 +120,6 @@ describe("scheduleViewPrefs", () => {
     expect(loadScheduleViewPrefs(storage)).toEqual({
       view: "timetable",
       showClasses: false,
-      date: "2027-02-15",
     });
 
     storage.data.set(
@@ -128,7 +134,6 @@ describe("scheduleViewPrefs", () => {
     expect(loadScheduleViewPrefs(storage)).toEqual({
       view: "timetable",
       showClasses: false,
-      date: "2027-02-15",
       timetableOrientation: "vertical",
     });
 

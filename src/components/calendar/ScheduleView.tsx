@@ -32,7 +32,7 @@ import {
 } from "@/lib/calendarItems";
 import { loadScheduleViewPrefs, saveScheduleViewPrefs } from "@/lib/scheduleViewPrefs";
 import type { ScheduleViewMode, TimetableOrientation } from "@/lib/scheduleViewPrefs";
-import { addDays, parseISODate, startOfDay, toISODate } from "@/lib/dates";
+import { addDays, isoWeekday, parseISODate, startOfDay, toISODate } from "@/lib/dates";
 import type { Task } from "@/lib/types";
 import { AgendaView } from "./AgendaView";
 import { CalendarSkeleton } from "./CalendarSkeleton";
@@ -81,10 +81,7 @@ export function ScheduleView() {
   const [storedPrefs] = useState(() => loadScheduleViewPrefs());
   const [viewOverride, setViewOverride] = useState<ScheduleViewMode | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(
-    () =>
-      urlDate ??
-      (storedPrefs?.date ? parseDateParam(storedPrefs.date) : null) ??
-      startOfDay(new Date()),
+    () => urlDate ?? startOfDay(new Date()),
   );
   const [showClasses, setShowClasses] = useState(() => storedPrefs?.showClasses ?? false);
   const [navDirection, setNavDirection] = useState<1 | -1 | 0>(0);
@@ -117,7 +114,6 @@ export function ScheduleView() {
       saveScheduleViewPrefs({
         view: nextView,
         showClasses: nextShowClasses,
-        date: toISODate(nextDate),
         timetableOrientation: nextTimetableOrientation,
       });
     },
@@ -145,27 +141,17 @@ export function ScheduleView() {
   const handleToggleClasses = useCallback(() => {
     setShowClasses((current) => {
       const next = !current;
-      saveScheduleViewPrefs({
-        view,
-        showClasses: next,
-        date: toISODate(selectedDate),
-        timetableOrientation,
-      });
+      saveScheduleViewPrefs({ view, showClasses: next, timetableOrientation });
       return next;
     });
-  }, [selectedDate, timetableOrientation, view]);
+  }, [timetableOrientation, view]);
 
   const handleToggleOrientation = useCallback(() => {
     const next: TimetableOrientation =
       timetableOrientation === "horizontal" ? "vertical" : "horizontal";
     setOrientationOverride(next);
-    saveScheduleViewPrefs({
-      view,
-      showClasses,
-      date: toISODate(selectedDate),
-      timetableOrientation: next,
-    });
-  }, [selectedDate, showClasses, timetableOrientation, view]);
+    saveScheduleViewPrefs({ view, showClasses, timetableOrientation: next });
+  }, [showClasses, timetableOrientation, view]);
 
   const weekDays = useMemo(
     () =>
@@ -200,11 +186,12 @@ export function ScheduleView() {
       if (isDesktop) {
         goToDate(addDays(selectedDate, direction * 7));
       } else {
-        const nextAnchor =
-          direction > 0
-            ? stepDay(weekDays[weekDays.length - 1], 1, settings.showWeekends)
-            : stepDay(weekDays[0], -1, settings.showWeekends);
-        goToDate(nextAnchor);
+        // Move by the three days on screen, in either direction.
+        let anchor = weekDays[0];
+        for (let step = 0; step < weekDays.length; step += 1) {
+          anchor = stepDay(anchor, direction, settings.showWeekends);
+        }
+        goToDate(anchor);
       }
       return;
     }
@@ -223,7 +210,10 @@ export function ScheduleView() {
     subtitle = semester?.name;
   } else if (view === "week") {
     const range = formatRangeHeading(weekDays[0], weekDays[weekDays.length - 1]);
-    const academic = semester ? getAcademicWeek(semester, weekDays[0]) : null;
+    // A Sunday-first week spans two ISO weeks; label it by its Monday, as MonthView does.
+    const academicAnchor =
+      (isDesktop && weekDays.find((day) => isoWeekday(day) === 1)) || weekDays[0];
+    const academic = semester ? getAcademicWeek(semester, academicAnchor) : null;
     const weekText =
       academic && academic.kind !== "before" && academic.kind !== "after"
         ? weekLabel(academic)

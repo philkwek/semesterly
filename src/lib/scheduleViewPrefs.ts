@@ -1,7 +1,5 @@
 // Persists the user's Schedule view choices on this device (localStorage).
 
-import type { ISODate } from "@/lib/types";
-
 export const SCHEDULE_VIEW_STORAGE_KEY = "semesterly:schedule-view";
 const LEGACY_CALENDAR_VIEW_STORAGE_KEY = "semesterly:calendar-view";
 
@@ -11,8 +9,6 @@ export type TimetableOrientation = "horizontal" | "vertical";
 export interface ScheduleViewPrefs {
   view: ScheduleViewMode;
   showClasses: boolean;
-  /** Local calendar date "YYYY-MM-DD" currently in view. */
-  date: ISODate;
   timetableOrientation: TimetableOrientation;
 }
 
@@ -28,17 +24,6 @@ function isScheduleViewMode(value: unknown): value is ScheduleViewMode {
 
 function isTimetableOrientation(value: unknown): value is TimetableOrientation {
   return typeof value === "string" && (VALID_ORIENTATIONS as readonly string[]).includes(value);
-}
-
-function isValidISODate(value: unknown): value is ISODate {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const parsed = new Date(year, month - 1, day);
-  return (
-    parsed.getFullYear() === year &&
-    parsed.getMonth() === month - 1 &&
-    parsed.getDate() === day
-  );
 }
 
 function getDefaultStorage(): Storage | undefined {
@@ -69,7 +54,6 @@ export function loadScheduleViewPrefs(storage?: ReadStorage): Partial<ScheduleVi
 
     if (isScheduleViewMode(record.view)) prefs.view = record.view;
     if (typeof record.showClasses === "boolean") prefs.showClasses = record.showClasses;
-    if (isValidISODate(record.date)) prefs.date = record.date;
     if (isTimetableOrientation(record.timetableOrientation)) {
       prefs.timetableOrientation = record.timetableOrientation;
     }
@@ -87,7 +71,6 @@ export function saveScheduleViewPrefs(prefs: ScheduleViewPrefs, storage?: WriteS
   const next: ScheduleViewPrefs = {
     view: prefs.view,
     showClasses: prefs.showClasses,
-    date: prefs.date,
     timetableOrientation: prefs.timetableOrientation,
   };
 

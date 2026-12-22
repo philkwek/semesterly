@@ -58,7 +58,7 @@ export function ClassDetailsSheet({ target, open, onClose }: ClassDetailsSheetPr
           semester,
           from: startOfDay(now),
           to: addDays(now, 366),
-        })[0]?.start ?? null)
+        }).find((item) => (item.end ?? item.start) > now)?.start ?? null)
       : null);
   const academic = semester && date ? getAcademicWeek(semester, date) : null;
   const week = academic?.kind === "teaching" ? academic.week : null;
