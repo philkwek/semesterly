@@ -151,7 +151,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Title (edit): `Edit task`
 - Title placeholder: `What needs to be done?`
 - Title required error: `Title is required.`
-- Canvas notice: `Synced from Canvas — edits to title/due may be overwritten on next sync.`
+- Canvas notice: `Synced from Canvas. Your edits are kept, and other details stay up to date.`
 - Automation notice: `Created by automation · {titleTemplate}` / `Created by automation`
 - Labels: `Module`, `Due`, `Type`, `Priority`, `Status`, `Grade weight`, `Link`, `Subtasks`, `Notes`
 - Module none: `No module`

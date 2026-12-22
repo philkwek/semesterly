@@ -54,7 +54,7 @@ export function TaskSourceNotices({ task, automationRule }: TaskSourceNoticesPro
       {task.source === "canvas" && (
         <div className="flex items-start gap-2 rounded-2xl bg-surface-2 ring-1 ring-hairline px-4 py-3 text-xs leading-relaxed text-text-muted">
           <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <p>Synced from Canvas — edits to title/due may be overwritten on next sync.</p>
+          <p>Synced from Canvas. Your edits are kept, and other details stay up to date.</p>
         </div>
       )}
 
