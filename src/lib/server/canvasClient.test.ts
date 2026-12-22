@@ -283,6 +283,15 @@ describe("CanvasClient error mapping", () => {
 });
 
 describe("CanvasClient.getAssignments", () => {
+  it("keeps a long description whole", async () => {
+    const long = "word ".repeat(4000).trim();
+    const { fetchImpl } = makeFetch(() =>
+      jsonResponse([{ id: 1, name: "Project", description: `<p>${long}</p>`, published: true }]),
+    );
+    const [project] = await new CanvasClient(BASE, "tok", fetchImpl).getAssignments(321);
+    expect(project.description).toBe(long);
+  });
+
   it("maps submitted state, quiz/discussion kinds and strips HTML", async () => {
     const { fetchImpl, calls } = makeFetch((url) => {
       expect(url.pathname).toBe("/api/v1/courses/321/assignments");
