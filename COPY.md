@@ -321,11 +321,9 @@ Dynamic strings are shown with `{}` placeholders.
 - Menu aria: `Actions for {code}`
 
 **`src/components/notes/ModuleNotepad.tsx`**
-- Header: `Notepad`
-- Buttons: `Edit`, `Done`
-- Empty button: `Add grading, contacts, exam details...`
+- Buttons: `Done`; edit icon aria: `Edit notes`
 - Clip toggle: `Show more`, `Show less`
-- Editor placeholder: `Grading, contacts, exam details…`
+- Editor and empty placeholder: `Add notes`; aria: `Notepad`
 
 **`src/components/notes/NotesList.tsx`**
 - Group header: `Notes`
