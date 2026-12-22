@@ -31,7 +31,7 @@ const THEME_OPTIONS: Array<{
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
-export function AppearanceSection() {
+export function CustomisationSection() {
   const data = useData();
   const { toast } = useToast();
   const settings = data.settings;
@@ -69,9 +69,9 @@ export function AppearanceSection() {
 
   return (
     <SettingsSection
-      id="appearance"
-      title="Appearance"
-      description="Theme, calendar week, week view, and new notes."
+      id="customisation"
+      title="Customisation"
+      description="Theme, calendar, and notes."
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
@@ -174,4 +174,4 @@ export function AppearanceSection() {
   );
 }
 
-export default AppearanceSection;
+export default CustomisationSection;

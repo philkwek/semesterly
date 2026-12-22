@@ -49,7 +49,7 @@ Dynamic strings are shown with `{}` placeholders.
 - `Notification permission was not granted`
 
 **`src/components/settings/...` / shared settings nav**
-- Section nav labels: `Account`, `Semester`, `NUSMods`, `Canvas`, `Appearance`, `Notifications`, `Data`
+- Section nav labels: `Account`, `Semester`, `NUSMods`, `Canvas`, `Customisation`, `Notifications`, `Data`
 
 ---
 
@@ -480,7 +480,7 @@ Dynamic strings are shown with `{}` placeholders.
 
 **`src/app/settings/page.tsx`**
 - Title: `Settings`
-- Subtitle: `Semester, sync, notifications, appearance and backup.`
+- Subtitle: `Semester, sync, notifications, customisation and backup.`
 
 **`src/components/settings/SetupWizard.tsx`**
 - Title: `Set up Semesterly`
@@ -619,9 +619,9 @@ Dynamic strings are shown with `{}` placeholders.
   - `Canvas returned an invalid response`
   - `Canvas returned an unexpected response`
 
-**`src/components/settings/AppearanceSection.tsx`**
-- Section title: `Appearance`
-- Description: `Theme and week view.`
+**`src/components/settings/CustomisationSection.tsx`**
+- Section title: `Customisation`
+- Description: `Theme, calendar, and notes.`
 - Label: `Theme`; hint: `Applies to this device. System follows your device appearance.`
 - Options: `System`, `Light`, `Dark`
 - Toggle heading: `Show weekends`; desc: `Include Saturday and Sunday in the week view.`
