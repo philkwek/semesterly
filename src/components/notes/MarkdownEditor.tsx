@@ -24,6 +24,12 @@ export interface MarkdownEditorProps {
   minRows?: number;
   initialMode?: "write" | "preview";
   onBlur?: React.FocusEventHandler<HTMLTextAreaElement>;
+  /** No field chrome, for when the surrounding card is the input. Mode tabs sit below the text. */
+  bare?: boolean;
+  /** Write mode only, without the mode tabs or actions. */
+  hideToolbar?: boolean;
+  /** Shown at the right of the mode tabs. */
+  actions?: React.ReactNode;
 }
 
 export function MarkdownEditor({
@@ -35,13 +41,17 @@ export function MarkdownEditor({
   minRows = 6,
   initialMode = "write",
   onBlur,
+  bare,
+  hideToolbar,
+  actions,
 }: MarkdownEditorProps) {
   const [mode, setMode] = useState<EditorMode>(initialMode);
+  const shownMode = hideToolbar ? "write" : mode;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingCaretRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
-    if (mode !== "write") return;
+    if (shownMode !== "write") return;
     const textarea = textareaRef.current;
     if (!textarea) return;
 
@@ -53,7 +63,7 @@ export function MarkdownEditor({
 
     textarea.style.height = "auto";
     textarea.style.height = `${textarea.scrollHeight}px`;
-  }, [value, mode, minRows]);
+  }, [value, shownMode, minRows]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter") return;
@@ -80,8 +90,8 @@ export function MarkdownEditor({
     [onChange, value],
   );
 
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
+  const toolbar = !hideToolbar && (
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <Tabs
         options={MODE_OPTIONS}
         value={mode}
@@ -90,7 +100,14 @@ export function MarkdownEditor({
         size="sm"
         className="self-start"
       />
-      {mode === "write" ? (
+      {actions}
+    </div>
+  );
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {!bare && toolbar}
+      {shownMode === "write" ? (
         <textarea
           ref={textareaRef}
           rows={minRows}
@@ -102,15 +119,23 @@ export function MarkdownEditor({
           aria-label={ariaLabel}
           autoFocus={autoFocus}
           className={clsx(
-            FIELD_BASE,
-            "min-h-[88px] resize-none overflow-y-hidden px-3.5 py-2.5 leading-relaxed",
+            "resize-none overflow-y-hidden leading-relaxed",
+            bare
+              ? "block w-full bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
+              : [FIELD_BASE, "min-h-[88px] px-3.5 py-2.5"],
           )}
         />
       ) : (
-        <div className="min-h-[88px] min-w-0 rounded-[11px] border border-border bg-surface px-3.5 py-2.5">
+        <div
+          className={clsx(
+            "min-h-[88px] min-w-0",
+            !bare && "rounded-[11px] border border-border bg-surface px-3.5 py-2.5",
+          )}
+        >
           <MarkdownView source={value} onToggleTask={handleToggleTask} />
         </div>
       )}
+      {bare && toolbar}
     </div>
   );
 }
