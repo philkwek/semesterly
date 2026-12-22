@@ -21,3 +21,6 @@ export type { SaveStatusProps } from "./SaveStatus";
 
 export { MarkdownEditor } from "./MarkdownEditor";
 export type { MarkdownEditorProps } from "./MarkdownEditor";
+
+export { ModuleNotepad } from "./ModuleNotepad";
+export type { ModuleNotepadProps } from "./ModuleNotepad";
