@@ -18,7 +18,7 @@ import type { TaskViewPrefs } from "@/lib/taskViewPrefs";
 import type { TaskKind } from "@/lib/types";
 
 const VALID_KINDS = Object.keys(KIND_META) as TaskKind[];
-const FILTER_PARAM_NAMES = ["q", "module", "kind", "status", "group", "split"] as const;
+const FILTER_PARAM_NAMES = ["q", "module", "kind", "status", "group", "split", "done"] as const;
 const GROUP_ORDER: TaskGroupBy[] = ["week", "module"];
 
 interface SearchParamsLike {
@@ -48,6 +48,7 @@ function parseFilters(params: SearchParamsLike): TaskFiltersValue {
     status,
     groupBy,
     nested: params.get("split") === "1",
+    hideDone: params.get("done") === "hide",
   };
 }
 
@@ -59,6 +60,7 @@ function filtersToQuery(filters: TaskFiltersValue): string {
   if (filters.status !== "all") params.set("status", filters.status);
   if (filters.groupBy !== "week") params.set("group", filters.groupBy);
   if (filters.nested) params.set("split", "1");
+  if (filters.hideDone) params.set("done", "hide");
   return params.toString();
 }
 
@@ -74,6 +76,7 @@ function filtersFromPrefs(prefs: Partial<TaskViewPrefs> | null): TaskFiltersValu
     status: prefs?.status ?? "all",
     groupBy: prefs?.groupBy ?? "week",
     nested: prefs?.nested ?? false,
+    hideDone: prefs?.hideDone ?? false,
   };
 }
 
@@ -194,6 +197,7 @@ function TasksView() {
       const nonSearchChanged =
         next.groupBy !== filters.groupBy ||
         next.nested !== filters.nested ||
+        next.hideDone !== filters.hideDone ||
         next.status !== filters.status ||
         next.kind !== filters.kind ||
         next.moduleIds.length !== filters.moduleIds.length ||
@@ -227,6 +231,8 @@ function TasksView() {
     let list = tasks;
     if (filters.status !== "all") {
       list = list.filter((task) => task.status === filters.status);
+    } else if (filters.hideDone) {
+      list = list.filter((task) => task.status !== "done");
     }
     if (filters.kind !== "all") {
       list = list.filter((task) => task.kind === filters.kind);
@@ -283,10 +289,18 @@ function TasksView() {
     filters.kind !== "all" ||
     filters.status !== "all";
 
-  const emptyTitle = hasActiveFilters ? "No tasks match" : "No tasks yet";
-  const emptyDescription = hasActiveFilters
-    ? "Try another search or clear the filters."
-    : "Add your first task — press N on desktop or tap the + button.";
+  const onlyDoneHidden =
+    !hasActiveFilters && filters.hideDone && doneCount > 0 && openTasks.length === 0;
+  const emptyTitle = onlyDoneHidden
+    ? "Everything is done"
+    : hasActiveFilters
+      ? "No tasks match"
+      : "No tasks yet";
+  const emptyDescription = onlyDoneHidden
+    ? "Choose Show done to see your finished tasks."
+    : hasActiveFilters
+      ? "Try another search or clear the filters."
+      : "Add your first task — press N on desktop or tap the + button.";
 
   return (
     <>

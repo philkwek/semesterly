@@ -142,34 +142,48 @@ function withExcludedRefs(settings: UserSettings, excludedRefs: string[]): UserS
   return { ...settings, canvas: { ...settings.canvas, excludedRefs } };
 }
 
+/** Every Canvas item a task stands for: the one it came from and any linked to it. */
+export function canvasRefsOf(task: Pick<Task, "source" | "sourceRef" | "canvasRefs">): string[] {
+  const own = task.source === "canvas" && task.sourceRef ? [task.sourceRef] : [];
+  return [...own, ...(task.canvasRefs ?? [])];
+}
+
+/** Settings with `refs` added to excludedRefs, or null when nothing changes. */
+export function excludeCanvasRefs(settings: UserSettings, refs: string[]): UserSettings | null {
+  const current = settings.canvas.excludedRefs ?? [];
+  const added = refs.filter((ref) => !current.includes(ref));
+  return added.length > 0 ? withExcludedRefs(settings, [...current, ...added]) : null;
+}
+
+/** Undo of `excludeCanvasRefs`. */
+export function liftCanvasRefs(settings: UserSettings, refs: string[]): UserSettings | null {
+  const current = settings.canvas.excludedRefs ?? [];
+  const next = current.filter((ref) => !refs.includes(ref));
+  return next.length < current.length ? withExcludedRefs(settings, next) : null;
+}
+
 /** Exclusion to record when the user deletes a task, so it is never recreated. */
 export function excludeDeletedTask(
-  task: Pick<Task, "source" | "sourceRef">,
+  task: Pick<Task, "source" | "sourceRef" | "canvasRefs">,
   data: ExclusionSource,
   now: string,
 ): ExclusionChange {
   const change: ExclusionChange = { rule: null, settings: null };
-  if (!task.sourceRef) return change;
   if (task.source === "automation") {
     const rule = excludeAutomationOccurrence(task, data.rules);
     if (rule) change.rule = { ...rule, updatedAt: now };
-  } else if (task.source === "canvas") {
-    const refs = data.settings.canvas.excludedRefs ?? [];
-    if (!refs.includes(task.sourceRef)) {
-      change.settings = withExcludedRefs(data.settings, [...refs, task.sourceRef]);
-    }
   }
+  change.settings = excludeCanvasRefs(data.settings, canvasRefsOf(task));
   return change;
 }
 
 /** Undo of `excludeDeletedTask`. */
 export function liftExclusion(
-  task: Pick<Task, "source" | "sourceRef">,
+  task: Pick<Task, "source" | "sourceRef" | "canvasRefs">,
   data: ExclusionSource,
   now: string,
 ): ExclusionChange {
   const change: ExclusionChange = { rule: null, settings: null };
-  if (!task.sourceRef) return change;
   if (task.source === "automation") {
     const parsed = parseAutomationSourceRef(task.sourceRef);
     const rule = parsed && data.rules.find((r) => r.id === parsed.ruleId);
@@ -177,13 +191,8 @@ export function liftExclusion(
       const excludedKeys = rule.excludedKeys.filter((key) => key !== parsed.key);
       change.rule = { ...rule, excludedKeys, updatedAt: now };
     }
-  } else if (task.source === "canvas") {
-    const refs = data.settings.canvas.excludedRefs ?? [];
-    if (refs.includes(task.sourceRef)) {
-      const next = refs.filter((ref) => ref !== task.sourceRef);
-      change.settings = withExcludedRefs(data.settings, next);
-    }
   }
+  change.settings = liftCanvasRefs(data.settings, canvasRefsOf(task));
   return change;
 }
 

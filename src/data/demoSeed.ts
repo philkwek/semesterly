@@ -4,6 +4,7 @@
 
 import type {
   AutomationRule,
+  CanvasPendingItem,
   ClassSlot,
   ISODateTime,
   LessonType,
@@ -596,6 +597,47 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     source: "manual",
   });
 
+  const pendingSeed = (
+    ref: string,
+    courseId: number,
+    moduleId: string,
+    title: string,
+    kind: TaskKind,
+    due: ISODateTime | null,
+    extra: Partial<CanvasPendingItem> = {},
+  ): CanvasPendingItem => ({
+    id: idFromSourceRef(ref),
+    ref,
+    courseId,
+    semesterId: SEMESTER_ID,
+    moduleId,
+    title,
+    notes: "",
+    kind,
+    priority: 3,
+    due,
+    allDay: false,
+    submitted: false,
+    createdAt: stamp,
+    updatedAt: stamp,
+    ...extra,
+  });
+
+  const canvasPending: CanvasPendingItem[] = [
+    pendingSeed("canvas:assignment:5101", 1003, MOD.ma1521, "PS3 submission", "assignment", dt(-1)),
+    pendingSeed("canvas:assignment:5102", 1002, MOD.cs2103t, "Iteration v1.4 deliverables", "assignment", dt(9), {
+      notes: "Submit the v1.4 JAR and project documents on Canvas.",
+    }),
+    pendingSeed("canvas:assignment:5103", 1001, MOD.cs2040s, "Quiz 2: Hashing", "quiz", dt(6, "18:00")),
+    pendingSeed("canvas:assignment:5104", 1004, MOD.gea1000, "Data Story Proposal", "assignment", null),
+    pendingSeed("canvas:event:9001", 1005, MOD.is1108, "Guest Lecture: AI Governance", "event", dt(4, "18:00"), {
+      start: dt(4, "16:00"),
+    }),
+    pendingSeed("canvas:assignment:5105", 1004, MOD.gea1000, "Reflection 1", "assignment", dt(-6), {
+      submitted: true,
+    }),
+  ];
+
   const settings = mergeSettings({
     activeSemesterId: SEMESTER_ID,
     theme: "system",
@@ -623,6 +665,7 @@ export function buildDemoData(now: Date = new Date()): BackendData {
     tasks,
     rules,
     slots,
+    canvasPending,
     settings,
   };
 }

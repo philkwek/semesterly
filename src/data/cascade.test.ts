@@ -87,4 +87,61 @@ describe("delete then restore", () => {
     expect(restored.updatedAt).toBe(NOW);
     expect(liftExclusion(task, emptyData(), NOW)).toEqual({ rule: null, settings: null });
   });
+
+  it("excludes and lifts the canvasRefs of a manual task", () => {
+    const task: Task = {
+      ...canvasTask,
+      source: "manual",
+      sourceRef: null,
+      canvasRefs: ["canvas:assignment:2", "canvas:event:3"],
+    };
+    const data = emptyData();
+    const change = excludeDeletedTask(task, data, NOW);
+    expect(change.rule).toBeNull();
+    expect(change.settings?.canvas.excludedRefs).toEqual([
+      "canvas:assignment:2",
+      "canvas:event:3",
+    ]);
+    const after: BackendData = { ...data, settings: change.settings! };
+    expect(excludeDeletedTask(task, after, NOW).settings).toBeNull();
+    expect(liftExclusion(task, after, NOW).settings?.canvas.excludedRefs).toEqual([]);
+  });
+
+  it("returns both a rule change and a settings change for an automation task with canvasRefs", () => {
+    const task: Task = {
+      ...canvasTask,
+      source: "automation",
+      sourceRef: "rule:r1:w3:d1",
+      canvasRefs: ["canvas:assignment:2"],
+    };
+    const rule = { id: "r1", excludedKeys: ["w1:d1"], updatedAt: "old" } as AutomationRule;
+    const data = { ...emptyData(), rules: [rule] };
+    const change = excludeDeletedTask(task, data, NOW);
+    expect(change.rule?.excludedKeys).toEqual(["w1:d1", "w3:d1"]);
+    expect(change.settings?.canvas.excludedRefs).toEqual(["canvas:assignment:2"]);
+    const after: BackendData = {
+      ...data,
+      rules: [change.rule!],
+      settings: change.settings!,
+    };
+    const lifted = liftExclusion(task, after, NOW);
+    expect(lifted.rule?.excludedKeys).toEqual(["w1:d1"]);
+    expect(lifted.settings?.canvas.excludedRefs).toEqual([]);
+  });
+
+  it("excludes a canvas task's own sourceRef and all its linked canvasRefs", () => {
+    const task: Task = {
+      ...canvasTask,
+      canvasRefs: ["canvas:assignment:2", "canvas:event:3"],
+    };
+    const data = emptyData();
+    const change = excludeDeletedTask(task, data, NOW);
+    expect(change.settings?.canvas.excludedRefs).toEqual([
+      "canvas:assignment:1",
+      "canvas:assignment:2",
+      "canvas:event:3",
+    ]);
+    const after: BackendData = { ...data, settings: change.settings! };
+    expect(liftExclusion(task, after, NOW).settings?.canvas.excludedRefs).toEqual([]);
+  });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AutomationRule, ClassSlot, Module, Semester, Task } from "@/lib/types";
+import type { AutomationRule, CanvasPendingItem, ClassSlot, Module, Semester, Task } from "@/lib/types";
 import { DEFAULT_SETTINGS } from "./contract";
 import type { BackendData } from "./backend";
 import { LocalBackend, STORAGE_KEY } from "./localStore";
@@ -195,6 +195,7 @@ describe("LocalBackend", () => {
     expect(raw).toBeTruthy();
     const parsed = JSON.parse(raw ?? "{}") as Record<string, unknown>;
     expect(Object.keys(parsed).sort()).toEqual([
+      "canvasPending",
       "modules",
       "rules",
       "semesters",
@@ -323,6 +324,7 @@ describe("LocalBackend", () => {
       tasks: [makeTask({ id: "new-task", semesterId: "new-sem", moduleId: "new-mod" })],
       rules: [makeRule({ id: "new-rule", semesterId: "new-sem", moduleId: "new-mod" })],
       slots: [makeSlot({ id: "new-slot", semesterId: "new-sem", moduleId: "new-mod" })],
+      canvasPending: [],
       settings: { ...DEFAULT_SETTINGS, theme: "light", activeSemesterId: "new-sem" },
     };
 
@@ -334,8 +336,43 @@ describe("LocalBackend", () => {
     expect(fresh.tasks.map((t) => t.id)).toEqual(["new-task"]);
     expect(fresh.rules.map((r) => r.id)).toEqual(["new-rule"]);
     expect(fresh.slots.map((s) => s.id)).toEqual(["new-slot"]);
+    expect(fresh.canvasPending).toEqual([]);
     expect(fresh.settings.theme).toBe("light");
     expect(fresh.settings.activeSemesterId).toBe("new-sem");
+  });
+
+  it("round-trips canvasPending items across a reload", async () => {
+    const item: CanvasPendingItem = {
+      id: "canvas_assignment_42",
+      ref: "canvas:assignment:42",
+      courseId: 1001,
+      semesterId: "sem-1",
+      moduleId: "mod-1",
+      title: "Problem Set 5",
+      notes: "",
+      kind: "assignment",
+      priority: 3,
+      due: "2027-02-01T23:59:00+08:00",
+      allDay: false,
+      submitted: false,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    const backend = new LocalBackend();
+    await backend.put("canvasPending", { ...item });
+
+    const fresh = readFresh();
+    expect(fresh.canvasPending).toHaveLength(1);
+    expect(fresh.canvasPending[0]).toEqual(item);
+  });
+
+  it("reads an empty canvasPending list when stored data has no such key", () => {
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ semesters: [makeSemester()], settings: {} }),
+    );
+    const fresh = readFresh();
+    expect(fresh.canvasPending).toEqual([]);
   });
 });
 

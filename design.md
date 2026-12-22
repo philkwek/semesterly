@@ -26,6 +26,8 @@ not carry information.
    Keep the accent to well under 5 % of any screen.
 4. **Status colours mean status.** danger = overdue / destructive,
    warning = due soon, success = done. Never use them decoratively.
+   One exception: in the Canvas duplicate comparison, a `success` edge marks the
+   new item next to the existing task.
 5. **Instant feedback.** Press states fire on pointer-down (`pressable`,
    `active:scale-[0.97]`). No artificial delays.
 
@@ -69,6 +71,7 @@ Scale (use these, not ad-hoc sizes):
 | Section title (h2) | `font-display text-[17px] text-text` |
 | Card / group title (h3) | `font-display text-[15px] text-text` |
 | Group header | `label-mono` (sits above a grouped surface, `px-1 mb-2`) |
+| Task list group header | mono semibold, full text colour: 16px (week/module), 13px (split subgroup) |
 | Body | `text-[15px] leading-6` (rows), `text-sm` (dense) |
 | Secondary | `text-[13px] text-text-muted` |
 | Caption / meta | `text-xs text-text-muted` or `num text-xs` |

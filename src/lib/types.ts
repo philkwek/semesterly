@@ -137,9 +137,44 @@ export interface Task {
    * automations must leave these alone. "due" also covers `start` and `allDay`.
    */
   userEdited?: SyncedTaskField[];
+  /**
+   * Canvas items the user linked to this task (e.g. "canvas:assignment:123").
+   * Linking fills in details the task was missing. After that, sync recognises
+   * the refs but never changes the task, except that a submitted assignment
+   * marks it done. `source` and `sourceRef` stay as they were.
+   */
+  canvasRefs?: string[];
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   completedAt?: ISODateTime | null;
+}
+
+/** A new Canvas item waiting for the user to add, link or dismiss it. */
+export interface CanvasPendingItem {
+  /** idFromSourceRef(ref), also the id of the task it becomes. */
+  id: ID;
+  /** "canvas:assignment:<id>" or "canvas:event:<id>". */
+  ref: string;
+  courseId: number | null;
+  semesterId: ID;
+  moduleId: ID | null;
+  title: string;
+  notes: string;
+  kind: TaskKind;
+  priority: Priority;
+  due: ISODateTime | null;
+  allDay: boolean;
+  start?: ISODateTime | null;
+  /** Already submitted in Canvas: added as done. */
+  submitted: boolean;
+  /** Fields the user changed during review; sync leaves these alone. */
+  userEdited?: SyncedTaskField[];
+  /** Last AI check. `key` identifies what was compared; taskId null = nothing similar. */
+  similar?: { key: string; taskId: ID | null };
+  /** AI summary of `notes`, used as the task's notes. `key` identifies the text it was made from. */
+  summary?: { key: string; text: string };
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
 }
 
 export type LessonType =

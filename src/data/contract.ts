@@ -4,6 +4,7 @@
 import type {
   AiSettings,
   AutomationRule,
+  CanvasPendingItem,
   CanvasSettings,
   ClassSlot,
   ID,
@@ -14,7 +15,7 @@ import type {
 } from "@/lib/types";
 import { defaultReminderByKind } from "@/lib/reminderSettings";
 
-export type CollectionName = "semesters" | "modules" | "tasks" | "rules" | "slots";
+export type CollectionName = "semesters" | "modules" | "tasks" | "rules" | "slots" | "canvasPending";
 
 export interface DataSnapshot {
   /** false until the first load from storage completes. */
@@ -24,6 +25,8 @@ export interface DataSnapshot {
   tasks: Task[];
   rules: AutomationRule[];
   slots: ClassSlot[];
+  /** New Canvas items waiting for review. */
+  canvasPending: CanvasPendingItem[];
   settings: UserSettings;
 }
 
@@ -39,6 +42,11 @@ export type UserSettingsPatch = Omit<Partial<UserSettings>, "canvas" | "ai"> & {
   ai?: Partial<AiSettings>;
 };
 
+/** Fields the user can edit while reviewing a Canvas item. */
+export type CanvasPendingPatch = Partial<
+  Pick<CanvasPendingItem, "title" | "moduleId" | "kind" | "priority" | "due" | "allDay">
+>;
+
 export interface DataActions {
   addSemester(input: NewSemester): Promise<Semester>;
   updateSemester(id: ID, patch: Partial<Semester>): Promise<void>;
@@ -50,12 +58,37 @@ export interface DataActions {
 
   addTask(input: NewTask): Promise<Task>;
   updateTask(id: ID, patch: Partial<Task>): Promise<void>; // sets updatedAt; sets/clears completedAt when status changes to/from "done"; records hand-edited synced fields in userEdited
-  deleteTask(id: ID): Promise<void>; // if task.source==="automation", also adds its occurrence key to the rule's excludedKeys; if "canvas", adds its sourceRef to settings.canvas.excludedRefs
+  deleteTask(id: ID): Promise<void>; // if task.source==="automation", also adds its occurrence key to the rule's excludedKeys; if it came from or is linked to Canvas, adds those refs to settings.canvas.excludedRefs
   /** Undo of deleteTask: re-inserts the task and lifts the exclusion deleteTask added. */
   restoreTask(task: Task): Promise<void>;
   /** Bulk insert/update in one write batch (used by sync + automation materialisation). */
   bulkUpsertTasks(tasks: Array<Task>): Promise<void>;
   bulkDeleteTasks(ids: ID[]): Promise<void>;
+
+  /** Stores the pending changes from a Canvas sync. */
+  saveCanvasPending(upsert: CanvasPendingItem[], removeIds: ID[]): Promise<void>;
+  /** Edits a pending item; changed fields are kept by later syncs. */
+  updateCanvasPending(id: ID, patch: CanvasPendingPatch): Promise<void>;
+  /** Stores AI check results, skipping items that changed since `updatedAt`. */
+  setCanvasSimilar(
+    results: Array<{ id: ID; updatedAt: string; key: string; taskId: ID | null }>,
+  ): Promise<void>;
+  /**
+   * Stores AI summaries of Canvas descriptions. If an item became a task while
+   * its summary was being written, the task's notes get it, if still empty.
+   */
+  setCanvasSummaries(results: Array<{ id: ID; key: string; text: string }>): Promise<void>;
+  /** Turns pending items into tasks. Returns how many were added. */
+  addCanvasPending(ids: ID[]): Promise<number>;
+  /** Merges a pending item into an existing task: links it and fills in only missing details. */
+  linkCanvasPending(id: ID, taskId: ID): Promise<void>;
+  /** Removes pending items for good (adds them to settings.canvas.excludedRefs). */
+  dismissCanvasPending(ids: ID[]): Promise<void>;
+  /**
+   * Undo of linkCanvasPending and dismissCanvasPending. Pass the task as it was
+   * before a merge to take the filled-in details out again.
+   */
+  restoreCanvasPending(items: CanvasPendingItem[], before?: Task): Promise<void>;
 
   addRule(input: NewRule): Promise<AutomationRule>;
   updateRule(id: ID, patch: Partial<AutomationRule>): Promise<void>;

@@ -4,6 +4,7 @@ import { combineDateTime } from "@/lib/dates";
 import type {
   AnnouncementSuggestion,
   CanvasAnnouncementDTO,
+  CanvasPendingItem,
   Module,
   Semester,
   Task,
@@ -58,6 +59,28 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     allDay: true,
     subtasks: [],
     source: "manual",
+    createdAt: "2026-12-01T00:00:00+08:00",
+    updatedAt: "2026-12-01T00:00:00+08:00",
+    ...overrides,
+  };
+}
+
+function makePending(
+  overrides: Partial<CanvasPendingItem> = {},
+): CanvasPendingItem {
+  return {
+    id: "canvas_assignment_555",
+    ref: "canvas:assignment:555",
+    courseId: 100,
+    semesterId: "sem-1",
+    moduleId: "mod-cs2040s",
+    title: "Problem Set 3",
+    notes: "",
+    kind: "assignment",
+    priority: 2,
+    due: at("2027-01-29"),
+    allDay: true,
+    submitted: false,
     createdAt: "2026-12-01T00:00:00+08:00",
     updatedAt: "2026-12-01T00:00:00+08:00",
     ...overrides,
@@ -264,6 +287,177 @@ describe("runAnnouncementWatcher", () => {
       oldDue: at("2027-01-29"),
       newDue: at("2027-02-18", "23:59"),
       moduleId: "mod-cs2040s",
+    });
+    expect(result.added).toBe(1);
+  });
+
+  it("sends pending Canvas items to the model as tasks", async () => {
+    const requests: AnnouncementAiRequest[] = [];
+    const pending = makePending();
+    await runAnnouncementWatcher(
+      [makeAnnouncement()],
+      {
+        seen: [],
+        inbox: undefined,
+        courseMap: { "100": "mod-cs2040s" },
+        modules: [makeModule()],
+        tasks: [],
+        pending: [pending],
+        semester: SEM,
+        now: NOW,
+      },
+      {
+        post: async (req) => {
+          requests.push(req);
+          return { changes: [] };
+        },
+      },
+    );
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].tasks).toContainEqual({
+      id: pending.id,
+      title: pending.title,
+      kind: pending.kind,
+      due: pending.due,
+    });
+  });
+
+  it("skips a pending item whose id is already a task id", async () => {
+    const requests: AnnouncementAiRequest[] = [];
+    const task = makeTask({ id: "canvas_assignment_555", title: "Existing task" });
+    await runAnnouncementWatcher(
+      [makeAnnouncement()],
+      {
+        seen: [],
+        inbox: undefined,
+        courseMap: { "100": "mod-cs2040s" },
+        modules: [makeModule()],
+        tasks: [task],
+        pending: [makePending()],
+        semester: SEM,
+        now: NOW,
+      },
+      {
+        post: async (req) => {
+          requests.push(req);
+          return { changes: [] };
+        },
+      },
+    );
+
+    expect(requests[0].tasks).toEqual([
+      { id: task.id, title: "Existing task", kind: task.kind, due: task.due },
+    ]);
+  });
+
+  it("does not send submitted pending items as open tasks", async () => {
+    const requests: AnnouncementAiRequest[] = [];
+    const submitted = makePending({
+      id: "canvas_assignment_556",
+      ref: "canvas:assignment:556",
+      submitted: true,
+    });
+    await runAnnouncementWatcher(
+      [makeAnnouncement()],
+      {
+        seen: [],
+        inbox: undefined,
+        courseMap: { "100": "mod-cs2040s" },
+        modules: [makeModule()],
+        tasks: [],
+        pending: [submitted],
+        semester: SEM,
+        now: NOW,
+      },
+      {
+        post: async (req) => {
+          requests.push(req);
+          return { changes: [] };
+        },
+      },
+    );
+
+    expect(requests[0].tasks).toEqual([]);
+  });
+
+  it("drops creates matching a pending item and keeps unrelated ones", async () => {
+    const pending = makePending();
+    const result = await runAnnouncementWatcher(
+      [makeAnnouncement()],
+      {
+        seen: [],
+        inbox: undefined,
+        courseMap: { "100": "mod-cs2040s" },
+        modules: [makeModule()],
+        tasks: [],
+        pending: [pending],
+        semester: SEM,
+        now: NOW,
+      },
+      {
+        post: async () => ({
+          changes: [
+            {
+              type: "create",
+              title: "Problem Set 3",
+              kind: "assignment",
+              date: { type: "absolute", date: "2027-01-29" },
+              quote: "Due 29 Jan.",
+            },
+            {
+              type: "create",
+              title: "Lab Report",
+              kind: "assignment",
+              date: { type: "absolute", date: "2027-02-05" },
+              quote: "Due 5 Feb.",
+            },
+          ],
+        }),
+      },
+    );
+
+    expect(result.inbox.map((s) => s.id)).toEqual(["1:1"]);
+    expect(result.inbox[0]).toMatchObject({ type: "create", title: "Lab Report" });
+    expect(result.added).toBe(1);
+  });
+
+  it("keeps an update whose taskId is a pending item id", async () => {
+    const pending = makePending();
+    const result = await runAnnouncementWatcher(
+      [makeAnnouncement()],
+      {
+        seen: [],
+        inbox: undefined,
+        courseMap: { "100": "mod-cs2040s" },
+        modules: [makeModule()],
+        tasks: [],
+        pending: [pending],
+        semester: SEM,
+        now: NOW,
+      },
+      {
+        post: async () => ({
+          changes: [
+            {
+              type: "update",
+              taskId: pending.id,
+              newDate: { type: "absolute", date: "2027-02-18", time: "23:59" },
+              reason: "Deadline extended",
+              quote: "The deadline has been extended to 18 Feb.",
+            },
+          ],
+        }),
+      },
+    );
+
+    expect(result.inbox).toHaveLength(1);
+    expect(result.inbox[0]).toMatchObject({
+      type: "update",
+      taskId: pending.id,
+      taskTitle: pending.title,
+      oldDue: pending.due,
+      newDue: at("2027-02-18", "23:59"),
     });
     expect(result.added).toBe(1);
   });

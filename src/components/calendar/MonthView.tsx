@@ -17,7 +17,6 @@ import {
   academicWeekCode,
   buildCalendarItems,
   itemsByDay,
-  type CalendarItem,
 } from "@/lib/calendarItems";
 import { moduleColor } from "@/lib/colors";
 import {
@@ -31,15 +30,6 @@ import { ClassRow } from "./CalendarItemRows";
 
 const WEEKDAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 const MAX_CHIPS = 3;
-
-function sortPanelItems(items: CalendarItem[]): CalendarItem[] {
-  return [...items].sort((a, b) => {
-    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
-    const diff = a.start.getTime() - b.start.getTime();
-    if (diff !== 0) return diff;
-    return a.id.localeCompare(b.id);
-  });
-}
 
 export interface MonthViewProps {
   selectedDate: Date;
@@ -106,7 +96,7 @@ export function MonthView({ selectedDate, onSelectDate, showClasses, onOpenTask 
   );
 
   const selectedIso = toISODate(selectedDate);
-  const panelItems = sortPanelItems(allByDay.get(selectedIso) ?? []);
+  const panelItems = allByDay.get(selectedIso) ?? [];
   const selectedAcademic = semester ? getAcademicWeek(semester, selectedDate) : null;
   const selectedWeekText =
     selectedAcademic && selectedAcademic.kind !== "before" && selectedAcademic.kind !== "after"

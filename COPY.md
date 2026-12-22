@@ -103,6 +103,27 @@ Dynamic strings are shown with `{}` placeholders.
 - Side label: `Next 7 days`
 - Empty: `Nothing on the horizon` / `No deadlines in the next 7 days.`
 
+**`src/components/canvas/` (Canvas review)**
+- Card title and sheet title: `New from Canvas`
+- Card summary: `{n} item(s) to review`; when some are flagged, `{n} may already be in your tasks`
+- Card button: `Review`
+- Sheet description: `Nothing is added to your tasks until you choose.`
+- AI check running: `Checking for similar tasks…`
+- Groups: `Possible duplicates`, `Upcoming`, `Past or submitted`
+- Duplicates helper: `Same work? Merge them. Your task keeps its details, gets any missing ones from Canvas, and is marked done when you submit.`
+- Side-by-side labels: `Your task` (left), `From Canvas` (right, with `Edit` / `Close`); badges `Done`, `Submitted`
+- Edit area notes labels: `Notes to add` (AI summary), `Canvas summary (merging keeps your own notes)` (when the matching task has notes), `Canvas description (not added to notes)` (raw description without one)
+- Flagged buttons: `Merge`, `Add as separate`, `Dismiss`
+- Group buttons: `Select all`, `Clear`
+- Footer: `Dismiss {n}`, `Add {n} task(s)`
+- Badge: `Submitted`; no module `No module`; no due date `No date`
+- Empty: `All caught up` / `New Canvas items will show up here.`
+- Toasts:
+  - `Added {title}` / `Added {n} tasks`
+  - `Merged with {task title}` with `Undo`
+  - `Dismissed {title}` / `Dismissed {n} items` with `Undo`
+  - `Could not add tasks`, `Could not merge`, `Could not dismiss` / `Please try again.`
+
 **`src/components/today/ModuleProgress.tsx`**
 - Section title: `Module progress`
 - Side label: `Due by Sunday`
@@ -152,6 +173,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Title placeholder: `What needs to be done?`
 - Title required error: `Title is required.`
 - Canvas notice: `Synced from Canvas. Your edits are kept, and other details stay up to date.`
+- Linked task notice: `Linked to Canvas. Your details stay as they are, and it's marked done when you submit in Canvas.` / for events `Linked to Canvas. Your details stay as they are.`
 - Automation notice: `Created by automation · {titleTemplate}` / `Created by automation`
 - Labels: `Module`, `Due`, `Type`, `Priority`, `Status`, `Grade weight`, `Link`, `Subtasks`, `Notes`
 - Module none: `No module`
@@ -427,7 +449,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Close button: `Close`
 - Step 1 copy: `First, pick your school and the Monday where teaching week 1 starts. We've guessed your semester for today.`
 - Step 2 copy: `Optional: import your timetable and weekly reminders from a NUSMods share link. You can also add modules manually later.`
-- Step 3 copy: `Optional: connect Canvas to pull assignments and events into your tasks. You can skip this and connect any time from Settings.`
+- Step 3 copy: `Optional: connect Canvas to pull in assignments and events, then pick which ones become tasks. You can skip this and connect any time from Settings.`
 - Buttons: `Continue`, `Back`, `Skip for now`, `Finish setup`
 - Toasts: `Could not save semester` / `Please try again.`, `Could not finish setup` / `Please try again.`
 
@@ -509,7 +531,8 @@ Dynamic strings are shown with `{}` placeholders.
 
 **`src/components/settings/CanvasSection.tsx`**
 - Section title: `Canvas`
-- Description: `Sync assignments and events from Canvas LMS.`
+- Description: `Sync assignments and events from Canvas LMS. New ones wait for your review.`
+- Review row (when items are waiting): `{n} item(s) to review`, button `Review`
 - Labels: `Canvas base URL`, `Personal access token`
 - Hints: `Usually https://canvas.nus.edu.sg.`
 - Placeholder: `Paste your access token`
@@ -526,8 +549,8 @@ Dynamic strings are shown with `{}` placeholders.
   - `Create a semester before syncing Canvas.`
 - Notices:
   - `Verified as {name}. Canvas is ready to sync.`
-  - `Synced: {n} new, {n} updated.`
-- Stats labels: `Last synced`, `Last sync`, `Canvas tasks`; values `Never`, `—`, `{created} new · {updated} updated`, `{n} in this semester`
+  - `Synced: {n} to review, {n} updated.`
+- Stats labels: `Last synced`, `Last sync`, `Canvas tasks`; values `Never`, `—`, `{review} to review · {updated} updated`, `{n} in this semester`
 - Course mapping heading: `Course mapping`
 - Description: `Courses are auto-matched to modules by code. Ignore a course to skip its assignments and events. Changes apply on the next sync.`
 - Empty: `Run a sync to see your Canvas courses and map them to modules.`
@@ -536,7 +559,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Toasts:
   - `Canvas connected` (desc: `Verified as {name}.` / `Token verified.`)
   - `Could not save Canvas settings` / `Please try again.`
-  - `Canvas synced` (desc: `{created} new · {updated} updated`)
+  - `Canvas synced` (desc: `{review} to review · {updated} updated`)
   - `Could not update Canvas options` / `Please try again.`
   - `Could not update course mapping` / `Please try again.`
   - `Canvas disconnected` (desc: `Your access token was removed.`)

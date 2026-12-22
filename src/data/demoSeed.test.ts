@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildDemoData } from "./demoSeed";
 import { materializeAll } from "@/lib/recurrence";
 import { getAcademicWeek } from "@/lib/academic";
+import { idFromSourceRef } from "@/lib/id";
+import { createTaskMatcher } from "@/lib/taskMatch";
 
 const NOW = new Date("2026-12-16T10:00:00+08:00");
 
@@ -38,6 +40,23 @@ describe("buildDemoData", () => {
     expect(data.tasks.some((t) => t.source === "canvas")).toBe(true);
     for (const task of data.tasks) {
       expect(task).not.toHaveProperty("url");
+    }
+  });
+
+  it("seeds pending Canvas items for the semester, matching only the expected task", () => {
+    const data = buildDemoData(NOW);
+    const sem = data.semesters[0];
+    const moduleIds = new Set(data.modules.map((m) => m.id));
+    expect(data.canvasPending).toHaveLength(6);
+    for (const item of data.canvasPending) {
+      expect(item.semesterId).toBe(sem.id);
+      expect(item.moduleId && moduleIds.has(item.moduleId)).toBe(true);
+      expect(item.id).toBe(idFromSourceRef(item.ref));
+    }
+    const match = createTaskMatcher(data.tasks);
+    expect(match(data.canvasPending[0]).map((t) => t.id)).toEqual(["demo-task-ma1521-ps3"]);
+    for (const item of data.canvasPending.slice(1)) {
+      expect(match(item)).toEqual([]);
     }
   });
 

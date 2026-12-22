@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { Eye, EyeOff, LinkOff, RefreshCw, ShieldCheck } from "lucide-react";
+import { CanvasReviewSheet } from "@/components/canvas/CanvasReviewSheet";
+import { useCanvasReview } from "@/components/canvas/useCanvasReview";
 import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { IGNORE_COURSE, useCanvasSync } from "@/hooks/useCanvasSync";
 import { matchCourseToModule } from "@/lib/canvasSync";
-import type { CanvasCourseDTO, CanvasSettings, ID } from "@/lib/types";
+import type { CanvasCourseDTO, ID } from "@/lib/types";
 import {
   Button,
   Checkbox,
@@ -100,7 +102,7 @@ export function CanvasPanel() {
           ? raw.user.name
           : "";
       await data.updateSettings({
-        canvas: { ...canvas, baseUrl: trimmedBaseUrl, token: trimmedToken },
+        canvas: { baseUrl: trimmedBaseUrl, token: trimmedToken },
       });
       setVerifiedName(name || "Canvas");
       toast({
@@ -128,14 +130,14 @@ export function CanvasPanel() {
       return;
     }
     setVerifyError(null);
-    const nextCanvas: CanvasSettings = {
-      ...canvas,
-      baseUrl: trimmedBaseUrl,
-      token: trimmedToken,
-      includeEvents,
-    };
     try {
-      await data.updateSettings({ canvas: nextCanvas });
+      await data.updateSettings({
+        canvas: {
+          baseUrl: trimmedBaseUrl,
+          token: trimmedToken,
+          includeEvents,
+        },
+      });
     } catch (err) {
       toast({
         title: "Could not save Canvas settings",
@@ -152,14 +154,14 @@ export function CanvasPanel() {
     if (result) {
       toast({
         title: "Canvas synced",
-        description: `${result.created} new · ${result.updated} updated`,
+        description: `${result.review} to review · ${result.updated} updated`,
       });
     }
   }
 
   function handleToggleEvents(next: boolean) {
     data
-      .updateSettings({ canvas: { ...canvas, includeEvents: next } })
+      .updateSettings({ canvas: { includeEvents: next } })
       .catch((error: unknown) => {
         toast({
           title: "Could not update Canvas options",
@@ -177,7 +179,7 @@ export function CanvasPanel() {
     if (value === "") delete nextMap[key];
     else nextMap[key] = value;
     data
-      .updateSettings({ canvas: { ...canvas, courseMap: nextMap } })
+      .updateSettings({ canvas: { courseMap: nextMap } })
       .catch((error: unknown) => {
         toast({
           title: "Could not update course mapping",
@@ -192,7 +194,7 @@ export function CanvasPanel() {
   async function handleDisconnect() {
     try {
       await data.updateSettings({
-        canvas: { ...canvas, token: null, lastSyncAt: null },
+        canvas: { token: null, lastSyncAt: null },
       });
       setToken("");
       setVerifiedName(null);
@@ -326,7 +328,7 @@ export function CanvasPanel() {
       {lastError && <Notice tone="danger">{lastError}</Notice>}
       {lastResult && !lastError && (
         <Notice tone="success">
-          Synced: {lastResult.created} new, {lastResult.updated} updated.
+          Synced: {lastResult.review} to review, {lastResult.updated} updated.
         </Notice>
       )}
 
@@ -336,7 +338,7 @@ export function CanvasPanel() {
           label="Last sync"
           value={
             lastResult
-              ? `${lastResult.created} new · ${lastResult.updated} updated`
+              ? `${lastResult.review} to review · ${lastResult.updated} updated`
               : "—"
           }
         />
@@ -410,16 +412,30 @@ export function CanvasPanel() {
 }
 
 export function CanvasSection() {
+  const { total } = useCanvasReview();
+  const [reviewOpen, setReviewOpen] = useState(false);
+
   return (
     <SettingsSection
       id="canvas"
       title="Canvas"
-      description="Sync assignments and events from Canvas LMS."
+      description="Sync assignments and events from Canvas LMS. New ones wait for your review."
       icon={RefreshCw}
     >
+      {total > 0 && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <p className="text-sm font-medium text-text">
+            {total} item{total === 1 ? "" : "s"} to review
+          </p>
+          <Button size="sm" onClick={() => setReviewOpen(true)}>
+            Review
+          </Button>
+        </div>
+      )}
       <div className="px-4 py-4 sm:px-5">
         <CanvasPanel />
       </div>
+      <CanvasReviewSheet open={reviewOpen} onClose={() => setReviewOpen(false)} />
     </SettingsSection>
   );
 }

@@ -2,6 +2,7 @@
 // talks to Canvas directly (no CORS) and the access token never leaves our
 // route handlers except in the Authorization header to Canvas itself.
 
+import { AI_LIMITS } from "@/lib/ai/contract";
 import type {
   CanvasAnnouncementDTO,
   CanvasAssignmentDTO,
@@ -403,7 +404,7 @@ export class CanvasClient {
         id,
         courseId,
         name: typeof item.name === "string" ? item.name : "",
-        description: htmlToText(item.description),
+        description: htmlToText(item.description, AI_LIMITS.summaryMaxChars),
         dueAt: typeof item.due_at === "string" ? item.due_at : null,
         pointsPossible,
         htmlUrl: typeof item.html_url === "string" ? item.html_url : "",

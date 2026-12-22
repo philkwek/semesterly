@@ -60,7 +60,7 @@ const STATUS_OPTIONS: SelectOption<TaskStatus>[] = [
   { value: "done", label: "Done" },
 ];
 
-const KIND_OPTIONS: SelectOption<TaskKind>[] = TASK_KINDS.map((taskKind) => {
+export const KIND_OPTIONS: SelectOption<TaskKind>[] = TASK_KINDS.map((taskKind) => {
   const meta = KIND_META[taskKind];
   const Icon = meta.icon;
   return {
@@ -70,7 +70,7 @@ const KIND_OPTIONS: SelectOption<TaskKind>[] = TASK_KINDS.map((taskKind) => {
   };
 });
 
-type PriorityValue = "1" | "2" | "3" | "4";
+export type PriorityValue = "1" | "2" | "3" | "4";
 
 function flagClass(priority: Priority): string {
   if (priority === 1) return "text-danger";
@@ -78,7 +78,7 @@ function flagClass(priority: Priority): string {
   return "opacity-50";
 }
 
-const PRIORITY_OPTIONS: SelectOption<PriorityValue>[] = PRIORITIES.map((priority) => ({
+export const PRIORITY_OPTIONS: SelectOption<PriorityValue>[] = PRIORITIES.map((priority) => ({
   value: String(priority) as PriorityValue,
   label: PRIORITY_META[priority].label,
   icon: (
@@ -95,7 +95,7 @@ function pad2(n: number): string {
 }
 
 /** Splits a stored due value into local date/time input values. */
-function parseDueValue(due: string | null | undefined): { date: string; time: string } {
+export function parseDueValue(due: string | null | undefined): { date: string; time: string } {
   if (!due) return { date: "", time: "" };
   if (/^\d{4}-\d{2}-\d{2}$/.test(due)) return { date: due, time: "23:59" };
   const parsed = new Date(due);
@@ -106,7 +106,7 @@ function parseDueValue(due: string | null | undefined): { date: string; time: st
   };
 }
 
-const GHOST_CONTROL_CLASS = "h-11 min-w-0 max-w-full sm:h-9";
+export const GHOST_CONTROL_CLASS = "h-11 min-w-0 max-w-full sm:h-9";
 
 interface PropertyRowProps {
   icon: LucideIcon;
@@ -114,7 +114,7 @@ interface PropertyRowProps {
   children: React.ReactNode;
 }
 
-function PropertyRow({ icon: Icon, label, children }: PropertyRowProps) {
+export function PropertyRow({ icon: Icon, label, children }: PropertyRowProps) {
   return (
     <div className="flex min-h-[44px] items-center gap-3 px-4 py-2">
       <div className="flex w-[7rem] shrink-0 items-center gap-2 text-[13px] text-text-muted">

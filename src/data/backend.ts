@@ -7,6 +7,8 @@ import {
   SYNCED_TASK_FIELDS,
   TASK_KINDS,
   type AnnouncementSuggestion,
+  type CanvasPendingItem,
+  type Priority,
   type SyncedTaskField,
   type Task,
   type TaskKind,
@@ -47,6 +49,7 @@ export function emptyData(): BackendData {
     tasks: [],
     rules: [],
     slots: [],
+    canvasPending: [],
     settings: mergeSettings(undefined),
   };
 }
@@ -98,6 +101,58 @@ export function parseAnnouncementSuggestion(raw: unknown): AnnouncementSuggestio
     return { ...base, type: "create", title, kind: kind as TaskKind, due, allDay };
   }
   return null;
+}
+
+/** Parses one stored pending Canvas item; drops anything malformed. */
+export function parseCanvasPending(raw: unknown): CanvasPendingItem | null {
+  if (!isRecord(raw)) return null;
+  const id = str(raw.id);
+  const ref = str(raw.ref);
+  const semesterId = str(raw.semesterId);
+  const title = str(raw.title);
+  const kind = str(raw.kind);
+  if (!id || !ref || !semesterId || title === null) return null;
+  if (!kind || !(TASK_KINDS as readonly string[]).includes(kind)) return null;
+  const editedRaw = Array.isArray(raw.userEdited) ? raw.userEdited : [];
+  const userEdited = SYNCED_TASK_FIELDS.filter((field) => editedRaw.includes(field));
+  const similar = isRecord(raw.similar) ? raw.similar : null;
+  const similarKey = similar ? str(similar.key) : null;
+  const summary = isRecord(raw.summary) ? raw.summary : null;
+  const summaryKey = summary ? str(summary.key) : null;
+  const summaryText = summary ? str(summary.text) : null;
+  const createdAt = str(raw.createdAt) ?? "";
+  return {
+    id,
+    ref,
+    courseId: typeof raw.courseId === "number" ? raw.courseId : null,
+    semesterId,
+    moduleId: str(raw.moduleId),
+    title,
+    notes: str(raw.notes) ?? "",
+    kind: kind as TaskKind,
+    priority: [1, 2, 3, 4].includes(raw.priority as number) ? (raw.priority as Priority) : 3,
+    due: str(raw.due),
+    allDay: raw.allDay === true,
+    ...(typeof raw.start === "string" ? { start: raw.start } : {}),
+    submitted: raw.submitted === true,
+    ...(userEdited.length > 0 ? { userEdited } : {}),
+    ...(similar && similarKey
+      ? { similar: { key: similarKey, taskId: str(similar.taskId) } }
+      : {}),
+    ...(summaryKey && summaryText !== null
+      ? { summary: { key: summaryKey, text: summaryText } }
+      : {}),
+    createdAt,
+    updatedAt: str(raw.updatedAt) ?? createdAt,
+  };
+}
+
+/** Parses a stored list of pending Canvas items (absent in older data). */
+export function parseCanvasPendingList(raw: unknown): CanvasPendingItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(parseCanvasPending)
+    .filter((item): item is CanvasPendingItem => item !== null);
 }
 
 /**
@@ -223,11 +278,24 @@ export function settingsFromBackup(imported: UserSettings, current: UserSettings
 }
 
 /**
- * Keeps a valid per-task `reminder` override and `userEdited` list on a stored
- * task and drops invalid ones.
+ * Keeps a valid per-task `reminder` override, `userEdited` list and `canvasRefs`
+ * on a stored task and drops invalid ones.
  */
 export function normalizeTask(raw: Task): Task {
-  return normalizeUserEdited(normalizeReminder(raw));
+  return normalizeCanvasRefs(normalizeUserEdited(normalizeReminder(raw)));
+}
+
+function normalizeCanvasRefs(task: Task): Task {
+  if (!("canvasRefs" in task)) return task;
+  const value: unknown = task.canvasRefs;
+  const refs = Array.isArray(value)
+    ? value.filter((ref): ref is string => typeof ref === "string")
+    : [];
+  if (Array.isArray(value) && refs.length > 0 && refs.length === value.length) return task;
+  const rest = { ...task };
+  if (refs.length > 0) rest.canvasRefs = refs;
+  else delete rest.canvasRefs;
+  return rest;
 }
 
 function normalizeReminder(raw: Task): Task {

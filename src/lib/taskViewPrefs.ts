@@ -63,6 +63,7 @@ export function loadTaskViewPrefs(storage?: ReadStorage): Partial<TaskViewPrefs>
     // Legacy "due"/"none" groupings were removed.
     else if (record.groupBy === "due" || record.groupBy === "none") prefs.groupBy = "week";
     if (typeof record.nested === "boolean") prefs.nested = record.nested;
+    if (typeof record.hideDone === "boolean") prefs.hideDone = record.hideDone;
     if (isTaskStatusFilter(record.status)) prefs.status = record.status;
     // Legacy "open" filter was replaced by per-status filters.
     else if (record.status === "open") prefs.status = "all";
@@ -82,6 +83,7 @@ export function saveTaskViewPrefs(filters: TaskFiltersValue, storage?: WriteStor
   const prefs: TaskViewPrefs = {
     groupBy: filters.groupBy,
     nested: filters.nested,
+    hideDone: filters.hideDone,
     status: filters.status,
     kind: filters.kind,
     moduleIds: filters.moduleIds,
