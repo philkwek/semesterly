@@ -1,6 +1,7 @@
 // GET /api/ai/status
 // Reports whether AI assist is usable for the current signed-in user
-// (gateway configured AND uid on the allowlist). Always 200 with no-store.
+// (gateway configured AND uid on the allowlist). 200 with no-store, or 503
+// when sign-in cannot be checked right now.
 
 import type { AiStatusResponse } from "@/lib/ai/contract";
 import { requireAiUser } from "@/lib/server/aiGuard";
@@ -16,6 +17,8 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   const auth = await requireAiUser(request);
+  // An outage must not be reported as "not available": the client would cache that.
+  if (auth instanceof Response && auth.status === 503) return auth;
   const body: AiStatusResponse = { available: !(auth instanceof Response) };
   return Response.json(body, {
     status: 200,

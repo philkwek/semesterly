@@ -382,3 +382,12 @@ describe("GET /api/ai/status", () => {
     expect(await bodyOf(response)).toEqual({ available: false });
   });
 });
+
+describe("GET /api/ai/status during a sign-in outage", () => {
+  it("passes the 503 through instead of reporting unavailable", async () => {
+    isAiConfiguredMock.mockReturnValue(true);
+    requireAiUserMock.mockResolvedValue(new Response("{}", { status: 503 }));
+    const response = await statusGET(new Request("http://localhost/api/ai/status"));
+    expect(response.status).toBe(503);
+  });
+});

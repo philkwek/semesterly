@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { verifyIdToken } from "./firebaseIdToken";
+import { AuthUnavailableError, verifyIdToken } from "./firebaseIdToken";
 
 function fakeFetch(status: number, body: unknown) {
   return vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -19,6 +19,16 @@ describe("verifyIdToken", () => {
 
   it("rejects when Firebase rejects the token", async () => {
     await expect(verifyIdToken("bad", fakeFetch(400, { error: {} }))).rejects.toThrow();
+  });
+
+  it("tells an outage apart from a rejected token", async () => {
+    const timeout = (async () => {
+      throw new DOMException("timed out", "TimeoutError");
+    }) as typeof fetch;
+    for (const f of [timeout, fakeFetch(500, {}), fakeFetch(503, {})]) {
+      await expect(verifyIdToken("tok", f)).rejects.toThrow(AuthUnavailableError);
+    }
+    await expect(verifyIdToken("bad", fakeFetch(400, {}))).rejects.not.toThrow(AuthUnavailableError);
   });
 
   it("rejects when no user is returned", async () => {

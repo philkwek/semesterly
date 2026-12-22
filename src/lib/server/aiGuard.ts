@@ -2,7 +2,7 @@
 // and Cache-Control headers consistent across AI routes.
 
 import { DEV_BYPASS_TOKEN, type AiErrorCode } from "@/lib/ai/contract";
-import { verifyIdToken } from "./firebaseIdToken";
+import { AuthUnavailableError, verifyIdToken } from "./firebaseIdToken";
 import { isAiConfigured, type LlmEnv } from "./llm";
 
 /** Builds a JSON AI error response with no-store caching. */
@@ -37,10 +37,6 @@ function bearerToken(request: Request): string | null {
   return token.length > 0 ? token : null;
 }
 
-/**
- * Requires a valid Firebase ID token from an allowlisted user, with AI configured.
- * Returns the uid on success, or a 401/403 Response.
- */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /**
@@ -57,6 +53,10 @@ function devBypassAllowed(request: Request, env: LlmEnv): boolean {
   }
 }
 
+/**
+ * Requires a valid Firebase ID token from an allowlisted user, with AI configured.
+ * Returns the uid on success, a 401/403 Response, or a 503 when sign-in cannot be checked.
+ */
 export async function requireAiUser(
   request: Request,
   deps: RequireAiUserDeps = {},
@@ -82,7 +82,8 @@ export async function requireAiUser(
   let uid: string;
   try {
     uid = await verify(token);
-  } catch {
+  } catch (error) {
+    if (error instanceof AuthUnavailableError) return aiUnavailable();
     return aiError("unauthorized", "Invalid or expired sign-in token", 401);
   }
 

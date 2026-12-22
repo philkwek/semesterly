@@ -6,6 +6,7 @@ import {
   readJsonBody,
   requireAiUser,
 } from "./aiGuard";
+import { AuthUnavailableError } from "./firebaseIdToken";
 
 const ENV = {
   SOCLAAS_API_KEY: "test-key",
@@ -162,5 +163,17 @@ describe("dev bypass (local demo mode)", () => {
       env: { NODE_ENV: "development", AI_DEV_BYPASS: "1" },
     });
     expect((result as Response).status).toBe(403);
+  });
+});
+
+describe("requireAiUser during a sign-in outage", () => {
+  it("returns 503 instead of 401", async () => {
+    const result = await requireAiUser(requestWithAuth("Bearer tok"), {
+      env: ENV,
+      verify: async () => {
+        throw new AuthUnavailableError("down");
+      },
+    });
+    expect((result as Response).status).toBe(503);
   });
 });
