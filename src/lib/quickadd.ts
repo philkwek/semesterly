@@ -38,9 +38,15 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function removeSpan(text: string, start: number, end: number): string {
-  return `${text.slice(0, start)} ${text.slice(end)}`;
+function removeSpan(text: string, start: number, end: number, mark = ""): string {
+  return `${text.slice(0, start)} ${mark} ${text.slice(end)}`;
 }
+
+// Left where a date or time was, so connector words are only stripped next to one.
+const DATE_MARK = "\u0001";
+const TIME_MARK = "\u0002";
+const BEFORE_DATE_RE = /(?:(?:\b(?:due|by)\b|@)\s*:?\s*)*(?:\b(?:on|this)\b\s*)?\u0001/gi;
+const BEFORE_TIME_RE = /(?:(?:\b(?:due|by)\b|@)\s*:?\s*)*\u0002/gi;
 
 // ---------------- Module code ----------------
 
@@ -170,9 +176,9 @@ function dateInFutureOrToday(
 ): Date | null {
   if (explicitYear !== null) return makeDate(explicitYear, month, day);
   const thisYear = makeDate(now.getFullYear(), month, day);
-  if (!thisYear) return null;
   const today = startOfDay(now);
-  if (thisYear.getTime() >= today.getTime()) return thisYear;
+  // "29 feb" may only exist next year.
+  if (thisYear && thisYear.getTime() >= today.getTime()) return thisYear;
   return makeDate(now.getFullYear() + 1, month, day);
 }
 
@@ -180,6 +186,18 @@ interface DateExtraction {
   rest: string;
   date: Date | null;
   tonight: boolean;
+}
+
+/** Removes an explicit date along with a weekday written next to it ("fri 15 jan"). */
+function removeDate(text: string, start: number, end: number): string {
+  const before = new RegExp(`\\b(?:${WEEKDAY_NAMES})\\b\\.?,?\\s*$`, "i").exec(text.slice(0, start));
+  const after = new RegExp(`^\\s*,?\\s*(?:${WEEKDAY_NAMES})\\b\\.?`, "i").exec(text.slice(end));
+  return removeSpan(
+    text,
+    start - (before?.[0].length ?? 0),
+    end + (after?.[0].length ?? 0),
+    DATE_MARK,
+  );
 }
 
 function extractDate(rest: string, now: Date): DateExtraction {
@@ -192,7 +210,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
     let ahead = (target - isoWeekday(now) + 7) % 7;
     if (ahead === 0) ahead = 7;
     return {
-      rest: removeSpan(text, m.index, m.index + m[0].length),
+      rest: removeSpan(text, m.index, m.index + m[0].length, DATE_MARK),
       date: addDays(startOfDay(now), ahead),
       tonight: false,
     };
@@ -204,7 +222,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
     const n = Number(m[1]);
     const days = /^week/i.test(m[2]) ? n * 7 : n;
     return {
-      rest: removeSpan(text, m.index, m.index + m[0].length),
+      rest: removeSpan(text, m.index, m.index + m[0].length, DATE_MARK),
       date: addDays(startOfDay(now), days),
       tonight: false,
     };
@@ -212,8 +230,9 @@ function extractDate(rest: string, now: Date): DateExtraction {
 
   // "15 jan" / "15 jan 2359". The year is inferred from the month/day; a
   // trailing 4-digit token is left for findTime to parse as 24h HHMM.
+  // Not matched when a day follows the month: "quiz 3 jan 15" means 15 Jan.
   m = new RegExp(
-    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_NAMES})(?:,?\\s+(?=\\d{4}\\b))?\\b\\.?`,
+    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_NAMES})(?!\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?![:.]\\d|\\s*(?:am|pm)\\b))(?:,?\\s+(?=\\d{4}\\b))?\\b\\.?`,
     "i",
   ).exec(text);
   if (m && m.index !== undefined) {
@@ -223,7 +242,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
       const date = dateInFutureOrToday(now, month, day);
       if (date) {
         return {
-          rest: removeSpan(text, m.index, m.index + m[0].length),
+          rest: removeDate(text, m.index, m.index + m[0].length),
           date,
           tonight: false,
         };
@@ -243,7 +262,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
       const date = dateInFutureOrToday(now, month, day);
       if (date) {
         return {
-          rest: removeSpan(text, m.index, m.index + m[0].length),
+          rest: removeDate(text, m.index, m.index + m[0].length),
           date,
           tonight: false,
         };
@@ -265,7 +284,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
       const removeEnd =
         m.index + m[0].length - (trailing && trailing.length === 4 ? 4 : 0);
       return {
-        rest: removeSpan(text, m.index, removeEnd),
+        rest: removeDate(text, m.index, removeEnd),
         date,
         tonight: false,
       };
@@ -278,7 +297,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
     const word = m[1].toLowerCase();
     const isTomorrow = word === "tmr" || word === "tomorrow";
     return {
-      rest: removeSpan(text, m.index, m.index + m[0].length),
+      rest: removeSpan(text, m.index, m.index + m[0].length, DATE_MARK),
       date: addDays(startOfDay(now), isTomorrow ? 1 : 0),
       tonight: word === "tonight",
     };
@@ -290,7 +309,7 @@ function extractDate(rest: string, now: Date): DateExtraction {
     const target = weekdayFromName(m[1]);
     const ahead = (target - isoWeekday(now) + 7) % 7;
     return {
-      rest: removeSpan(text, m.index, m.index + m[0].length),
+      rest: removeSpan(text, m.index, m.index + m[0].length, DATE_MARK),
       date: addDays(startOfDay(now), ahead),
       tonight: false,
     };
@@ -369,7 +388,7 @@ function removeTime(text: string, match: TimeMatch): string {
   const before = text.slice(0, start);
   const atMatch = /\bat\s*$/i.exec(before);
   if (atMatch) start -= atMatch[0].length;
-  return removeSpan(text, start, match.index + match.length);
+  return removeSpan(text, start, match.index + match.length, TIME_MARK);
 }
 
 // ---------------- Main ----------------
@@ -410,9 +429,14 @@ export function parseQuickAdd(input: string, modules: Module[], now: Date): Quic
   }
 
   // Connector words
-  rest = rest.replace(/@/g, " ").replace(/\b(?:due|by)\b/gi, " ");
+  rest = rest
+    .replace(BEFORE_DATE_RE, " ")
+    .replace(BEFORE_TIME_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(?:\s*\b(?:due|by)\b\s*:?)+$/i, "");
 
-  const title = rest.replace(/\s+/g, " ").trim() || "New task";
+  const title = rest.trim() || "New task";
 
   let due: ISODateTime | null = null;
   let allDay = false;

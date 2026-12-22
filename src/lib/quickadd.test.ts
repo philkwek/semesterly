@@ -362,3 +362,42 @@ describe("parseQuickAdd: connectors and whitespace", () => {
     expect(r.due).toBe("2027-01-13T23:59:00+08:00");
   });
 });
+
+describe("parseQuickAdd: connector words and ambiguous dates", () => {
+  const titles = (input: string) => parseQuickAdd(input, modules, NOW).title;
+
+  it("removes on/this before the date", () => {
+    expect(titles("PS3 due on fri")).toBe("PS3");
+    expect(titles("quiz this friday")).toBe("quiz");
+  });
+
+  it("reads 'quiz 3 jan 15' as quiz 3 on 15 Jan, keeping times after '15 jan'", () => {
+    expect(parseQuickAdd("quiz 3 jan 15", modules, NOW)).toMatchObject({
+      title: "quiz 3",
+      due: due("2027-01-15", "23:59"),
+    });
+    for (const [time, expected] of [["5pm", "17:00"], ["2359", "23:59"], ["5:30pm", "17:30"], ["9.30am", "09:30"]]) {
+      expect(parseQuickAdd(`quiz 15 jan ${time}`, modules, NOW)).toMatchObject({
+        title: "quiz",
+        due: due("2027-01-15", expected),
+      });
+    }
+  });
+
+  it("only strips @, by and due next to a date or time, or trailing", () => {
+    expect(titles("Email prof@nus.edu.sg")).toBe("Email prof@nus.edu.sg");
+    expect(titles("Read Stand by Me")).toBe("Read Stand by Me");
+    for (const input of ["PS3 due", "PS3 due fri 2359", "PS3 by 5pm fri", "PS3 due by fri"]) {
+      expect(titles(input)).toBe("PS3");
+    }
+  });
+
+  it("drops a weekday next to an explicit date", () => {
+    expect(titles("quiz fri 15 jan")).toBe("quiz");
+  });
+
+  it("finds 29 feb in the next year", () => {
+    const late = new Date("2027-12-20T10:00:00+08:00");
+    expect(parseQuickAdd("quiz 29 feb", modules, late).due).toBe(due("2028-02-29", "23:59"));
+  });
+});
