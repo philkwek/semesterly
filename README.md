@@ -88,6 +88,6 @@ Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Firebase 
 
 ## Known limits / ideas
 
-- Deadline notifications show only while the app is open in a tab. Push notifications when it's closed would need Firebase Cloud Messaging plus a scheduled function (Blaze plan).
+- Reminders while the app is closed need Firebase mode and the push setup above. In local mode they show only while the app is open.
 - Canvas announcements and module files are not imported yet.
 - No calendar feed (.ics) export to Google/Apple Calendar yet.
