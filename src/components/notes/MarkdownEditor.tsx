@@ -102,7 +102,7 @@ export function MarkdownEditor({
       minRows={minRows}
       preview={settings.noteEditingMode === "live"}
       shortcuts={SHORTCUTS}
-      className={clsx("min-w-0 text-text", !bare && "px-3.5 py-2.5")}
+      className={clsx("min-w-0 text-text", !bare && "px-4 py-2.5 sm:px-3.5")}
     />
   );
 
@@ -113,7 +113,7 @@ export function MarkdownEditor({
         <div
           className={clsx(
             "min-h-[88px] min-w-0",
-            !bare && "rounded-[11px] border border-border bg-surface px-3.5 py-2.5",
+            !bare && "py-2.5 max-sm:-mx-4 max-sm:px-4 max-sm:border-t-[0.5px] max-sm:border-hairline sm:rounded-[11px] sm:border sm:border-border sm:bg-surface sm:px-3.5",
           )}
         >
           <MarkdownView source={value} onToggleTask={handleToggleTask} />
@@ -121,10 +121,11 @@ export function MarkdownEditor({
       ) : bare ? (
         editor
       ) : (
-        <div className="min-w-0 rounded-[11px] border border-border bg-surface transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15 hover:border-border-strong">
+        // Phones drop the box and run to the screen edges; -mx-4 cancels the page padding.
+        <div className="min-w-0 max-sm:-mx-4 sm:rounded-[11px] sm:border sm:border-border sm:bg-surface sm:transition-[border-color,box-shadow] sm:duration-150 sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/15 sm:hover:border-border-strong">
           <FormatToolbar
             onFormat={handleFormat}
-            className="sticky top-0 z-10 rounded-t-[10px] border-b-[0.5px] border-hairline bg-surface px-2 py-1"
+            className="sticky top-0 z-10 border-b-[0.5px] border-hairline bg-bg px-2 py-1 sm:rounded-t-[10px] sm:bg-surface"
           />
           {editor}
         </div>
