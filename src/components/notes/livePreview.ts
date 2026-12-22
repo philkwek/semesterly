@@ -63,9 +63,9 @@ const CHECKBOX_CLASS =
 
 const HEADING_CLASSES = [
   "",
-  "font-display text-[19px] leading-tight text-text",
-  "font-display text-[17px] leading-tight text-text",
-  "font-display text-[15px] leading-snug text-text",
+  "font-note-display text-[19px] leading-tight text-text",
+  "font-note-display text-[17px] leading-tight text-text",
+  "font-note-display text-[15px] leading-snug text-text",
   "text-[14px] font-semibold leading-snug text-text",
   "text-[14px] font-semibold leading-snug text-text",
   "text-[14px] font-semibold leading-snug text-text",

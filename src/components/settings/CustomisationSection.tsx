@@ -12,7 +12,7 @@ import {
   Tabs,
   useToast,
 } from "@/components/ui";
-import type { NoteEditingMode, WeekStart } from "@/lib/types";
+import type { NoteEditingMode, NoteHeadingFont, WeekStart } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 
 const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
@@ -23,6 +23,11 @@ const WEEK_START_OPTIONS: Array<{ value: WeekStart; label: string }> = [
 const EDITING_MODE_OPTIONS: Array<{ value: NoteEditingMode; label: string }> = [
   { value: "live", label: "Live preview" },
   { value: "plain", label: "Plain Markdown" },
+];
+
+const NOTE_HEADING_FONT_OPTIONS: Array<{ value: NoteHeadingFont; label: string }> = [
+  { value: "mono", label: "Mono" },
+  { value: "sans", label: "Sans" },
 ];
 
 const THEME_OPTIONS: Array<{
@@ -64,6 +69,16 @@ export function CustomisationSection() {
 
   function handleEditingMode(next: NoteEditingMode) {
     data.updateSettings({ noteEditingMode: next }).catch((error: unknown) => {
+      toast({
+        title: "Could not save preference",
+        description:
+          error instanceof Error && error.message ? error.message : "Please try again.",
+      });
+    });
+  }
+
+  function handleNoteHeadingFont(next: NoteHeadingFont) {
+    data.updateSettings({ noteHeadingFont: next }).catch((error: unknown) => {
       toast({
         title: "Could not save preference",
         description:
@@ -190,6 +205,21 @@ export function CustomisationSection() {
           value={settings.noteEditingMode}
           onChange={handleEditingMode}
           ariaLabel="Note editing"
+          size="sm"
+          className="shrink-0 self-end sm:self-auto"
+        />
+      </div>
+
+      <div className="flex flex-col gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <SettingText
+          title="Note heading font"
+          description="Used for note titles and Markdown headings."
+        />
+        <Tabs<NoteHeadingFont>
+          options={NOTE_HEADING_FONT_OPTIONS}
+          value={settings.noteHeadingFont}
+          onChange={handleNoteHeadingFont}
+          ariaLabel="Note heading font"
           size="sm"
           className="shrink-0 self-end sm:self-auto"
         />

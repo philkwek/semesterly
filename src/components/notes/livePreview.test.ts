@@ -164,7 +164,7 @@ describe("headings", () => {
     const { state, decos } = render(doc);
     const line = state.doc.line(1);
     const deco = lineDecoAt(state, decos, 0);
-    expect(deco?.className).toContain("font-display");
+    expect(deco?.className).toContain("font-note-display");
     expect(deco?.className).toContain("text-[19px]");
     expect(deco?.className).toContain("text-text");
     expect(hidden(decos).map((d) => d.text)).toEqual(["# ", "##"]);
@@ -175,7 +175,7 @@ describe("headings", () => {
     const { decos } = render("# Title ##\n\nplain", { selection: 3 });
     expect(hidden(decos)).toHaveLength(0);
     const lineDeco = decos.find((d) => d.kind === "line");
-    expect(lineDeco?.className).toContain("font-display");
+    expect(lineDeco?.className).toContain("font-note-display");
   });
 
   it("styles heading levels 1-6 with h4 styling for 4-6", () => {
@@ -195,7 +195,7 @@ describe("headings", () => {
       if (level >= 4) {
         expect(line?.className).toContain("font-semibold");
       } else {
-        expect(line?.className).toContain("font-display");
+        expect(line?.className).toContain("font-note-display");
       }
       expect(hidden(decos).map((d) => d.text)[0]).toBe(
         `${"#".repeat(level)} `,
@@ -206,7 +206,7 @@ describe("headings", () => {
   it("styles setext headings and keeps the underline muted", () => {
     const { state, decos } = render("Title\n===\n\nplain");
     const line = lineDecoAt(state, decos, 0);
-    expect(line?.className).toContain("font-display");
+    expect(line?.className).toContain("font-note-display");
     expect(line?.className).toContain("text-[19px]");
     const underline = marks(decos).find((d) => d.text === "===");
     expect(underline?.className).toContain("text-text-muted");
@@ -773,14 +773,14 @@ describe("nesting, focus and ranges", () => {
     const doc = "# A\n# B\n# C\n\nplain";
     const { decos } = render(doc, { selection: { anchor: 5, head: 10 } });
     expect(hidden(decos).map((d) => d.text)).toEqual(["# "]);
-    expect(lineDecos(decos).filter((d) => d.className?.includes("font-display"))).toHaveLength(3);
+    expect(lineDecos(decos).filter((d) => d.className?.includes("font-note-display"))).toHaveLength(3);
   });
 
   it("makes nothing active when the editor is not focused", () => {
     const doc = "# A\n\n**b**\n\nplain";
     const { decos } = render(doc, { selection: 1, focused: false });
     expect(hidden(decos).map((d) => d.text)).toEqual(["# ", "**", "**"]);
-    expect(lineDecos(decos)[0]?.className).toContain("font-display");
+    expect(lineDecos(decos)[0]?.className).toContain("font-note-display");
     const focused = render(doc, { selection: 1, focused: true });
     expect(hidden(focused.decos).map((d) => d.text)).toEqual(["**", "**"]);
   });
@@ -807,7 +807,7 @@ describe("nesting, focus and ranges", () => {
     );
     const decos = collect(liveState, set);
     expect(hidden(decos).map((d) => d.text)).toEqual(["# "]);
-    expect(decos.some((d) => d.className?.includes("font-display"))).toBe(true);
+    expect(decos.some((d) => d.className?.includes("font-note-display"))).toBe(true);
   });
 
   it("never emits a replace decoration across a line break", () => {

@@ -261,6 +261,10 @@ export function mergeSettings(raw: unknown): UserSettings {
       source.noteEditingMode === "live" || source.noteEditingMode === "plain"
         ? source.noteEditingMode
         : DEFAULT_SETTINGS.noteEditingMode,
+    noteHeadingFont:
+      source.noteHeadingFont === "mono" || source.noteHeadingFont === "sans"
+        ? source.noteHeadingFont
+        : DEFAULT_SETTINGS.noteHeadingFont,
     ai: {
       enabled:
         isRecord(source.ai) && typeof source.ai.enabled === "boolean"

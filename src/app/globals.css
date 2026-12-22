@@ -337,6 +337,21 @@
   font-feature-settings: "zero" 0, "calt" 1;
 }
 
+/* font-display for headings inside notes. Settings > Customisation can
+   switch them to sans by setting data-note-heading-font on <html>. */
+html[data-note-heading-font="sans"] {
+  --note-heading-font: var(--font-sans);
+  --note-heading-tracking: -0.022em;
+}
+
+@utility font-note-display {
+  font-family: var(--note-heading-font, var(--font-mono));
+  font-weight: 600;
+  letter-spacing: var(--note-heading-tracking, -0.035em);
+  line-height: 1.1;
+  font-feature-settings: "zero" 0, "calt" 1;
+}
+
 /* Small mono label (group headers, metadata). Uppercase, opened tracking. */
 @utility label-mono {
   font-family: var(--font-mono);

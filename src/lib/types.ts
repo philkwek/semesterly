@@ -302,6 +302,8 @@ export type AnnouncementSuggestion =
 /** "live" styles Markdown while editing; "plain" shows the raw text. */
 export type NoteEditingMode = "live" | "plain";
 
+export type NoteHeadingFont = "mono" | "sans";
+
 export interface UserSettings {
   activeSemesterId: ID | null;
   /** Show weekends in week view. */
@@ -317,6 +319,7 @@ export interface UserSettings {
   /** Start a new titled note with its title as a Markdown heading. */
   noteTitleHeading: boolean;
   noteEditingMode: NoteEditingMode;
+  noteHeadingFont: NoteHeadingFont;
   /** AI assist (SoCLaaS). Off by default; enabling it is the user's consent to send text to the gateway. */
   ai: AiSettings;
 }

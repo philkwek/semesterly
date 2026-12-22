@@ -327,7 +327,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
           placeholder="Untitled note"
           aria-label="Note title"
           autoFocus={note.title.trim() === "" && note.body.trim() === ""}
-          className="min-w-0 flex-1 rounded-md border-0 bg-transparent p-0 font-display text-[26px] text-text placeholder:text-text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:text-[32px]"
+          className="min-w-0 flex-1 rounded-md border-0 bg-transparent p-0 font-note-display text-[26px] text-text placeholder:text-text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:text-[32px]"
         />
         <Menu
           trigger={<Ellipsis className="h-4 w-4" aria-hidden="true" />}

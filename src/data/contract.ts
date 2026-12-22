@@ -159,5 +159,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   onboarded: false,
   noteTitleHeading: false,
   noteEditingMode: "live",
+  noteHeadingFont: "mono",
   ai: { enabled: false },
 };

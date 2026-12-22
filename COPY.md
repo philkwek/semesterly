@@ -627,6 +627,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Toggle heading: `Show weekends`; desc: `Include Saturday and Sunday in the week view.`
 - Label: `Note editing`; hint: `Live preview styles your notes as you type. Plain Markdown shows the text with all its symbols.`
 - Options: `Live preview`, `Plain Markdown`
+- Label: `Note heading font`; hint: `Used for note titles and Markdown headings.`; options: `Mono`, `Sans`
 - Toasts:
   - `Could not save preference` / `Please try again.`
 
