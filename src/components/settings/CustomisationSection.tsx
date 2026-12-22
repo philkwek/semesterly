@@ -9,7 +9,6 @@ import { SPRING_DEFAULT } from "@/lib/motion";
 import type { ThemePreference } from "@/lib/themePreference";
 import {
   Checkbox,
-  Field,
   Tabs,
   useToast,
 } from "@/components/ui";
@@ -35,6 +34,17 @@ const THEME_OPTIONS: Array<{
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
 ];
+
+function SettingText({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="text-[15px] font-medium text-text">{title}</p>
+      <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+        {description}
+      </p>
+    </div>
+  );
+}
 
 export function CustomisationSection() {
   const data = useData();
@@ -90,10 +100,11 @@ export function CustomisationSection() {
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
-        <Field
-          label="Theme"
-          hint="Applies to this device. System follows your device appearance."
-        >
+        <SettingText
+          title="Theme"
+          description="Applies to this device. System follows your device appearance."
+        />
+        <div className="mt-3">
           <LayoutGroup id="appearance-theme">
             <div
               role="tablist"
@@ -139,32 +150,29 @@ export function CustomisationSection() {
               })}
             </div>
           </LayoutGroup>
-        </Field>
+        </div>
       </div>
 
-      <div className="border-t-[0.5px] border-hairline px-4 py-4 sm:px-5">
-        <Field
-          label="Start week on"
-          hint="Used by the calendar month grid and week view."
-        >
-          <Tabs<WeekStart>
-            options={WEEK_START_OPTIONS}
-            value={settings.weekStartsOn}
-            onChange={handleWeekStart}
-            ariaLabel="Start week on"
-            size="sm"
-            className="self-start"
-          />
-        </Field>
+      <div className="flex flex-col gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <SettingText
+          title="Start week on"
+          description="Used by the calendar month grid and week view."
+        />
+        <Tabs<WeekStart>
+          options={WEEK_START_OPTIONS}
+          value={settings.weekStartsOn}
+          onChange={handleWeekStart}
+          ariaLabel="Start week on"
+          size="sm"
+          className="shrink-0 self-end sm:self-auto"
+        />
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium text-text">Show weekends</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-            Include Saturday and Sunday in the week view.
-          </p>
-        </div>
+        <SettingText
+          title="Show weekends"
+          description="Include Saturday and Sunday in the week view."
+        />
         <Checkbox
           checked={settings.showWeekends}
           onChange={handleShowWeekends}
@@ -172,29 +180,26 @@ export function CustomisationSection() {
         />
       </div>
 
-      <div className="border-t-[0.5px] border-hairline px-4 py-4 sm:px-5">
-        <Field
-          label="Note editing"
-          hint="Live preview styles your notes as you type. Plain Markdown shows the text with all its symbols."
-        >
-          <Tabs<NoteEditingMode>
-            options={EDITING_MODE_OPTIONS}
-            value={settings.noteEditingMode}
-            onChange={handleEditingMode}
-            ariaLabel="Note editing"
-            size="sm"
-            className="self-start"
-          />
-        </Field>
+      <div className="flex flex-col gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <SettingText
+          title="Note editing"
+          description="Live preview styles your notes as you type. Plain Markdown shows the text with all its symbols."
+        />
+        <Tabs<NoteEditingMode>
+          options={EDITING_MODE_OPTIONS}
+          value={settings.noteEditingMode}
+          onChange={handleEditingMode}
+          ariaLabel="Note editing"
+          size="sm"
+          className="shrink-0 self-end sm:self-auto"
+        />
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
-        <div className="min-w-0">
-          <p className="text-[15px] font-medium text-text">Add title to note text</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
-            Notes created from a task start with the title as a Markdown heading.
-          </p>
-        </div>
+        <SettingText
+          title="Add title to note text"
+          description="Notes created from a task start with the title as a Markdown heading."
+        />
         <Checkbox
           checked={settings.noteTitleHeading}
           onChange={handleNoteTitleHeading}
