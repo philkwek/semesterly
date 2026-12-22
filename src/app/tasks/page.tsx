@@ -48,7 +48,7 @@ function parseFilters(params: SearchParamsLike): TaskFiltersValue {
     status,
     groupBy,
     nested: params.get("split") === "1",
-    hideDone: params.get("done") === "hide",
+    showDone: params.get("done") === "show",
   };
 }
 
@@ -60,7 +60,7 @@ function filtersToQuery(filters: TaskFiltersValue): string {
   if (filters.status !== "all") params.set("status", filters.status);
   if (filters.groupBy !== "week") params.set("group", filters.groupBy);
   if (filters.nested) params.set("split", "1");
-  if (filters.hideDone) params.set("done", "hide");
+  if (filters.showDone) params.set("done", "show");
   return params.toString();
 }
 
@@ -76,7 +76,7 @@ function filtersFromPrefs(prefs: Partial<TaskViewPrefs> | null): TaskFiltersValu
     status: prefs?.status ?? "all",
     groupBy: prefs?.groupBy ?? "week",
     nested: prefs?.nested ?? false,
-    hideDone: prefs?.hideDone ?? false,
+    showDone: prefs?.showDone ?? false,
   };
 }
 
@@ -197,7 +197,7 @@ function TasksView() {
       const nonSearchChanged =
         next.groupBy !== filters.groupBy ||
         next.nested !== filters.nested ||
-        next.hideDone !== filters.hideDone ||
+        next.showDone !== filters.showDone ||
         next.status !== filters.status ||
         next.kind !== filters.kind ||
         next.moduleIds.length !== filters.moduleIds.length ||
@@ -231,7 +231,7 @@ function TasksView() {
     let list = tasks;
     if (filters.status !== "all") {
       list = list.filter((task) => task.status === filters.status);
-    } else if (filters.hideDone) {
+    } else if (!filters.showDone) {
       list = list.filter((task) => task.status !== "done");
     }
     if (filters.kind !== "all") {
@@ -290,7 +290,7 @@ function TasksView() {
     filters.status !== "all";
 
   const onlyDoneHidden =
-    !hasActiveFilters && filters.hideDone && doneCount > 0 && openTasks.length === 0;
+    !hasActiveFilters && !filters.showDone && doneCount > 0 && openTasks.length === 0;
   const emptyTitle = onlyDoneHidden
     ? "Everything is done"
     : hasActiveFilters

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { ChevronDown, Eye, EyeOff, Funnel, Search, X } from "lucide-react";
+import { ChevronDown, Eye, Funnel, Search, X } from "lucide-react";
 import { loadTaskFilterPanelOpen, saveTaskFilterPanelOpen } from "@/lib/taskFilterPanelPrefs";
 import type { LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -24,7 +24,7 @@ export interface TaskFiltersValue {
   /** Split each week by module (or each module by week). */
   nested: boolean;
   /** Leave done tasks out of the "All" status view. */
-  hideDone: boolean;
+  showDone: boolean;
 }
 
 export interface TaskFiltersProps {
@@ -249,15 +249,12 @@ export function TaskFilters({ value, onChange, modules, counts }: TaskFiltersPro
           {value.status === "all" && (
             <button
               type="button"
-              onClick={() => onChange({ hideDone: !value.hideDone })}
-              className={clsx(CHIP_CLASS, value.hideDone ? CHIP_ACTIVE : CHIP_IDLE)}
+              aria-pressed={value.showDone}
+              onClick={() => onChange({ showDone: !value.showDone })}
+              className={clsx(CHIP_CLASS, value.showDone ? CHIP_ACTIVE : CHIP_IDLE)}
             >
-              {value.hideDone ? (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {value.hideDone ? "Show done" : "Hide done"}
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              Show done
             </button>
           )}
         </div>
