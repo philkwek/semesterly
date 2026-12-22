@@ -105,6 +105,10 @@ export interface Subtask {
   done: boolean;
 }
 
+/** Task fields that Canvas sync and automations write, and that the user can also edit. */
+export const SYNCED_TASK_FIELDS = ["title", "due", "kind", "priority", "moduleId"] as const;
+export type SyncedTaskField = (typeof SYNCED_TASK_FIELDS)[number];
+
 export interface Task {
   id: ID;
   semesterId: ID;
@@ -128,6 +132,11 @@ export interface Task {
   source: TaskSource;
   /** Stable key from the source, used for idempotent sync. e.g. "canvas:assignment:123", "rule:<ruleId>:w3:d1". */
   sourceRef?: string | null;
+  /**
+   * Fields the user changed by hand on a canvas/automation task. Sync and
+   * automations must leave these alone. "due" also covers `start` and `allDay`.
+   */
+  userEdited?: SyncedTaskField[];
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
   completedAt?: ISODateTime | null;
@@ -201,6 +210,8 @@ export interface CanvasSettings {
   courseMap?: Record<string, ID>;
   /** Also import Canvas calendar events (not just assignments). */
   includeEvents?: boolean;
+  /** sourceRefs of Canvas tasks the user deleted; sync never recreates them. */
+  excludedRefs?: string[];
   /** AI announcement watcher: announcement ids already processed (newest last, max 300). */
   seenAnnouncementIds?: number[];
   /** AI announcement watcher: pending suggestions shown on Today (max 30). */
