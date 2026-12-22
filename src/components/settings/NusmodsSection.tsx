@@ -5,7 +5,12 @@ import { CalendarRange, CloudDownload } from "lucide-react";
 import { useData } from "@/data/provider";
 import { useSemester } from "@/hooks/useSemester";
 import { MODULE_COLORS } from "@/lib/colors";
-import { parseNusmodsShareUrl } from "@/lib/nusmods";
+import {
+  lessonWeeks,
+  matchSlots,
+  parseNusmodsShareUrl,
+  slotHasRule,
+} from "@/lib/nusmods";
 import { materializeRule, templateById } from "@/lib/recurrence";
 import type { NewSlot } from "@/data/contract";
 import type {
@@ -205,6 +210,8 @@ export function NusmodsImportPanel() {
 
       let modulesCreated = 0;
       let slotsCreated = 0;
+      let slotsUpdated = 0;
+      let slotsRemoved = 0;
       const pendingRules: Array<{
         module: Module;
         slot: ClassSlot;
@@ -242,24 +249,31 @@ export function NusmodsImportPanel() {
             slot.moduleId === localModule.id &&
             slot.source === "nusmods",
         );
+        const { matched, added, removed } = matchSlots(
+          previousSlots,
+          lessons.map((lesson) => ({ ...lesson, weeks: lessonWeeks(lesson, sem) })),
+        );
 
-        if (previousSlots.length > 0) {
-          const previousIds = new Set(previousSlots.map((slot) => slot.id));
-          const staleRules = data.rules.filter(
-            (rule) =>
-              rule.semesterId === sem.id &&
-              rule.classSlotId != null &&
-              previousIds.has(rule.classSlotId),
-          );
-          for (const rule of staleRules) {
-            await data.deleteRule(rule.id, { deleteFutureTasks: true });
+        const removedIds = new Set(removed.map((slot) => slot.id));
+        const isStale = (rule: AutomationRule) =>
+          rule.classSlotId != null && removedIds.has(rule.classSlotId);
+        for (const rule of data.rules.filter(isStale)) {
+          await data.deleteRule(rule.id, { deleteFutureTasks: true });
+        }
+        await Promise.all(removed.map((slot) => data.deleteSlot(slot.id)));
+        slotsRemoved += removed.length;
+
+        const keptSlots: ClassSlot[] = [];
+        for (const { slot, lesson } of matched) {
+          const { end, venue, weeks } = lesson;
+          if (slot.end !== end || slot.venue !== venue || String(slot.weeks) !== String(weeks)) {
+            await data.updateSlot(slot.id, { end, venue, weeks });
+            slotsUpdated += 1;
           }
-          await Promise.all(
-            previousSlots.map((slot) => data.deleteSlot(slot.id)),
-          );
+          keptSlots.push({ ...slot, end, venue, weeks });
         }
 
-        const slotInputs: NewSlot[] = lessons.map((lesson) => ({
+        const slotInputs: NewSlot[] = added.map((lesson) => ({
           semesterId: sem.id,
           moduleId: localModule.id,
           lessonType: lesson.lessonType,
@@ -275,20 +289,20 @@ export function NusmodsImportPanel() {
         slotsCreated += createdSlots.length;
 
         if (createAutomations) {
-          for (const slot of createdSlots) {
-            if (slot.lessonType === "Lecture") {
-              pendingRules.push({
-                module: localModule,
-                slot,
-                templateId: "lecture-recording",
-              });
-            } else if (slot.lessonType === "Tutorial") {
-              pendingRules.push({
-                module: localModule,
-                slot,
-                templateId: "tutorial-prep",
-              });
+          const rules = data.rules.filter((rule) => !isStale(rule));
+          for (const slot of [...keptSlots, ...createdSlots]) {
+            const templateId =
+              slot.lessonType === "Lecture"
+                ? "lecture-recording"
+                : slot.lessonType === "Tutorial"
+                  ? "tutorial-prep"
+                  : null;
+            if (!templateId) continue;
+            const built = templateById(templateId)?.build(localModule, slot);
+            if (!built?.kind || slotHasRule(rules, slot, built.kind, built.days?.[0] ?? slot.day)) {
+              continue;
             }
+            pendingRules.push({ module: localModule, slot, templateId });
           }
         }
       }
@@ -336,7 +350,8 @@ export function NusmodsImportPanel() {
           weeks: built.weeks ?? pending.slot.weeks,
           days: built.days ?? [pending.slot.day],
           dueTime: built.dueTime ?? "23:59",
-          classSlotId: built.classSlotId ?? pending.slot.id,
+          // null for a rule covering several lecture days.
+          classSlotId: built.classSlotId,
           excludedKeys: built.excludedKeys ?? [],
         });
         createdRules.push(rule);
@@ -359,6 +374,8 @@ export function NusmodsImportPanel() {
         `${modulesCreated} new module${modulesCreated === 1 ? "" : "s"}`,
         `${slotsCreated} class slot${slotsCreated === 1 ? "" : "s"}`,
       ];
+      if (slotsUpdated > 0) parts.push(`${slotsUpdated} updated`);
+      if (slotsRemoved > 0) parts.push(`${slotsRemoved} removed`);
       if (createdRules.length > 0) {
         parts.push(
           `${createdRules.length} automation${createdRules.length === 1 ? "" : "s"}`,
@@ -525,7 +542,7 @@ export function NusmodsImportPanel() {
                                     {lesson.venue ? ` · ${lesson.venue}` : ""}
                                     {" · "}
                                     <span className="num text-text-faint">
-                                      {formatWeeks(lesson.weeks)}
+                                      {formatWeeks(lessonWeeks(lesson, semester))}
                                     </span>
                                   </span>
                                 </li>

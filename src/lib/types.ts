@@ -389,6 +389,8 @@ export interface NusmodsLessonDTO {
   end: HHmm;
   venue: string;
   weeks: number[];
+  /** Class dates, when NUSMods gives a date range instead of week numbers. */
+  dates?: ISODate[];
 }
 
 export interface NusmodsModuleDTO {

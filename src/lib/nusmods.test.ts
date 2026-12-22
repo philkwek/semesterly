@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ABBR_TO_LESSON_TYPE,
+  lessonWeeks,
   mapNusmodsModule,
+  matchSlots,
   parseNusmodsShareUrl,
+  slotHasRule,
 } from "@/lib/nusmods";
+import type { AutomationRule, ClassSlot, NusmodsLessonDTO, Semester } from "@/lib/types";
 
 // Realistic API v2 module payload.
 // https://api.nusmods.com/v2/2026-2027/modules/CS2040S.json
@@ -143,6 +147,8 @@ describe("ABBR_TO_LESSON_TYPE", () => {
       PLEC: "Lecture",
       TUT: "Tutorial",
       TUT2: "Tutorial",
+      TUT3: "Tutorial",
+      PLAB: "Lab",
       PTUT: "Tutorial",
       LAB: "Lab",
       REC: "Recitation",
@@ -160,9 +166,9 @@ describe("parseNusmodsShareUrl", () => {
     expect(parseNusmodsShareUrl(url)).toEqual({
       semester: 2,
       selections: {
-        CS2040S: { Lecture: "1", Tutorial: "05", Recitation: "03" },
-        CS2100: { Lecture: "1", Tutorial: "12", Lab: "12" },
-        ES2660: { "Sectional Teaching": "G04" },
+        CS2040S: { LEC: "1", TUT: "05", REC: "03" },
+        CS2100: { LEC: "1", TUT: "12", LAB: "12" },
+        ES2660: { SEC: "G04" },
       },
     });
   });
@@ -189,7 +195,7 @@ describe("parseNusmodsShareUrl", () => {
       ),
     ).toEqual({
       semester: 2,
-      selections: { CS2040S: { Lecture: "0", Tutorial: "5" } },
+      selections: { CS2040S: { LEC: "(0)", TUT: "(5)" } },
     });
   });
 
@@ -200,7 +206,7 @@ describe("parseNusmodsShareUrl", () => {
       ),
     ).toEqual({
       semester: 1,
-      selections: { CS2040S: { Lecture: "1", Tutorial: "05", Recitation: "03" } },
+      selections: { CS2040S: { LEC: "1", TUT: "05", REC: "(03)" } },
     });
   });
 
@@ -210,12 +216,12 @@ describe("parseNusmodsShareUrl", () => {
     expect(parseNusmodsShareUrl(url)).toEqual({
       semester: 2,
       selections: {
-        AA1000: { Lecture: "1" },
-        BB2000: { Lecture: "2" },
-        CC3000: { Tutorial: "3" },
-        DD4000: { Tutorial: "4" },
-        EE5000: { Seminar: "5" },
-        FF6000: { Workshop: "6" },
+        AA1000: { DLEC: "1" },
+        BB2000: { PLEC: "2" },
+        CC3000: { PTUT: "3" },
+        DD4000: { TUT2: "4" },
+        EE5000: { SEM: "5" },
+        FF6000: { WS: "6" },
       },
     });
   });
@@ -226,8 +232,8 @@ describe("parseNusmodsShareUrl", () => {
     expect(parseNusmodsShareUrl(url)).toEqual({
       semester: 2,
       selections: {
-        CS2040S: { Lecture: "1" },
-        CS2100: { Tutorial: "12" },
+        CS2040S: { LEC: "1" },
+        CS2100: { TUT: "12" },
       },
     });
   });
@@ -237,7 +243,7 @@ describe("parseNusmodsShareUrl", () => {
       "https://nusmods.com/timetable/sem-2/share?cs2040s=LEC%3A1%2CTUT%3A05";
     expect(parseNusmodsShareUrl(url)).toEqual({
       semester: 2,
-      selections: { CS2040S: { Lecture: "1", Tutorial: "05" } },
+      selections: { CS2040S: { LEC: "1", TUT: "05" } },
     });
   });
 
@@ -253,10 +259,10 @@ describe("parseNusmodsShareUrl", () => {
       parseNusmodsShareUrl(
         "https://nusmods.com/timetable/sem-1/share/?CS2040S=LEC:1#timetable",
       ),
-    ).toEqual({ semester: 1, selections: { CS2040S: { Lecture: "1" } } });
+    ).toEqual({ semester: 1, selections: { CS2040S: { LEC: "1" } } });
     expect(
       parseNusmodsShareUrl("nusmods.com/timetable/sem-2/share?CS2040S=LEC:1"),
-    ).toEqual({ semester: 2, selections: { CS2040S: { Lecture: "1" } } });
+    ).toEqual({ semester: 2, selections: { CS2040S: { LEC: "1" } } });
   });
 
   it("ignores unknown abbreviations and empty class numbers", () => {
@@ -264,7 +270,7 @@ describe("parseNusmodsShareUrl", () => {
       parseNusmodsShareUrl(
         "https://nusmods.com/timetable/sem-2/share?CS2040S=XYZ:1,LEC:,TUT:05",
       ),
-    ).toEqual({ semester: 2, selections: { CS2040S: { Tutorial: "05" } } });
+    ).toEqual({ semester: 2, selections: { CS2040S: { TUT: "05" } } });
   });
 
   it("returns null for invalid or non-timetable URLs", () => {
@@ -306,7 +312,7 @@ describe("mapNusmodsModule", () => {
     });
   });
 
-  it("defaults non-array (date-range) weeks to 1..13 and matches '02' with '2'", () => {
+  it("gives date-range weeks as class dates and matches '02' with '2'", () => {
     const dto = mapNusmodsModule(CS2040S_JSON, 2, { Lecture: "02" });
     expect(dto.lessons).toHaveLength(1);
     expect(dto.lessons[0]).toMatchObject({
@@ -315,8 +321,9 @@ describe("mapNusmodsModule", () => {
       start: "08:00",
       end: "10:00",
       venue: "LT2",
-      weeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
     });
+    expect(dto.lessons[0].dates).toHaveLength(14);
+    expect(dto.lessons[0].dates?.[0]).toBe("2027-01-12");
   });
 
   it("maps all lesson types and weekdays; classNo comparison is case-insensitive", () => {
@@ -447,5 +454,131 @@ describe("mapNusmodsModule", () => {
     const snapshot = JSON.stringify(CS2040S_JSON);
     mapNusmodsModule(CS2040S_JSON, 2, { Lecture: "1", Tutorial: "05" });
     expect(JSON.stringify(CS2040S_JSON)).toBe(snapshot);
+  });
+});
+
+const entry = (lessonType: string, classNo: string, day = "Monday", startTime = "1000") => ({
+  lessonType,
+  classNo,
+  day,
+  startTime,
+  endTime: "2000",
+  venue: "X",
+  weeks: [1],
+});
+
+function mapShare(timetable: unknown[], query: string) {
+  const parsed = parseNusmodsShareUrl(`https://nusmods.com/timetable/sem-2/share?XX1000=${query}`);
+  const json = { moduleCode: "XX1000", semesterData: [{ semester: 2, timetable }] };
+  return mapNusmodsModule(json, 2, parsed!.selections.XX1000).lessons;
+}
+
+describe("share link lesson types and bracketed values", () => {
+  it("keeps packaged, design and numbered types, including TUT alongside TUT2", () => {
+    const timetable = [
+      entry("Design Lecture", "1"),
+      entry("Packaged Laboratory", "2"),
+      entry("Packaged Lecture", "3"),
+      entry("Packaged Tutorial", "4"),
+      entry("Tutorial", "5"),
+      entry("Tutorial Type 2", "6"),
+      entry("Tutorial Type 3", "7"),
+    ];
+    const lessons = mapShare(timetable, "DLEC:1,PLAB:2,PLEC:3,PTUT:4,TUT:5,TUT2:6,TUT3:7");
+    expect(lessons.map((l) => l.classNo)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+  });
+
+  it("reads bracketed numbers as timetable indexes of the same lesson type", () => {
+    const timetable = [entry("Lecture", "2"), entry("Tutorial", "09"), entry("Tutorial", "1")];
+    expect(mapShare(timetable, "LEC:(0);TUT:(1)").map((l) => l.classNo)).toEqual(["2", "09"]);
+    expect(mapShare(timetable, "TUT:(0,2)").map((l) => l.classNo)).toEqual(["1"]);
+  });
+
+  it("matches bracketed lesson details on class number, day and start", () => {
+    const timetable = [
+      entry("Laboratory", "2", "Tuesday", "1600"),
+      entry("Laboratory", "2", "Friday", "1600"),
+      entry("Laboratory", "3", "Thursday", "0900"),
+    ];
+    const lessons = mapShare(timetable, "LAB:(2|TUE|1600|1800|AS6-0421|3_4_5,3|THU|0900|1000|X|1)");
+    expect(lessons.map((l) => [l.classNo, l.day])).toEqual([
+      ["2", 2],
+      ["3", 4],
+    ]);
+  });
+});
+
+const sem: Semester = {
+  id: "s",
+  name: "AY26/27 Sem 2",
+  school: "NUS",
+  startDate: "2027-01-11",
+  teachingWeeks: 13,
+  recessAfterWeek: 6,
+  hasReadingWeek: true,
+  examWeeks: 2,
+  createdAt: "2026-12-01T00:00:00+08:00",
+};
+
+describe("date-range weeks", () => {
+  const lessonsFor = (weeks: unknown) =>
+    mapShare([{ ...entry("Lecture", "1", "Tuesday"), weeks }], "LEC:1")[0];
+
+  it("converts ranges to teaching weeks, skipping recess", () => {
+    const fortnightly = lessonsFor({ start: "2027-01-19", end: "2027-03-16", weekInterval: 2 });
+    expect(lessonWeeks(fortnightly, sem)).toEqual([2, 4, 6, 7, 9]);
+    const listed = lessonsFor({ start: "2027-01-19", end: "2027-04-13", weeks: [1, 3] });
+    expect(lessonWeeks(listed, sem)).toEqual([2, 4]);
+  });
+
+  it("defaults malformed weeks to 1..13", () => {
+    expect(lessonWeeks(lessonsFor({ start: "soon" }), sem)).toHaveLength(13);
+  });
+});
+
+describe("re-import", () => {
+  const slot: ClassSlot = {
+    id: "slot-1",
+    semesterId: "s",
+    moduleId: "m",
+    lessonType: "Tutorial",
+    classNo: "05",
+    day: 3,
+    start: "09:00",
+    end: "10:00",
+    venue: "A",
+    weeks: [1],
+    source: "nusmods",
+    createdAt: "2027-01-01T00:00:00+08:00",
+  };
+  const lesson: NusmodsLessonDTO = {
+    moduleCode: "XX1000",
+    lessonType: "Tutorial",
+    classNo: "05",
+    day: 3,
+    start: "09:00",
+    end: "11:00",
+    venue: "B",
+    weeks: [1, 2],
+  };
+
+  it("keeps a slot matched on type, class, day and start", () => {
+    const moved = { ...lesson, day: 4 as const };
+    expect(matchSlots([slot], [lesson, moved])).toEqual({
+      matched: [{ slot, lesson }],
+      added: [moved],
+      removed: [],
+    });
+    expect(matchSlots([slot], [moved]).removed).toEqual([slot]);
+  });
+
+  it("sees rules that already cover a slot", () => {
+    const rule = (patch: Partial<AutomationRule>) =>
+      ({ semesterId: "s", moduleId: "m", kind: "lecture", days: [4], classSlotId: "other", ...patch }) as AutomationRule;
+    expect(slotHasRule([rule({ classSlotId: "slot-1", kind: "quiz" })], slot, "tutorial", 3)).toBe(true);
+    expect(slotHasRule([rule({ classSlotId: null })], slot, "lecture", 2)).toBe(true);
+    expect(slotHasRule([rule({})], slot, "lecture", 4)).toBe(true);
+    expect(slotHasRule([rule({})], slot, "lecture", 2)).toBe(false);
+    expect(slotHasRule([rule({ kind: "tutorial", days: [3] })], slot, "tutorial", 3)).toBe(false);
   });
 });

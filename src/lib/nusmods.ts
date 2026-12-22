@@ -1,10 +1,17 @@
 // Pure NUSMods parsing: share URLs and API v2 module payloads.
 
+import { getAcademicWeek } from "@/lib/academic";
+import { addDays, isoWeekday, parseISODate, toISODate } from "@/lib/dates";
 import type {
+  AutomationRule,
+  ClassSlot,
   HHmm,
+  ISODate,
   LessonType,
   NusmodsLessonDTO,
   NusmodsModuleDTO,
+  Semester,
+  TaskKind,
   Weekday,
 } from "@/lib/types";
 
@@ -15,8 +22,10 @@ export const ABBR_TO_LESSON_TYPE: Record<string, LessonType> = {
   PLEC: "Lecture",
   TUT: "Tutorial",
   TUT2: "Tutorial",
+  TUT3: "Tutorial",
   PTUT: "Tutorial",
   LAB: "Lab",
+  PLAB: "Lab",
   REC: "Recitation",
   SEC: "Sectional Teaching",
   SEM: "Seminar",
@@ -36,13 +45,38 @@ const LESSON_TYPE_BY_LOWER: Record<string, LessonType> = {
   other: "Other",
 };
 
+/** NUSMods full lesson type names (lower case) to share link abbreviations. */
+const ABBR_BY_NAME: Record<string, string> = {
+  "design lecture": "DLEC",
+  laboratory: "LAB",
+  lecture: "LEC",
+  "packaged laboratory": "PLAB",
+  "packaged lecture": "PLEC",
+  "packaged tutorial": "PTUT",
+  recitation: "REC",
+  "sectional teaching": "SEC",
+  "seminar-style module class": "SEM",
+  tutorial: "TUT",
+  "tutorial type 2": "TUT2",
+  "tutorial type 3": "TUT3",
+  workshop: "WS",
+};
+
+function toAbbr(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const upper = raw.trim().toUpperCase();
+  if (upper in ABBR_TO_LESSON_TYPE) return upper;
+  return ABBR_BY_NAME[raw.trim().toLowerCase()] ?? null;
+}
+
 function resolveLessonType(raw: unknown): LessonType | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const full = LESSON_TYPE_BY_LOWER[trimmed.toLowerCase()];
   if (full) return full;
-  return ABBR_TO_LESSON_TYPE[trimmed.toUpperCase()] ?? null;
+  const abbr = toAbbr(trimmed);
+  return abbr ? ABBR_TO_LESSON_TYPE[abbr] : null;
 }
 
 function toLessonType(raw: unknown): LessonType {
@@ -58,13 +92,15 @@ const SEMESTER_PATH_TO_NO: Record<string, number> = {
 
 export interface ParsedNusmodsShareUrl {
   semester: number;
+  /** Module code -> lesson type abbreviation -> class number, or a "(...)" value. */
   selections: Record<string, Record<string, string>>;
 }
 
 /**
  * Parses a NUSMods timetable share URL such as
  * `https://nusmods.com/timetable/sem-2/share?CS2040S=LEC:1,TUT:05&ES2660=SEC:G04`.
- * Accepts both `,` and `;` separators and strips `(...)` around class numbers.
+ * Accepts both `,` and `;` separators. Bracketed values (lesson indexes or
+ * details) are kept as they are for `mapNusmodsModule` to resolve.
  * Parameters whose value has no `:` (e.g. `hidden=`, `ta=`) are ignored.
  */
 export function parseNusmodsShareUrl(url: string): ParsedNusmodsShareUrl | null {
@@ -95,23 +131,22 @@ export function parseNusmodsShareUrl(url: string): ParsedNusmodsShareUrl | null 
     if (!code) return;
 
     const moduleSelection: Record<string, string> = {};
-    for (const part of value.split(/[,;]/)) {
+    // Separators inside brackets belong to the value.
+    for (const part of value.split(/[,;](?![^()]*\))/)) {
       const piece = part.trim();
       if (!piece) continue;
       const colon = piece.indexOf(":");
       if (colon <= 0) continue;
 
       const abbr = piece.slice(0, colon).trim().toUpperCase();
-      const classNo = piece
-        .slice(colon + 1)
-        .replace(/[()]/g, "")
-        .trim();
-      if (!abbr || !classNo) continue;
+      let classNo = piece.slice(colon + 1).trim();
+      const bracketed = classNo.startsWith("(") && classNo.endsWith(")");
+      if (!bracketed) classNo = classNo.replace(/[()]/g, "").trim();
+      if (!classNo || classNo === "()") continue;
 
-      const lessonType = ABBR_TO_LESSON_TYPE[abbr];
-      if (!lessonType) continue;
-      if (!(lessonType in moduleSelection)) {
-        moduleSelection[lessonType] = classNo;
+      if (!(abbr in ABBR_TO_LESSON_TYPE)) continue;
+      if (!(abbr in moduleSelection)) {
+        moduleSelection[abbr] = classNo;
       }
     }
 
@@ -185,13 +220,11 @@ function toWeekday(raw: unknown): Weekday | null {
   return DAY_BY_NAME[raw.trim().toLowerCase()] ?? null;
 }
 
-function toWeeks(raw: unknown): number[] {
-  if (!Array.isArray(raw)) {
-    // Date-range objects (or missing weeks) default to all 13 teaching weeks.
-    return Array.from({ length: 13 }, (_, i) => i + 1);
-  }
+const ALL_WEEKS = Array.from({ length: 13 }, (_, i) => i + 1);
+
+function toWeekNumbers(values: unknown[]): number[] {
   const weeks = new Set<number>();
-  for (const value of raw) {
+  for (const value of values) {
     const n =
       typeof value === "number"
         ? value
@@ -201,6 +234,89 @@ function toWeeks(raw: unknown): number[] {
     if (Number.isInteger(n) && n >= 1) weeks.add(n);
   }
   return Array.from(weeks).sort((a, b) => a - b);
+}
+
+/** Class dates for a `{ start, end, weekInterval?, weeks? }` range; [] if malformed. */
+function rangeDates(raw: unknown, day: Weekday): ISODate[] {
+  const range = asRecord(raw);
+  if (!range || typeof range.start !== "string" || typeof range.end !== "string") return [];
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(range.start) || !iso.test(range.end)) return [];
+
+  const start = parseISODate(range.start);
+  const first = addDays(start, (day - isoWeekday(start) + 7) % 7);
+  const offsets = Array.isArray(range.weeks) ? toWeekNumbers(range.weeks).map((w) => w - 1) : [];
+  if (offsets.length === 0) {
+    const step = Math.max(1, Math.floor(toNumberOrNull(range.weekInterval) ?? 1));
+    // A year is plenty; guards against a nonsense end date.
+    for (let week = 0; week < 53 && toISODate(addDays(first, week * 7)) <= range.end; week += step) {
+      offsets.push(week);
+    }
+  }
+  return offsets.map((week) => toISODate(addDays(first, week * 7)));
+}
+
+/** Teaching weeks a lesson runs in `sem`. */
+export function lessonWeeks(lesson: NusmodsLessonDTO, sem: Semester): number[] {
+  if (!lesson.dates) return lesson.weeks;
+  const weeks = new Set<number>();
+  for (const date of lesson.dates) {
+    const academic = getAcademicWeek(sem, parseISODate(date));
+    if (academic.kind === "teaching") weeks.add(academic.week);
+  }
+  return Array.from(weeks).sort((a, b) => a - b);
+}
+
+/** Pairs re-imported lessons with the class slots they replace, so those keep their id. */
+export function matchSlots(
+  previous: ClassSlot[],
+  lessons: NusmodsLessonDTO[],
+): {
+  matched: Array<{ slot: ClassSlot; lesson: NusmodsLessonDTO }>;
+  added: NusmodsLessonDTO[];
+  removed: ClassSlot[];
+} {
+  const left = [...previous];
+  const matched: Array<{ slot: ClassSlot; lesson: NusmodsLessonDTO }> = [];
+  const added: NusmodsLessonDTO[] = [];
+  for (const lesson of lessons) {
+    const same = left.filter(
+      (slot) =>
+        slot.lessonType === lesson.lessonType &&
+        slot.classNo === lesson.classNo &&
+        slot.day === lesson.day &&
+        slot.start === lesson.start,
+    );
+    const slot = same.find((s) => s.end === lesson.end && s.venue === lesson.venue) ?? same[0];
+    if (!slot) {
+      added.push(lesson);
+      continue;
+    }
+    left.splice(left.indexOf(slot), 1);
+    matched.push({ slot, lesson });
+  }
+  return { matched, added, removed: left };
+}
+
+/**
+ * True when an existing rule already does the job of the default rule of `kind`
+ * due on `day` for this slot, so a re-import must not add another.
+ */
+export function slotHasRule(
+  rules: AutomationRule[],
+  slot: ClassSlot,
+  kind: TaskKind,
+  day: Weekday,
+): boolean {
+  return rules.some(
+    (rule) =>
+      rule.classSlotId === slot.id ||
+      (rule.semesterId === slot.semesterId &&
+        rule.moduleId === slot.moduleId &&
+        rule.kind === kind &&
+        // Lecture rules can cover several slots; rules without a slot cover the module.
+        (rule.classSlotId == null || (kind === "lecture" && rule.days.includes(day)))),
+  );
 }
 
 function classNoMatches(a: unknown, b: unknown): boolean {
@@ -216,7 +332,8 @@ function classNoMatches(a: unknown, b: unknown): boolean {
 
 /**
  * Maps a NUSMods API v2 module JSON payload to our DTO, keeping only the
- * timetable entries matching the selected class number per lesson type.
+ * timetable entries matching the selection per lesson type: a class number, or
+ * "(...)" holding timetable indexes or `classNo|day|start|...` details.
  */
 export function mapNusmodsModule(
   json: unknown,
@@ -230,12 +347,12 @@ export function mapNusmodsModule(
   const title = typeof root.title === "string" ? root.title.trim() : "";
   const credits = toNumberOrNull(root.moduleCredit);
 
-  const desired = new Map<LessonType, string>();
+  const desired = new Map<string, string>();
   for (const [key, value] of Object.entries(selection ?? {})) {
     if (typeof value !== "string") continue;
-    const lessonType = resolveLessonType(key);
-    if (!lessonType) continue;
-    desired.set(lessonType, value);
+    const type = toAbbr(key) ?? resolveLessonType(key);
+    if (!type) continue;
+    desired.set(type, value);
   }
 
   const semesterData = Array.isArray(root.semesterData) ? root.semesterData : [];
@@ -250,14 +367,13 @@ export function mapNusmodsModule(
   }
 
   const lessons: NusmodsLessonDTO[] = [];
-  for (const rawEntry of timetable) {
+  for (const [index, rawEntry] of timetable.entries()) {
     const entry = asRecord(rawEntry);
     if (!entry) continue;
 
     const lessonType = toLessonType(entry.lessonType);
-    const selectedClassNo = desired.get(lessonType);
-    if (selectedClassNo === undefined) continue;
-    if (!classNoMatches(entry.classNo, selectedClassNo)) continue;
+    const selected = desired.get(toAbbr(entry.lessonType) ?? "") ?? desired.get(lessonType);
+    if (selected === undefined) continue;
 
     const day = toWeekday(entry.day);
     if (day === null) continue;
@@ -265,11 +381,26 @@ export function mapNusmodsModule(
     const end = formatHHmm(entry.endTime);
     if (!start || !end) continue;
 
+    const bracketed = /^\((.*)\)$/.exec(selected);
+    const wanted = bracketed
+      ? bracketed[1].split(",").some((item) => {
+          const [first, onDay, at] = item.trim().split("|");
+          if (at === undefined && /^\d+$/.test(first)) return Number(first) === index;
+          return (
+            classNoMatches(entry.classNo, first) &&
+            (onDay === undefined || toWeekday(onDay) === day) &&
+            (at === undefined || formatHHmm(at) === start)
+          );
+        })
+      : classNoMatches(entry.classNo, selected);
+    if (!wanted) continue;
+
     const classNo =
       typeof entry.classNo === "string" || typeof entry.classNo === "number"
         ? String(entry.classNo).trim()
         : "";
 
+    const dates = rangeDates(entry.weeks, day);
     lessons.push({
       moduleCode: code,
       lessonType,
@@ -278,7 +409,8 @@ export function mapNusmodsModule(
       start,
       end,
       venue: typeof entry.venue === "string" ? entry.venue : "",
-      weeks: toWeeks(entry.weeks),
+      weeks: Array.isArray(entry.weeks) ? toWeekNumbers(entry.weeks) : [...ALL_WEEKS],
+      ...(dates.length > 0 ? { dates } : {}),
     });
   }
 
