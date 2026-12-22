@@ -96,7 +96,8 @@ export function formToSemesterInput(form: SemesterFormValue): NewSemester {
     recessAfterWeek: form.recessAfterWeek,
     hasReadingWeek: form.hasReadingWeek,
     examWeeks: form.examWeeks,
-    acadYear: isNus && acadYear ? acadYear : undefined,
+    // "" rather than undefined, which updates skip, so clearing the field sticks.
+    acadYear: isNus ? acadYear : undefined,
     semesterNo: isNus ? form.semesterNo : undefined,
   };
 }
@@ -412,18 +413,7 @@ export function SemesterForm({
                 min={1}
                 max={30}
                 value={value.teachingWeeks}
-                onChange={(next) => {
-                  const safeWeeks = next === null ? 0 : next;
-                  const maxRecess = Math.max(0, safeWeeks - 1);
-                  onChange({
-                    ...value,
-                    teachingWeeks: safeWeeks,
-                    recessAfterWeek:
-                      value.recessAfterWeek > maxRecess
-                        ? maxRecess
-                        : value.recessAfterWeek,
-                  });
-                }}
+                onChange={(next) => onChange({ ...value, teachingWeeks: next ?? 0 })}
                 invalid={Boolean(errors.teachingWeeks)}
                 className="num"
               />
