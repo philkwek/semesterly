@@ -167,7 +167,18 @@ function TasksView() {
   );
   const matchesUrl = queryKey === viewState.query || queryKey === viewState.baseQuery;
   const view = matchesUrl ? viewState : viewStateForUrl(searchParams, queryKey);
-  const filters = view.filters;
+  // A saved module filter can name one that is archived, deleted or from another
+  // semester. It has no chip to turn it off, so leave it out.
+  const filters = useMemo(
+    () =>
+      ready
+        ? {
+            ...view.filters,
+            moduleIds: view.filters.moduleIds.filter((id) => modules.some((mod) => mod.id === id)),
+          }
+        : view.filters,
+    [modules, ready, view.filters],
+  );
   const restoredQuery = view.fromPrefs ? view.query : null;
 
   useEffect(() => {
