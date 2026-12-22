@@ -58,7 +58,7 @@ function asValidDate(value: string | null | undefined): Date | null {
 /**
  * Builds the calendar items that fall inside the inclusive calendar-day range
  * `[from, to]`:
- * - tasks whose due date is in range (range tasks start at `task.start` and end at `due`)
+ * - tasks with a due date whose start day (due day without `task.start`) is in range
  * - class slots expanded into one item per teaching week whose date is in range
  *
  * Items are sorted by start time (ties broken by id, so classes precede tasks).
@@ -79,11 +79,11 @@ export function buildCalendarItems({
   for (const task of tasks) {
     const due = asValidDate(task.due);
     if (!due) continue;
-    const dueDay = startOfDay(due);
-    if (dueDay.getTime() < fromDay.getTime() || dueDay.getTime() > toDay.getTime()) continue;
-
     const taskStart = asValidDate(task.start);
     const start = taskStart ?? due;
+    const startDay = startOfDay(start);
+    if (startDay.getTime() < fromDay.getTime() || startDay.getTime() > toDay.getTime()) continue;
+
     items.push({
       id: `task:${task.id}`,
       kind: "task",

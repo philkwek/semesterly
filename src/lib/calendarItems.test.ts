@@ -584,3 +584,20 @@ describe("visibleWeekDays with Sunday week start", () => {
     ]);
   });
 });
+
+describe("buildCalendarItems — overnight events", () => {
+  it("shows an event in the week it starts", () => {
+    const event = makeTask({
+      start: "2027-01-17T22:00:00+08:00",
+      due: "2027-01-18T01:00:00+08:00",
+    });
+    const items = buildCalendarItems({
+      tasks: [event],
+      slots: [],
+      semester: nus,
+      from: parseISODate("2027-01-11"),
+      to: parseISODate("2027-01-17"),
+    });
+    expect(items).toHaveLength(1);
+  });
+});
