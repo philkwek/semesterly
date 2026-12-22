@@ -80,6 +80,7 @@ export function useTaskActions(): TaskActions {
         allDay: task.allDay,
         start: task.start ?? null,
         focusDate: null,
+        reminder: task.reminder ?? null,
         subtasks: task.subtasks.map((subtask) => ({
           id: newId(),
           title: subtask.title,

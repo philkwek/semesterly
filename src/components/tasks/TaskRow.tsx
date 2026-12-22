@@ -19,7 +19,7 @@ import { Menu, ModuleBadge, STATUS_LABEL, StatusCheckbox } from "@/components/ui
 import type { MenuItem } from "@/components/ui";
 import { useNow } from "@/hooks/useSemester";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
-import { formatDue, toISODate } from "@/lib/dates";
+import { formatDue, formatShortDateWithDay, toISODate } from "@/lib/dates";
 import type { Module, Task } from "@/lib/types";
 import { useTaskActions } from "./useTaskActions";
 
@@ -188,7 +188,7 @@ export const TaskRow = memo(function TaskRow({
                       : "text-text-muted",
               )}
             >
-              {formatDue(task.due, now)}
+              {isDone ? formatShortDateWithDay(new Date(task.due)) : formatDue(task.due, now)}
             </span>
           )}
 

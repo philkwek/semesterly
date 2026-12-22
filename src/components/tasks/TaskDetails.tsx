@@ -15,7 +15,7 @@ import type { SelectOption } from "@/components/ui";
 import { useCreateNote } from "@/components/notes/useCreateNote";
 import { useData } from "@/data/provider";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
-import { formatDue, formatShortDate } from "@/lib/dates";
+import { formatDue, formatShortDate, formatShortDateWithDay } from "@/lib/dates";
 import { linkTask, noteTitle, notesForTask, unlinkTask } from "@/lib/notes";
 import type {
   AutomationRule,
@@ -52,6 +52,7 @@ function dueLabel(task: Task, now: Date): string | null {
   const parsed = new Date(task.due);
   if (Number.isNaN(parsed.getTime())) return task.due;
   if (task.allDay) return `${formatShortDate(parsed)} · All day`;
+  if (task.status === "done") return formatShortDateWithDay(parsed);
   return formatDue(task.due, now);
 }
 
