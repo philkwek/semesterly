@@ -17,7 +17,6 @@ import {
   academicWeekCode,
   buildCalendarItems,
   itemsByDay,
-  type CalendarItem,
 } from "@/lib/calendarItems";
 import { moduleColor } from "@/lib/colors";
 import {

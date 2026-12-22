@@ -95,6 +95,18 @@ describe("similarTasksFor", () => {
     expect(similarTasksFor(item, matcher, byId([aiTask]))).toEqual([]);
   });
 
+  it("drops the AI match when the task is in another module", () => {
+    const aiTask = makeTask({ id: "ai", title: "Dijkstra assignment", moduleId: "mod-2" });
+    const matcher = createTaskMatcher<Task>([]);
+    const item = makeItem({
+      title: "Graph algorithms homework",
+      moduleId: "mod-1",
+      similar: { key: "k", taskId: "ai" },
+    });
+
+    expect(similarTasksFor(item, matcher, byId([aiTask]))).toEqual([]);
+  });
+
   it("drops the AI match when the numbers in the titles conflict", () => {
     const aiTask = makeTask({ id: "ai", title: "Problem Set 4" });
     const matcher = createTaskMatcher<Task>([]);

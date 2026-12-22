@@ -38,6 +38,9 @@ export function similarTasksFor(
   if (!taskId) return [];
   const task = tasksById.get(taskId);
   if (!task || task.semesterId !== item.semesterId) return [];
+  if (item.moduleId !== null && task.moduleId !== null && item.moduleId !== task.moduleId) {
+    return [];
+  }
   if (numbersConflict(item.title, task.title)) return [];
   return [task];
 }

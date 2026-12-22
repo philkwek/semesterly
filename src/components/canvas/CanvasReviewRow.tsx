@@ -10,8 +10,15 @@ import {
   Plus,
   Tag,
   X,
-  type LucideIcon,
 } from "lucide-react";
+import {
+  GHOST_CONTROL_CLASS,
+  KIND_OPTIONS,
+  PRIORITY_OPTIONS,
+  PropertyRow,
+  parseDueValue,
+  type PriorityValue,
+} from "@/components/tasks/TaskEditor";
 import {
   Badge,
   Button,
@@ -24,7 +31,7 @@ import {
   TimePicker,
 } from "@/components/ui";
 import type { SelectOption } from "@/components/ui";
-import { KIND_META, PRIORITY_META } from "@/lib/colors";
+import { KIND_META } from "@/lib/colors";
 import { notesFromCanvas } from "@/lib/canvasPending";
 import { combineDateTime, formatDue, formatShortDate, formatShortDateWithDay } from "@/lib/dates";
 import type {
@@ -36,56 +43,6 @@ import type {
   TaskKind,
 } from "@/lib/types";
 import type { ReviewEntry } from "./canvasReview";
-
-const TASK_KINDS = Object.keys(KIND_META) as TaskKind[];
-const PRIORITIES: Priority[] = [1, 2, 3, 4];
-
-const KIND_OPTIONS: SelectOption<TaskKind>[] = TASK_KINDS.map((taskKind) => {
-  const meta = KIND_META[taskKind];
-  const Icon = meta.icon;
-  return {
-    value: taskKind,
-    label: meta.label,
-    icon: <Icon className="h-3.5 w-3.5" aria-hidden="true" />,
-  };
-});
-
-type PriorityValue = "1" | "2" | "3" | "4";
-
-function flagClass(priority: Priority): string {
-  if (priority === 1) return "text-danger";
-  if (priority === 2) return "text-warning";
-  return "opacity-50";
-}
-
-const PRIORITY_OPTIONS: SelectOption<PriorityValue>[] = PRIORITIES.map((priority) => ({
-  value: String(priority) as PriorityValue,
-  label: PRIORITY_META[priority].label,
-  icon: (
-    <Flag
-      className={clsx("h-3.5 w-3.5", flagClass(priority))}
-      fill="currentColor"
-      aria-hidden="true"
-    />
-  ),
-}));
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** Splits a stored due value into local date/time input values. */
-function parseDueValue(due: string | null | undefined): { date: string; time: string } {
-  if (!due) return { date: "", time: "" };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(due)) return { date: due, time: "23:59" };
-  const parsed = new Date(due);
-  if (Number.isNaN(parsed.getTime())) return { date: "", time: "" };
-  const date = `${parsed.getFullYear()}-${pad2(parsed.getMonth() + 1)}-${pad2(parsed.getDate())}`;
-  return {
-    date,
-    time: `${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}`,
-  };
-}
 
 /** Short due label used in rows. Finished work gets a plain date, so it never reads as overdue. */
 function formatDueLabel(
@@ -100,28 +57,6 @@ function formatDueLabel(
   if (finished) return formatShortDateWithDay(parsed);
   if (allDay) return `${formatShortDate(parsed)} · All day`;
   return formatDue(due, now);
-}
-
-const GHOST_CONTROL_CLASS = "h-11 min-w-0 max-w-full sm:h-9";
-
-interface PropertyRowProps {
-  icon: LucideIcon;
-  label: string;
-  children: React.ReactNode;
-}
-
-function PropertyRow({ icon: Icon, label, children }: PropertyRowProps) {
-  return (
-    <div className="flex min-h-[44px] items-center gap-3 px-4 py-2">
-      <div className="flex w-[7rem] shrink-0 items-center gap-2 text-[13px] text-text-muted">
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">{label}</span>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
-        {children}
-      </div>
-    </div>
-  );
 }
 
 export type CanvasPendingPatch = Partial<

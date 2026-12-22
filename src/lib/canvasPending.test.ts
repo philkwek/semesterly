@@ -170,6 +170,17 @@ describe("editPending", () => {
     expect(titleEdit.userEdited).toEqual(["title"]);
     expect(titleEdit).not.toHaveProperty("similar");
   });
+
+  it("clears start when due or allDay changes on an event", () => {
+    const item = makePending({
+      kind: "event",
+      start: "2027-01-20T14:00:00.000Z",
+      due: "2027-01-20T16:00:00.000Z",
+    });
+    const moved = editPending(item, { due: "2027-01-25T16:00:00.000Z" }, NOW_ISO);
+    expect(moved).not.toHaveProperty("start");
+    expect(editPending(item, { title: "Renamed" }, NOW_ISO).start).toBe(item.start);
+  });
 });
 
 describe("mergeIntoTask", () => {
@@ -233,6 +244,16 @@ describe("mergeIntoTask", () => {
     const task = makeTask({ canvasRefs: [item.ref] });
     expect(mergeIntoTask(task, item, NOW_ISO).canvasRefs).toEqual([item.ref]);
   });
+
+  it("marks an open task done when the merged Canvas item is already submitted", () => {
+    const item = makePending({ submitted: true });
+    const merged = mergeIntoTask(makeTask({ status: "todo" }), item, NOW_ISO);
+    expect(merged.status).toBe("done");
+    expect(merged.completedAt).toBe(NOW_ISO);
+
+    const alreadyDone = makeTask({ status: "done", completedAt: "2027-01-01T00:00:00.000Z" });
+    expect(mergeIntoTask(alreadyDone, item, NOW_ISO).completedAt).toBe(alreadyDone.completedAt);
+  });
 });
 
 describe("removeFilledDetails", () => {
@@ -289,6 +310,24 @@ describe("removeFilledDetails", () => {
     const before = makeTask({ notes: item.notes, due: item.due, moduleId: item.moduleId });
     const merged = mergeIntoTask(before, item, NOW_ISO);
     expect(removeFilledDetails(merged, before, item)).toBe(merged);
+  });
+
+  it("reopens a task that was only marked done by merging a submitted item", () => {
+    const submitted = makePending({ submitted: true });
+    const before = makeTask({
+      moduleId: submitted.moduleId,
+      due: submitted.due,
+      status: "doing",
+    });
+    const merged = mergeIntoTask(before, submitted, NOW_ISO);
+    expect(merged.status).toBe("done");
+
+    const undone = removeFilledDetails(merged, before, submitted);
+    expect(undone.status).toBe("doing");
+    expect(undone).not.toHaveProperty("completedAt");
+
+    const reopenedByUser = { ...merged, status: "todo" as const, completedAt: null };
+    expect(removeFilledDetails(reopenedByUser, before, submitted).status).toBe("todo");
   });
 });
 

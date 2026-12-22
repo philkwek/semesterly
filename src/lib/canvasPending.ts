@@ -66,6 +66,7 @@ export function editPending(
   if (edited.length === 0) return item;
   next.userEdited = [...new Set([...(item.userEdited ?? []), ...edited])];
   next.updatedAt = nowIso;
+  if (edited.includes("due")) delete next.start;
   // The AI compared the old values.
   if (edited.some((field) => field !== "priority")) delete next.similar;
   return next;
@@ -103,6 +104,10 @@ export function mergeIntoTask(task: Task, item: CanvasPendingItem, nowIso: strin
       if (item.start !== undefined) next.start = item.start;
     }
   }
+  if (item.submitted && task.status !== "done") {
+    next.status = "done";
+    next.completedAt = nowIso;
+  }
   return next;
 }
 
@@ -116,7 +121,8 @@ export function removeFilledDetails(task: Task, before: Task, item: CanvasPendin
     if (field === "notes") return task.notes === notesFromCanvas(item);
     return task.moduleId === item.moduleId;
   });
-  if (removed.length === 0) return task;
+  const undoDone = item.submitted && before.status !== "done" && task.status === "done";
+  if (removed.length === 0 && !undoDone) return task;
 
   const next: Task = { ...task };
   for (const field of removed) {
@@ -128,6 +134,11 @@ export function removeFilledDetails(task: Task, before: Task, item: CanvasPendin
       if (before.start !== undefined) next.start = before.start;
       else delete next.start;
     }
+  }
+  if (undoDone) {
+    next.status = before.status;
+    if (before.completedAt !== undefined) next.completedAt = before.completedAt;
+    else delete next.completedAt;
   }
   // The merge marked these as edited on Canvas and automation tasks.
   const userEdited = (task.userEdited ?? []).filter(

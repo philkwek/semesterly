@@ -238,6 +238,10 @@ function refreshPending(
     "courseId", "title", "moduleId", "kind", "notes", "submitted", "due", "allDay", "start",
   ] as const;
   if (keys.every((key) => (prev[key] ?? null) === (next[key] ?? null))) return null;
+  const matchKeys = ["title", "moduleId", "kind", "due", "allDay", "start"] as const;
+  if (matchKeys.some((key) => (prev[key] ?? null) !== (next[key] ?? null))) {
+    delete next.similar;
+  }
   next.updatedAt = nowIso;
   return next;
 }

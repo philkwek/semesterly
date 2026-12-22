@@ -800,6 +800,30 @@ describe("mergeCanvas: pending list and linked tasks", () => {
     expect(notesFromCanvas(refreshed)).toBe("- Solve all questions.");
   });
 
+  it("clears a stored AI similar match when Canvas changes matching fields", () => {
+    const first = mergeCanvas(makeResponse(), baseCtx());
+    const item = first.pendingUpsert.find((p) => p.ref === "canvas:assignment:1001");
+    if (!item) throw new Error("pending item not found");
+    const similar = { key: "k", taskId: "task-1" };
+    const pending = first.pendingUpsert.map((p) => (p.ref === item.ref ? { ...p, similar } : p));
+
+    const remapped = mergeCanvas(
+      makeResponse(),
+      baseCtx([], { pending, courseMap: { "101": "mod-ma1521" } }),
+    );
+    const refreshed = remapped.pendingUpsert.find((p) => p.ref === item.ref);
+    expect(refreshed?.moduleId).toBe("mod-ma1521");
+    expect(refreshed).not.toHaveProperty("similar");
+
+    const notesOnly = mergeCanvas(
+      makeResponse({
+        assignments: [{ ...assignments[0], description: "Different text" }, ...assignments.slice(1)],
+      }),
+      baseCtx([], { pending }),
+    );
+    expect(notesOnly.pendingUpsert.find((p) => p.ref === item.ref)?.similar).toEqual(similar);
+  });
+
   it("does not suggest a dismissed ref again and removes a stale pending item", () => {
     const excludedRefs = ["canvas:assignment:1001"];
     const fresh = mergeCanvas(makeResponse(), baseCtx([], { excludedRefs }));
