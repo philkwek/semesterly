@@ -160,7 +160,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       {/* ---------- Desktop sidebar ---------- */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r-[0.5px] border-hairline bg-bg-subtle px-3 pb-4 pt-5 lg:flex">
+      {/* layoutScroll on the fixed bars makes motion measure the highlight
+          against the viewport, so page scroll doesn't count as movement. */}
+      <motion.aside layoutScroll className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r-[0.5px] border-hairline bg-bg-subtle px-3 pb-4 pt-5 lg:flex">
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
@@ -228,7 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mt-auto border-t-[0.5px] border-hairline pt-4 empty:hidden">
           <ShellWeekLabel />
         </div>
-      </aside>
+      </motion.aside>
 
       {/* ---------- Content ---------- */}
       <div className="flex min-h-dvh flex-col lg:pl-60">
@@ -267,7 +269,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* ---------- Mobile bottom tab bar ---------- */}
-      <nav
+      <motion.nav
+        layoutScroll
         data-mobile-chrome
         aria-label="Primary"
         className="material fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-hairline pb-safe lg:hidden"
@@ -315,7 +318,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </div>
         </LayoutGroup>
-      </nav>
+      </motion.nav>
     </div>
   );
 }
