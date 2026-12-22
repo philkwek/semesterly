@@ -340,6 +340,7 @@ Dynamic strings are shown with `{}` placeholders.
 
 **`src/app/modules/[id]/notes/[noteId]/page.tsx`**
 - Back link: `All notes`
+- Dates: `Created {date}`, `Last edited {date}` (`unknown` if unreadable)
 - Title placeholder: `Untitled note`; aria: `Note title`
 - Week select: `None`, `Week {n}`; aria: `Week`
 - Body placeholder: `Start writing…`; aria: `Note body`

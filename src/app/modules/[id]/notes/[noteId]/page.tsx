@@ -67,6 +67,12 @@ function linkedTaskDue(task: Task): string | null {
   return formatShortDate(parsed);
 }
 
+function formatNoteDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "unknown";
+  return `${formatShortDate(parsed)} ${parsed.getFullYear()}`;
+}
+
 export default function NotePage() {
   const routeParams = useParams<{ id: string; noteId: string }>();
   const rawId: string | string[] | undefined = routeParams?.id;
@@ -330,6 +336,15 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
           ariaLabel={`Actions for ${titleDraft.trim() || "Untitled note"}`}
         />
       </div>
+
+      <p className="mb-2 flex flex-wrap gap-x-3 text-xs text-text-muted">
+        <span>
+          Created <span className="num">{formatNoteDate(note.createdAt)}</span>
+        </span>
+        <span>
+          Last edited <span className="num">{formatNoteDate(note.updatedAt)}</span>
+        </span>
+      </p>
 
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-b-[0.5px] border-hairline pb-3">
         <div className="flex min-w-0 items-center gap-1.5">
