@@ -1,15 +1,28 @@
 "use client";
 
 import clsx from "clsx";
-import { ExternalLink, Flag, Link2, Repeat, Sun } from "lucide-react";
-import { Checkbox, STATUS_LABEL, StatusCheckbox } from "@/components/ui";
+import Link from "next/link";
+import { ExternalLink, Flag, Link2, Plus, Repeat, Sun } from "lucide-react";
+import {
+  Button,
+  Checkbox,
+  Select,
+  STATUS_LABEL,
+  StatusCheckbox,
+  useToast,
+} from "@/components/ui";
+import type { SelectOption } from "@/components/ui";
+import { useCreateNote } from "@/components/notes";
+import { useData } from "@/data/provider";
 import { KIND_META, PRIORITY_META } from "@/lib/colors";
 import { formatDue, formatShortDate } from "@/lib/dates";
+import { linkTask, noteTitle, notesForTask, unlinkTask } from "@/lib/notes";
 import type {
   AutomationRule,
   ID,
   ISODate,
   Module,
+  Note,
   Priority,
   Task,
   TaskStatus,
@@ -97,6 +110,8 @@ export interface TaskDetailsProps {
   onToggleSubtask: (subtaskId: ID, done: boolean) => void;
   onSetStatus: (status: TaskStatus) => void;
   onAddNotes: () => void;
+  /** Closes the task sheet, e.g. after following a linked note. */
+  onClose: () => void;
 }
 
 /** Calm read-only summary of a task, with lightweight subtask toggling. */
@@ -109,7 +124,11 @@ export function TaskDetails({
   onToggleSubtask,
   onSetStatus,
   onAddNotes,
+  onClose,
 }: TaskDetailsProps) {
+  const { notes, updateNote } = useData();
+  const { toast } = useToast();
+  const { createNote } = useCreateNote(mod);
   const kindMeta = KIND_META[task.kind];
   const KindIcon = kindMeta.icon;
   const priorityMeta = PRIORITY_META[task.priority];
@@ -118,6 +137,43 @@ export function TaskDetails({
   const hasDetails = Boolean(mod) || due !== null;
   const hasNotes = task.notes.trim() !== "";
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
+
+  const linkedNotes = notesForTask(notes, task.id);
+  const candidateNotes = mod
+    ? notes.filter(
+        (note) =>
+          note.kind === "note" &&
+          note.moduleId === mod.id &&
+          !note.taskIds.includes(task.id),
+      )
+    : [];
+  const candidateNoteOptions: SelectOption<string>[] = candidateNotes.map((note) => ({
+    value: note.id,
+    label: noteTitle(note),
+  }));
+
+  const handleNewNote = () => {
+    createNote({ title: `${task.title} Notes`, taskIds: [task.id] });
+    onClose();
+  };
+
+  const handleLinkNote = (noteId: string) => {
+    const note = notes.find((candidate) => candidate.id === noteId);
+    if (!note) return;
+    void updateNote(note.id, {
+      taskIds: linkTask(note.taskIds, task.id),
+    }).catch(() => {
+      toast({ title: "Could not link note", description: "Please try again." });
+    });
+  };
+
+  const handleUnlinkNote = (note: Note) => {
+    void updateNote(note.id, {
+      taskIds: unlinkTask(note.taskIds, task.id),
+    }).catch(() => {
+      toast({ title: "Could not unlink note", description: "Please try again." });
+    });
+  };
 
   return (
     <div className="flex flex-col gap-4 pb-1">
@@ -242,6 +298,65 @@ export function TaskDetails({
               Add notes
             </button>
           </div>
+        )}
+      </div>
+
+      <div className="surface-card flex flex-col gap-3 p-4 sm:p-5">
+        <span className="label-mono">Linked notes</span>
+        {linkedNotes.length > 0 && (
+          <ul className="flex flex-col divide-hairline">
+            {linkedNotes.map((note) => {
+              const title = noteTitle(note);
+              return (
+                <li
+                  key={note.id}
+                  className="flex min-h-[44px] items-center gap-2 py-1"
+                >
+                  <Link
+                    href={`/modules/${note.moduleId}/notes/${note.id}`}
+                    onClick={onClose}
+                    className="min-w-0 flex-1 truncate rounded-sm text-sm font-medium text-text transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  >
+                    {title}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleUnlinkNote(note)}
+                    aria-label={`Unlink ${title}`}
+                    className="pressable min-h-[36px] shrink-0 rounded-full px-2.5 text-xs font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  >
+                    Unlink
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {mod ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleNewNote}
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+            >
+              New note
+            </Button>
+            {candidateNotes.length > 0 && (
+              <Select<string>
+                ariaLabel="Link a note"
+                variant="ghost"
+                searchable
+                placeholder="Link a note"
+                value=""
+                onChange={handleLinkNote}
+                options={candidateNoteOptions}
+                className="h-9 min-w-0 max-w-full"
+              />
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-text-muted">Add a module to link notes.</p>
         )}
       </div>
     </div>

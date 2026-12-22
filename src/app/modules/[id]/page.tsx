@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import {
   Archive,
@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Sparkles,
   SquareCheck,
+  StickyNote,
   Trash2,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -38,12 +39,22 @@ import { ModuleAutomations } from "@/components/automations/ModuleAutomations";
 import { ModuleEditor } from "@/components/modules/ModuleEditor";
 import { OutlineImportSheet } from "@/components/modules/OutlineImportSheet";
 import { TimetableTab } from "@/components/modules/TimetableTab";
+import { ModuleNotepad, NotesList } from "@/components/notes";
 import { useData } from "@/data/provider";
 import { useAiAvailable } from "@/hooks/useAiAvailable";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSemester } from "@/hooks/useSemester";
 import { moduleColor } from "@/lib/colors";
+import { padId } from "@/lib/notes";
 
-type ModuleTab = "tasks" | "timetable" | "automations";
+type ModuleTab = "tasks" | "notes" | "timetable" | "automations";
+
+function parseModuleTab(value: string | null): ModuleTab {
+  if (value === "notes" || value === "timetable" || value === "automations") {
+    return value;
+  }
+  return "tasks";
+}
 
 function ModuleDetailSkeleton() {
   return (
@@ -58,7 +69,8 @@ function ModuleDetailSkeleton() {
           <Skeleton className="mt-2 h-4 w-56" />
         </div>
       </div>
-      <Skeleton className="mb-5 h-11 w-72 max-w-full rounded-xl" />
+      <Skeleton className="mb-4 h-11 w-72 max-w-full rounded-xl" />
+      <Skeleton className="mb-4 h-28 w-full rounded-2xl sm:mb-5" />
       <div className="flex flex-col gap-2">
         {Array.from({ length: 5 }).map((_, index) => (
           <Skeleton key={index} className="h-[56px] w-full rounded-2xl" />
@@ -69,23 +81,47 @@ function ModuleDetailSkeleton() {
 }
 
 export default function ModuleDetailPage() {
+  return (
+    <Suspense fallback={<ModuleDetailSkeleton />}>
+      <ModuleDetailContent />
+    </Suspense>
+  );
+}
+
+function ModuleDetailContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { ready, semester, allModules, tasks, slots, rules } = useSemester();
-  const { updateModule, deleteModule } = useData();
+  const { updateModule, deleteModule, notes } = useData();
   const { openQuickAdd } = useQuickAdd();
   const { toast } = useToast();
   const aiAvailable = useAiAvailable();
+  const isXl = useMediaQuery("(min-width: 1280px)");
 
   const rawId: string | string[] | undefined = params?.id;
   const moduleId = Array.isArray(rawId) ? rawId[0] ?? "" : rawId ?? "";
 
-  const [activeTab, setActiveTab] = useState<ModuleTab>("tasks");
+  const activeTab = parseModuleTab(searchParams.get("tab"));
+
   const [editorOpen, setEditorOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [confirm, setConfirm] = useState<"archive" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
+
+  const selectTab = (next: ModuleTab) => {
+    const nextParams = new URLSearchParams(window.location.search);
+    if (next === "tasks") nextParams.delete("tab");
+    else nextParams.set("tab", next);
+    const query = nextParams.toString();
+    window.history.replaceState(
+      null,
+      "",
+      query ? `${pathname}?${query}` : pathname,
+    );
+  };
 
   const mod = useMemo(
     () => allModules.find((candidate) => candidate.id === moduleId) ?? null,
@@ -113,6 +149,19 @@ export default function ModuleDetailPage() {
   const moduleRules = useMemo(
     () => (mod ? rules.filter((rule) => rule.moduleId === mod.id) : []),
     [mod, rules],
+  );
+  const moduleNotes = useMemo(
+    () =>
+      mod
+        ? notes.filter(
+            (note) => note.moduleId === mod.id && note.kind === "note",
+          )
+        : [],
+    [mod, notes],
+  );
+  const modulePad = useMemo(
+    () => (mod ? notes.find((note) => note.id === padId(mod.id)) ?? null : null),
+    [mod, notes],
   );
 
   if (!ready) return <ModuleDetailSkeleton />;
@@ -144,12 +193,26 @@ export default function ModuleDetailPage() {
   const openCount = moduleTasks.filter((task) => task.status !== "done").length;
   const doneCount = moduleTasks.length - openCount;
   const credits = mod.credits != null && mod.credits > 0 ? mod.credits : null;
+  const noteCount = moduleNotes.length;
+  const padHasContent = modulePad !== null && modulePad.body.trim() !== "";
+  const shownTab: ModuleTab = isXl && activeTab === "notes" ? "tasks" : activeTab;
 
-  const tabOptions: TabOption<ModuleTab>[] = [
-    { value: "tasks", label: "Tasks", icon: SquareCheck, count: moduleTasks.length },
-    { value: "timetable", label: "Timetable", icon: CalendarDays, count: moduleSlots.length },
-    { value: "automations", label: "Automations", icon: Repeat, count: moduleRules.length },
-  ];
+  const tabOptions: TabOption<ModuleTab>[] = isXl
+    ? [
+        {
+          value: "tasks",
+          label: "Tasks & notes",
+          icon: SquareCheck,
+        },
+        { value: "timetable", label: "Timetable", icon: CalendarDays, count: moduleSlots.length },
+        { value: "automations", label: "Automations", icon: Repeat, count: moduleRules.length },
+      ]
+    : [
+        { value: "tasks", label: "Tasks", icon: SquareCheck, count: moduleTasks.length },
+        { value: "notes", label: "Notes", icon: StickyNote, count: noteCount },
+        { value: "timetable", label: "Timetable", icon: CalendarDays, count: moduleSlots.length },
+        { value: "automations", label: "Automations", icon: Repeat, count: moduleRules.length },
+      ];
 
   const handleRestore = async () => {
     try {
@@ -225,6 +288,38 @@ export default function ModuleDetailPage() {
     onSelect: () => setConfirm("delete"),
   });
 
+  const tasksSection = (
+    <section className="min-w-0">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-[13px] text-text-muted">
+          {moduleTasks.length === 0 ? (
+            "No tasks yet"
+          ) : (
+            <>
+              <span className="num">{openCount}</span> open ·{" "}
+              <span className="num">{doneCount}</span> done
+            </>
+          )}
+        </p>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => openQuickAdd({ moduleId: mod.id })}
+          leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+        >
+          Add task
+        </Button>
+      </div>
+      <TaskList
+        tasks={moduleTasks}
+        groupBy="week"
+        collapseScope="module-page"
+        emptyTitle={`No tasks for ${mod.code} yet`}
+        emptyDescription="Add a task or set up an automation for weekly work."
+      />
+    </section>
+  );
+
   return (
     <>
       <Link
@@ -299,65 +394,51 @@ export default function ModuleDetailPage() {
         )}
       </div>
 
+      <div className="mb-4 sm:mb-5">
+        <ModuleNotepad key={mod.id} module={mod} />
+      </div>
+
       <Tabs<ModuleTab>
         options={tabOptions}
-        value={activeTab}
-        onChange={setActiveTab}
+        value={shownTab}
+        onChange={selectTab}
         ariaLabel="Module sections"
         className="mb-5"
       />
 
       <AnimatePresence initial={false} mode="wait">
         <motion.div
-          key={activeTab}
+          key={`${shownTab}:${isXl ? "xl" : "base"}`}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4, transition: { duration: 0.11 } }}
           transition={SPRING_SNAPPY}
         >
-          {activeTab === "tasks" && (
-            <section>
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <p className="text-[13px] text-text-muted">
-                  {moduleTasks.length === 0 ? (
-                    "No tasks yet"
-                  ) : (
-                    <>
-                      <span className="num">{openCount}</span> open ·{" "}
-                      <span className="num">{doneCount}</span> done
-                    </>
-                  )}
-                </p>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => openQuickAdd({ moduleId: mod.id })}
-                  leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-                >
-                  Add task
-                </Button>
+          {shownTab === "tasks" &&
+            (isXl ? (
+              <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-6">
+                {tasksSection}
+                <NotesList className="min-w-0" module={mod} notes={moduleNotes} />
               </div>
-              <TaskList
-                tasks={moduleTasks}
-                groupBy="week"
-                collapseScope="module-page"
-                emptyTitle={`No tasks for ${mod.code} yet`}
-                emptyDescription="Add a task or set up an automation for weekly work."
-              />
-            </section>
+            ) : (
+              tasksSection
+            ))}
+
+          {shownTab === "notes" && !isXl && (
+            <NotesList module={mod} notes={moduleNotes} />
           )}
 
-          {activeTab === "timetable" && (
+          {shownTab === "timetable" && (
             <TimetableTab
               module={mod}
               semester={semester}
               slots={moduleSlots}
               rules={moduleRules}
-              onViewAutomations={() => setActiveTab("automations")}
+              onViewAutomations={() => selectTab("automations")}
             />
           )}
 
-          {activeTab === "automations" && (
+          {shownTab === "automations" && (
             <ModuleAutomations module={mod} tasks={tasks} rules={moduleRules} />
           )}
         </motion.div>
@@ -416,14 +497,16 @@ export default function ModuleDetailPage() {
             This permanently deletes{" "}
             <span className="font-mono font-medium text-text">{mod.code}</span> together with its{" "}
             <span className="num">{moduleTasks.length}</span> task{moduleTasks.length === 1 ? "" : "s"},{" "}
-            <span className="num">{moduleRules.length}</span> automation{moduleRules.length === 1 ? "" : "s"} and{" "}
-            <span className="num">{moduleSlots.length}</span> class slot{moduleSlots.length === 1 ? "" : "s"}. This cannot be
-            undone.
+            <span className="num">{moduleRules.length}</span> automation{moduleRules.length === 1 ? "" : "s"},{" "}
+            <span className="num">{moduleSlots.length}</span> class slot{moduleSlots.length === 1 ? "" : "s"}
+            {padHasContent ? ", " : " and "}
+            <span className="num">{noteCount}</span> note{noteCount === 1 ? "" : "s"}
+            {padHasContent ? " and its notepad" : ""}. This cannot be undone.
           </p>
         ) : (
           <p className="text-sm leading-relaxed text-text-muted">
-            Archived modules are hidden from your modules list. Their tasks, timetable and
-            automations are kept, and you can restore the module at any time.
+            Archived modules are hidden from your modules list. Their tasks, timetable,
+            automations and notes are kept, and you can restore the module at any time.
           </p>
         )}
       </Sheet>

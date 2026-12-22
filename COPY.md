@@ -303,22 +303,53 @@ Dynamic strings are shown with `{}` placeholders.
 - Back link: `All modules`
 - Badge: `Archived`
 - Buttons: `Edit`, `Add task`, `Cancel`, `Delete module`, `Archive module`
-- Tabs: `Tasks`, `Timetable`, `Automations`; aria: `Module sections`
+- Tabs below 1280px: `Tasks`, `Notes`, `Timetable`, `Automations`; from 1280px: `Tasks & notes`, `Timetable`, `Automations`; aria: `Module sections`
 - Stats: `{n} credits`, `{n} open task(s)`, `{n} class(es)`, `{n} automation(s)`
 - Task summary: `No tasks yet` / `{open} open · {done} done`
 - Empty: `No tasks for {code} yet`
 - Description: `Add a task or set up an automation for weekly work.`
 - Menu: `Restore module`, `Archive module`, `Delete module`
 - Delete sheet title: `Delete {code}?`
-- Delete body: `This permanently deletes {code} together with its {n} task(s), {n} automation(s) and {n} class slot(s). This cannot be undone.`
+- Delete body: `This permanently deletes {code} together with its {n} task(s), {n} automation(s), {n} class slot(s) and {n} note(s).` When the notepad has content, the list ends `, {n} note(s) and its notepad.` `This cannot be undone.`
 - Archive sheet title: `Archive {code}?`
-- Archive body: `Archived modules are hidden from your modules list. Their tasks, timetable and automations are kept, and you can restore the module at any time.`
+- Archive body: `Archived modules are hidden from your modules list. Their tasks, timetable, automations and notes are kept, and you can restore the module at any time.`
 - Toasts:
   - `Restored · {code}`, `Could not restore module` / `Please try again.`
   - `Deleted · {code}`
   - `Archived · {code}` (action: `Undo`)
   - `Could not delete module` / `Could not archive module` + `Please try again.`
 - Menu aria: `Actions for {code}`
+
+**`src/components/notes/ModuleNotepad.tsx`**
+- Buttons: `Done`; edit icon aria: `Edit notes`
+- Clip toggle: `Show more`, `Show less`
+- Editor and empty placeholder: `Add notes`; aria: `Notepad`
+
+**`src/components/notes/NotesList.tsx`**
+- Group header: `Notes`
+- Button: `New note`
+- Search placeholder: `Search notes…`; aria: `Search notes`
+- Sort: label `Sort by:`; options `Recently edited`, `Date created`; aria: `Sort notes by`
+- Row fallback title: `Untitled note`
+- Row meta: `Week {n}`, `Edited {d MMM}` (`Created {d MMM}` when sorted by date created)
+- Row menu: `Delete`; aria: `Actions for {title}`
+- Empty: `No notes yet` / `Write down hints, checklists or exam details for this module.`
+- No results: `No notes match` / `Try another search.`
+- Toasts:
+  - `Deleted · {title}` (action: `Undo`)
+  - `Could not create note` / `Could not delete note` / `Could not restore note` + `Please try again.`
+
+**`src/app/modules/[id]/notes/[noteId]/page.tsx`**
+- Back link: `All notes`
+- Dates: `Created {date}`, `Last edited {date}` (`unknown` if unreadable)
+- Title placeholder: `Untitled note`; aria: `Note title`
+- Week select: `None`, `Week {n}`; aria: `Week`
+- Body placeholder: `Start writing…`; aria: `Note body`
+- Menu: `Delete`; aria: `Actions for {title}`
+- Not found: `Note not found` / `It may have been deleted, or it belongs to another module.`; button: `Back to notes`
+- Toasts:
+  - `Deleted · {title}` (action: `Undo`)
+  - `Could not save note` / `Could not delete note` / `Could not restore note` + `Please try again.`
 
 **`src/components/modules/TimetableTab.tsx`**
 - Header count: `No classes yet` / `{n} weekly class(es)`
@@ -461,7 +492,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Notice: `Add the NEXT_PUBLIC_FIREBASE_* environment variables from README.md and restart the app to enable Google sign-in and cloud sync.`
 - Signed in fallback: `Signed in`
 - Button: `Sign out`
-- Signed out copy: `Sign in to sync your semesters, modules and tasks across devices.`
+- Signed out copy: `Sign in to sync your semesters, modules, tasks and notes across devices.`
 - Button: `Sign in with Google`
 - Toasts:
   - `Sign in failed` / `Could not sign in with Google. Please try again.`
@@ -632,21 +663,21 @@ Dynamic strings are shown with `{}` placeholders.
 - Section title: `Data`
 - Description: `Backup, restore and reset your Semesterly data.`
 - Export heading: `Export backup`
-- Desc: `Download all semesters, modules, tasks, automations, timetable slots and settings as a JSON file.`
+- Desc: `Download all semesters, modules, tasks, automations, timetable slots, notes and settings as a JSON file.`
 - Button: `Export backup`
 - Import heading: `Import backup`
 - Desc: `Replace everything with a backup file exported from Semesterly.`
 - Button: `Import backup`
 - Delete heading: `Delete semester`
-- Desc: `Permanently remove “{semester.name}” and its modules, tasks, automations and timetable.` / `There is no semester to delete.`
+- Desc: `Permanently remove “{semester.name}” and its modules, tasks, automations, timetable and notes.` / `There is no semester to delete.`
 - Button: `Delete semester`
 - Import sheet: `Import backup?`
 - Description: `This replaces all current data with “{file}”. This cannot be undone.`
-- Body: `Your current semesters, modules, tasks, automations, timetable slots and settings will be overwritten.`
+- Body: `Your current semesters, modules, tasks, automations, timetable slots, notes and settings will be overwritten.`
 - Buttons: `Cancel`, `Replace data`
 - Delete sheet: `Delete semester?`
 - Description: `This permanently deletes “{semester.name}” and everything in it.`
-- Warning: `Deleting a semester also removes its modules, tasks, automations and timetable slots.`
+- Warning: `Deleting a semester also removes its modules, tasks, automations, timetable slots and {n} note(s).` When a notepad has content, it ends `, as well as its notepad content.`
 - Toasts:
   - `Backup exported` / `Check your downloads folder.`
   - `Could not export backup` / `Please try again.`

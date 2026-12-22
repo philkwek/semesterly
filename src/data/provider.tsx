@@ -24,11 +24,14 @@ import type {
   ClassSlot,
   ID,
   Module,
+  Note,
   Semester,
   Task,
   UserSettings,
 } from "@/lib/types";
 import { getFirebase, isFirebaseConfigured } from "@/lib/firebase";
+import { newId } from "@/lib/id";
+import { padId } from "@/lib/notes";
 import {
   descriptionKey,
   editPending,
@@ -50,6 +53,7 @@ import {
   mergeSettings,
   normalizeTask,
   parseCanvasPendingList,
+  parseNoteList,
   settingsForBackup,
   settingsFromBackup,
   type Backend,
@@ -73,13 +77,6 @@ import {
 import { SemesterProvider } from "./semesterContext";
 
 // ---------- helpers (module scope, pure) ----------
-
-function newId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function emptySnapshot(ready: boolean): DataSnapshot {
   return { ready, ...emptyData() };
@@ -120,6 +117,7 @@ function removeCascade(snapshot: DataSnapshot, ids: CascadeIds): DataSnapshot {
     tasks: withoutIds(snapshot.tasks, ids.tasks),
     rules: withoutIds(snapshot.rules, ids.rules),
     slots: withoutIds(snapshot.slots, ids.slots),
+    notes: withoutIds(snapshot.notes, ids.notes),
   };
 }
 
@@ -341,6 +339,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           b.removeMany("tasks", ids.tasks),
           b.removeMany("rules", ids.rules),
           b.removeMany("slots", ids.slots),
+          b.removeMany("notes", ids.notes),
           b.removeMany("canvasPending", pendingIds),
         ]);
       }
@@ -394,6 +393,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           b.removeMany("tasks", ids.tasks),
           b.removeMany("rules", ids.rules),
           b.removeMany("slots", ids.slots),
+          b.removeMany("notes", ids.notes),
         ];
         if (pendingUpdates.length > 0) {
           writes.push(b.putMany("canvasPending", pendingUpdates.map((item) => ({ ...item }))));
@@ -693,6 +693,79 @@ export function AppProviders({ children }: { children: ReactNode }) {
       await Promise.all(writes);
     };
 
+    // ----- notes -----
+    const savePad: DataActions["savePad"] = async (moduleId, body) => {
+      const mod = snapshotRef.current.modules.find((m) => m.id === moduleId);
+      if (!mod) return;
+      const now = new Date().toISOString();
+      const id = padId(moduleId);
+      const prev = snapshotRef.current.notes.find((n) => n.id === id);
+      const pad: Note = {
+        id,
+        semesterId: mod.semesterId,
+        moduleId,
+        kind: "pad",
+        title: "",
+        body,
+        week: null,
+        taskIds: [],
+        createdAt: prev?.createdAt ?? now,
+        updatedAt: now,
+      };
+      apply((cur) => ({ ...cur, notes: upsertList(cur.notes, [pad]) }));
+      const b = backend();
+      if (b) await b.put("notes", { ...pad });
+    };
+
+    const addNote: DataActions["addNote"] = async (input, id) => {
+      const now = new Date().toISOString();
+      const note: Note = {
+        ...input,
+        id: id ?? newId(),
+        kind: "note",
+        createdAt: now,
+        updatedAt: now,
+      };
+      apply((prev) => ({ ...prev, notes: [...prev.notes, note] }));
+      const b = backend();
+      if (b) await b.put("notes", { ...note });
+      return note;
+    };
+
+    const updateNote: DataActions["updateNote"] = async (id, patch) => {
+      const prev = snapshotRef.current.notes.find((n) => n.id === id);
+      if (!prev) return;
+      const now = new Date().toISOString();
+      const updated: Note = {
+        ...prev,
+        ...definedProps(patch),
+        id: prev.id,
+        semesterId: prev.semesterId,
+        moduleId: prev.moduleId,
+        kind: prev.kind,
+        createdAt: prev.createdAt,
+        updatedAt: now,
+      };
+      apply((cur) => ({
+        ...cur,
+        notes: cur.notes.map((n) => (n.id === id ? updated : n)),
+      }));
+      const b = backend();
+      if (b) await b.put("notes", { ...updated });
+    };
+
+    const deleteNote: DataActions["deleteNote"] = async (id) => {
+      apply((cur) => ({ ...cur, notes: cur.notes.filter((n) => n.id !== id) }));
+      const b = backend();
+      if (b) await b.remove("notes", id);
+    };
+
+    const restoreNote: DataActions["restoreNote"] = async (note) => {
+      apply((cur) => ({ ...cur, notes: upsertList(cur.notes, [note]) }));
+      const b = backend();
+      if (b) await b.put("notes", { ...note });
+    };
+
     // ----- automation rules -----
     const addRule: DataActions["addRule"] = async (input) => {
       const now = new Date().toISOString();
@@ -833,6 +906,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             rules: s.rules,
             slots: s.slots,
             canvasPending: s.canvasPending,
+            notes: s.notes,
             settings: settingsForBackup(s.settings),
           },
         },
@@ -866,6 +940,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         rules: validateCollection<AutomationRule>("rules", raw.rules),
         slots: validateCollection<ClassSlot>("slots", raw.slots),
         canvasPending: parseCanvasPendingList(raw.canvasPending),
+        notes: parseNoteList(raw.notes),
         settings: settingsFromBackup(mergeSettings(raw.settings), snapshotRef.current.settings),
       };
 
@@ -895,6 +970,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
       linkCanvasPending,
       dismissCanvasPending,
       restoreCanvasPending,
+      savePad,
+      addNote,
+      updateNote,
+      deleteNote,
+      restoreNote,
       addRule,
       updateRule,
       deleteRule,
