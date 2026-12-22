@@ -311,6 +311,8 @@ export interface UserSettings {
   notifyMinutesBefore: number;
   canvas: CanvasSettings;
   onboarded: boolean;
+  /** Start a new titled note with its title as a Markdown heading. */
+  noteTitleHeading: boolean;
   /** AI assist (SoCLaaS). Off by default; enabling it is the user's consent to send text to the gateway. */
   ai: AiSettings;
 }

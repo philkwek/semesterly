@@ -28,7 +28,8 @@ export function useCreateNote(
   module: Pick<Module, "id" | "semesterId"> | null,
 ): UseCreateNoteResult {
   const router = useRouter();
-  const { addNote } = useData();
+  const { addNote, settings } = useData();
+  const { noteTitleHeading } = settings;
   const { week } = useSemester();
   const { toast } = useToast();
   const creatingRef = useRef(false);
@@ -47,12 +48,13 @@ export function useCreateNote(
       }
       creatingRef.current = true;
       const id = newId();
+      const title = input?.title ?? "";
       const promise = addNote(
         {
           semesterId,
           moduleId,
-          title: input?.title ?? "",
-          body: "",
+          title,
+          body: noteTitleHeading && title ? `# ${title}\n\n` : "",
           week: input?.week !== undefined ? input.week : currentWeek,
           taskIds: input?.taskIds ?? [],
         },
@@ -65,7 +67,7 @@ export function useCreateNote(
       });
       return id;
     },
-    [addNote, currentWeek, moduleId, router, semesterId, toast],
+    [addNote, currentWeek, moduleId, noteTitleHeading, router, semesterId, toast],
   );
 
   return { createNote };

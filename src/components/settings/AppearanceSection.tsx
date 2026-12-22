@@ -47,6 +47,16 @@ export function AppearanceSection() {
     });
   }
 
+  function handleNoteTitleHeading(next: boolean) {
+    data.updateSettings({ noteTitleHeading: next }).catch((error: unknown) => {
+      toast({
+        title: "Could not save preference",
+        description:
+          error instanceof Error && error.message ? error.message : "Please try again.",
+      });
+    });
+  }
+
   function handleShowWeekends(next: boolean) {
     data.updateSettings({ showWeekends: next }).catch((error: unknown) => {
       toast({
@@ -61,7 +71,7 @@ export function AppearanceSection() {
     <SettingsSection
       id="appearance"
       title="Appearance"
-      description="Theme, calendar week, and week view."
+      description="Theme, calendar week, week view, and new notes."
       icon={Palette}
     >
       <div className="px-4 py-4 sm:px-5">
@@ -144,6 +154,20 @@ export function AppearanceSection() {
           checked={settings.showWeekends}
           onChange={handleShowWeekends}
           ariaLabel="Show weekends"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t-[0.5px] border-hairline px-4 py-3.5 sm:px-5">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium text-text">Add title to note text</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-text-muted">
+            Notes created from a task start with the title as a Markdown heading.
+          </p>
+        </div>
+        <Checkbox
+          checked={settings.noteTitleHeading}
+          onChange={handleNoteTitleHeading}
+          ariaLabel="Add title to note text"
         />
       </div>
     </SettingsSection>

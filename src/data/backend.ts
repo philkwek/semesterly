@@ -253,6 +253,10 @@ export function mergeSettings(raw: unknown): UserSettings {
         : {}),
     },
     onboarded: typeof source.onboarded === "boolean" ? source.onboarded : DEFAULT_SETTINGS.onboarded,
+    noteTitleHeading:
+      typeof source.noteTitleHeading === "boolean"
+        ? source.noteTitleHeading
+        : DEFAULT_SETTINGS.noteTitleHeading,
     ai: {
       enabled:
         isRecord(source.ai) && typeof source.ai.enabled === "boolean"
