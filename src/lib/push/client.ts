@@ -190,3 +190,69 @@ export async function subscriptionDocId(endpoint: string): Promise<string> {
   }
   return hex;
 }
+
+export interface InAppReminder {
+  id: string;
+  fireAt: number;
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+}
+
+export function notifiedKey(reminder: Pick<InAppReminder, "id" | "fireAt">): string {
+  return `${reminder.id}@${reminder.fireAt}`;
+}
+
+// Older versions stored the id alone; those move to `id@fireAt` so they do not fire again.
+export function remindersToShow<T extends Pick<InAppReminder, "id" | "fireAt">>(
+  shown: Record<string, true>,
+  reminders: T[],
+  now: number,
+): { show: T[]; changed: boolean } {
+  const show: T[] = [];
+  let changed = false;
+  for (const reminder of reminders) {
+    const key = notifiedKey(reminder);
+    if (shown[reminder.id]) {
+      delete shown[reminder.id];
+      // A fire time still ahead means it was rescheduled since it was shown.
+      if (reminder.fireAt <= now) shown[key] = true;
+      changed = true;
+    }
+    if (reminder.fireAt <= now && !shown[key]) show.push(reminder);
+  }
+  return { show, changed };
+}
+
+/** Shows a notification from the open app. Resolves false when the browser would not. */
+export async function showReminderNotification(
+  reminder: InAppReminder,
+  onClick: () => void,
+): Promise<boolean> {
+  const options = { body: reminder.body, tag: reminder.tag, icon: "/icons/icon-192.png" };
+  try {
+    // Android Chrome only allows notifications through the service worker.
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration) {
+      await registration.showNotification(reminder.title, {
+        ...options,
+        data: { url: reminder.url },
+      });
+      return true;
+    }
+  } catch {
+    // No active worker yet: try the constructor.
+  }
+  try {
+    const notification = new Notification(reminder.title, options);
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+      onClick();
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}

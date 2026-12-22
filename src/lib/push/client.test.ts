@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { subscriptionDocId, urlBase64ToUint8Array } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  remindersToShow,
+  showReminderNotification,
+  subscriptionDocId,
+  urlBase64ToUint8Array,
+} from "./client";
 
 describe("urlBase64ToUint8Array", () => {
   it("round-trips a known base64 value", () => {
@@ -55,5 +60,54 @@ describe("subscriptionDocId", () => {
     const a = await subscriptionDocId("https://example.com/push/a");
     const b = await subscriptionDocId("https://example.com/push/b");
     expect(a).not.toBe(b);
+  });
+});
+
+describe("remindersToShow", () => {
+  const due = { id: "t:b60", fireAt: 100 };
+
+  it("shows a due reminder once, and again after it is rescheduled", () => {
+    const shown: Record<string, true> = {};
+    expect(remindersToShow(shown, [due], 200).show).toEqual([due]);
+    shown["t:b60@100"] = true;
+    expect(remindersToShow(shown, [due], 200).show).toEqual([]);
+    expect(remindersToShow(shown, [{ ...due, fireAt: 150 }], 200).show).toHaveLength(1);
+  });
+
+  it("does not repeat a reminder stored under the old id-only key", () => {
+    const shown: Record<string, true> = { "t:b60": true };
+    expect(remindersToShow(shown, [due], 200)).toEqual({ show: [], changed: true });
+    expect(shown).toEqual({ "t:b60@100": true });
+  });
+
+  it("forgets an old key whose reminder moved into the future", () => {
+    const shown: Record<string, true> = { "t:b60": true };
+    remindersToShow(shown, [{ ...due, fireAt: 300 }], 200);
+    expect(shown).toEqual({});
+  });
+});
+
+describe("showReminderNotification", () => {
+  const reminder = { id: "r", fireAt: 1, title: "T", body: "B", tag: "g", url: "/tasks?task=1" };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("goes through the service worker", async () => {
+    const showNotification = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", {
+      serviceWorker: { getRegistration: async () => ({ showNotification }) },
+    });
+    await expect(showReminderNotification(reminder, () => {})).resolves.toBe(true);
+    expect(showNotification).toHaveBeenCalledWith(
+      "T",
+      expect.objectContaining({ body: "B", tag: "g", data: { url: reminder.url } }),
+    );
+  });
+
+  it("reports failure instead of throwing where the constructor is not allowed", async () => {
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("Notification", function () {
+      throw new TypeError("Illegal constructor");
+    });
+    await expect(showReminderNotification(reminder, () => {})).resolves.toBe(false);
   });
 });
