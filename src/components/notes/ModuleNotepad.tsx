@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ChevronDown, ChevronUp, Pencil, Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import { useData } from "@/data/provider";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -22,7 +22,7 @@ const COLLAPSED_HEIGHT_MOBILE = 6 * 24;
 const COLLAPSED_HEIGHT_SM = 10 * 24;
 
 /**
- * The module's single always-visible notepad. Read mode renders markdown with
+ * The module's single always-visible notepad; the card itself is the input. Read mode renders markdown with
  * working checkboxes; edit mode autosaves the body. Keyed by module id by the
  * caller so drafts never leak between modules.
  */
@@ -80,6 +80,8 @@ export function ModuleNotepad({ module }: ModuleNotepadProps) {
 
   const finishEditing = useCallback(() => {
     flush();
+    // Drop focus, so the next click into an empty notepad starts editing again.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setEditing(false);
   }, [flush]);
 
@@ -115,47 +117,59 @@ export function ModuleNotepad({ module }: ModuleNotepadProps) {
   const isEmpty = draft.trim() === "";
 
   return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-          <h2 className="font-display text-[15px] text-text">Notepad</h2>
-          <SaveStatus status={status} onRetry={retry} />
-        </div>
-        <Button
-          size="sm"
-          variant={editing ? "primary" : "secondary"}
-          onClick={editing ? finishEditing : () => setEditing(true)}
-          leftIcon={
-            editing ? undefined : <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          }
+    <Card
+      className={clsx("relative", (editing || isEmpty) && "cursor-text")}
+      onMouseDown={(event) => {
+        // The card's padding is part of the input too.
+        if (event.target !== event.currentTarget) return;
+        const textarea = event.currentTarget.querySelector("textarea");
+        if (!textarea) return;
+        event.preventDefault();
+        textarea.focus();
+      }}
+    >
+      {editing || isEmpty ? (
+        // One editor for both states, so focus survives when typing starts.
+        <div
+          onKeyDown={handleEditorKeyDown}
+          onFocus={() => setEditing(true)}
+          onBlur={(event) => {
+            if (isEmpty && !event.currentTarget.contains(event.relatedTarget)) {
+              setEditing(false);
+            }
+          }}
         >
-          {editing ? "Done" : "Edit"}
-        </Button>
-      </div>
-
-      {editing ? (
-        <div onKeyDown={handleEditorKeyDown}>
           <MarkdownEditor
+            bare
+            hideToolbar={!editing}
             value={draft}
             onChange={setDraft}
-            placeholder="Grading, contacts, exam details…"
+            placeholder="Add notes"
             ariaLabel="Notepad"
-            autoFocus={isEmpty}
-            minRows={6}
+            minRows={editing ? 6 : 1}
             onBlur={flush}
+            actions={
+              <div className="ml-auto flex items-center gap-3">
+                <SaveStatus status={status} onRetry={retry} />
+                <Button size="sm" onClick={finishEditing}>
+                  Done
+                </Button>
+              </div>
+            }
           />
+          {!editing && <SaveStatus status={status} onRetry={retry} />}
         </div>
-      ) : isEmpty ? (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="pressable flex min-h-10 w-full items-center gap-2 rounded-xl border border-hairline bg-surface-2 px-3 py-2 text-left text-[13px] text-text-muted transition-colors hover:border-border-strong hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate">Add grading, contacts, exam details...</span>
-        </button>
       ) : (
         <div>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Edit notes"
+            className="absolute right-2 top-2 sm:right-3 sm:top-3"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
           <div
             ref={contentRef}
             onFocusCapture={handleFocusCapture}
@@ -166,7 +180,7 @@ export function ModuleNotepad({ module }: ModuleNotepadProps) {
                 : undefined
             }
           >
-            <div ref={innerRef}>
+            <div ref={innerRef} className="min-h-7 pr-9">
               <MarkdownView source={draft} onToggleTask={handleToggleTask} />
             </div>
             {!expanded && overflowing && (
@@ -195,6 +209,7 @@ export function ModuleNotepad({ module }: ModuleNotepadProps) {
               </Button>
             </div>
           )}
+          <SaveStatus status={status} onRetry={retry} />
         </div>
       )}
     </Card>
