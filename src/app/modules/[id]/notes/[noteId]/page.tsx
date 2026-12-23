@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import clsx from "clsx";
 import {
+  Copy,
   ArrowLeft,
   CalendarDays,
   Download,
@@ -39,7 +40,9 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSemester } from "@/hooks/useSemester";
 import { weekOptions } from "@/lib/academic";
 import { formatShortDate, toLocalIsoDateTime } from "@/lib/dates";
-import { linkedTasks, linkTask, noteFileName, unlinkTask } from "@/lib/notes";
+import { useCreateNote } from "@/components/notes";
+import { downloadMarkdown } from "@/lib/noteExport";
+import { copyTitle, linkedTasks, linkTask, unlinkTask } from "@/lib/notes";
 import type { ID, Module, Note, Semester, Task } from "@/lib/types";
 
 function NotePageSkeleton() {
@@ -165,6 +168,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
   const { tasks, updateNote, deleteNote, restoreNote } = useData();
   const { toast } = useToast();
   const ai = useAiAvailable();
+  const { createNote } = useCreateNote(module);
   const [openedTask, setOpenedTask] = useState<Task | null>(null);
   const isSm = useMediaQuery("(min-width: 640px)");
 
@@ -315,17 +319,17 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
     router.push(`/modules/${module.id}?tab=notes`);
   };
 
-  const handleDownload = () => {
-    const blob = new Blob([bodyDraft], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = noteFileName(titleDraft);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    // iOS can cancel the download if the URL goes away straight after the click.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  const handleDownload = () => downloadMarkdown(titleDraft, bodyDraft);
+
+  const handleDuplicate = () => {
+    flushTitle();
+    flushBody();
+    createNote({
+      title: copyTitle(titleDraft),
+      body: bodyDraft,
+      week: note.week,
+      taskIds: note.taskIds,
+    });
   };
 
   const menuItems: MenuItem[] = [
@@ -348,6 +352,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
     ...(isSm
       ? []
       : [{ label: "Download as Markdown", icon: Download, onSelect: handleDownload }]),
+    { label: "Duplicate", icon: Copy, onSelect: handleDuplicate },
     {
       label: "Delete",
       icon: Trash2,

@@ -342,12 +342,16 @@ Dynamic strings are shown with `{}` placeholders.
 - Sort: label `Sort by:`; options `Recently edited`, `Date created`; aria: `Sort notes by`
 - Row fallback title: `Untitled note`
 - Row meta: `Week {n}`, `Edited {d MMM}` (`Created {d MMM}` when sorted by date created)
-- Row menu: `Delete`; aria: `Actions for {title}`
+- Row menu: `Duplicate`, `Download as Markdown`, `Delete`; aria: `Actions for {title}`
+- Select mode: toggle `Select` / `Done`; `{n} selected`, `Select all` / `Clear`, `Download`, `Delete`; group aria: `Selected notes`; checkbox aria: `Select {title}`
+- Downloading several notes saves `{code} notes.zip`
 - Empty: `No notes yet` / `Write down hints, checklists or exam details for this module.`
 - No results: `No notes match` / `Try another search.`
 - Toasts:
-  - `Deleted · {title}` (action: `Undo`)
-  - `Could not create note` / `Could not delete note` / `Could not restore note` + `Please try again.`
+  - `Deleted · {title}` / `Deleted · {n} notes` (action: `Undo`)
+  - `Duplicated · {title}`
+  - `Could not create note` / `Could not duplicate note` / `Could not delete note(s)` / `Could not restore note(s)` + `Please try again.`
+- Duplicated note title: `{title} (copy)`
 
 **`src/components/notes/NoteScanSheet.tsx`**, **`src/components/notes/useNoteScan.ts`**
 - Title: `Scan notes`; description: `{code} · {name}`
@@ -366,7 +370,7 @@ Dynamic strings are shown with `{}` placeholders.
 - Week select: `None`, `Week {n}`; aria: `Week`
 - Body placeholder: `Start writing…`; aria: `Note body`
 - Organise button (when AI is on; in the menu on phones): `Organise`; while running on phones: `Organising…`
-- Menu: `Undo organise` (while the organised text is unchanged), `Download as Markdown` (phones), `Delete`; aria: `Actions for {title}`
+- Menu: `Undo organise` (while the organised text is unchanged), `Download as Markdown` (phones), `Duplicate`, `Delete`; aria: `Actions for {title}`
 - Not found: `Note not found` / `It may have been deleted, or it belongs to another module.`; button: `Back to notes`
 - Toasts:
   - `Deleted · {title}` (action: `Undo`)

@@ -2,10 +2,22 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Ellipsis, Link2, Plus, ScanLine, Search, SearchX, StickyNote, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Download,
+  Ellipsis,
+  Link2,
+  Plus,
+  ScanLine,
+  Search,
+  SearchX,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
 import {
   Button,
   Card,
+  Checkbox,
   EmptyState,
   Input,
   Menu,
@@ -16,7 +28,8 @@ import type { MenuItem, SelectOption } from "@/components/ui";
 import { useData } from "@/data/provider";
 import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { formatShortDate } from "@/lib/dates";
-import { linkedTasks, noteTitle } from "@/lib/notes";
+import { downloadBlob, downloadMarkdown, notesZip } from "@/lib/noteExport";
+import { copyTitle, linkedTasks, noteTitle } from "@/lib/notes";
 import type { Module, Note } from "@/lib/types";
 import { NoteScanSheet } from "./NoteScanSheet";
 import { noteExcerpt } from "./noteText";
@@ -53,19 +66,22 @@ function noteTime(note: Note, key: NoteSort): number {
 }
 
 export function NotesList({ module, notes, className }: NotesListProps) {
-  const { tasks, deleteNote, restoreNote } = useData();
+  const { tasks, addNote, deleteNote, restoreNote } = useData();
   const { toast } = useToast();
   const ai = useAiAvailable();
   const { createNote } = useCreateNote(module);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<NoteSort>(loadSort);
   const [scanOpen, setScanOpen] = useState(false);
+  /** Ids ticked in select mode; null when not selecting. */
+  const [selection, setSelection] = useState<ReadonlySet<string> | null>(null);
 
   // Activity keeps state across navigations; close the sheet when this page is
   // hidden, because its requests are cancelled then.
   useEffect(() => {
     return () => {
       setScanOpen(false);
+      setSelection(null);
     };
   }, []);
 
@@ -88,22 +104,58 @@ export function NotesList({ module, notes, className }: NotesListProps) {
     createNote();
   };
 
-  const handleDelete = (note: Note) => {
-    const title = noteTitle(note);
-    void deleteNote(note.id).catch(() => {
-      toast({ title: "Could not delete note", description: "Please try again." });
+  // Only what's on screen counts, so a search never hides a note from view and
+  // still deletes it.
+  const selecting = selection !== null && notes.length > 0;
+  const selectedNotes = selecting ? visibleNotes.filter((note) => selection.has(note.id)) : [];
+  const allSelected = selectedNotes.length > 0 && selectedNotes.length === visibleNotes.length;
+
+  const toggleSelected = (id: string) => {
+    setSelection((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
     });
+  };
+
+  const handleDelete = (deleted: Note[]) => {
+    const what = deleted.length === 1 ? noteTitle(deleted[0]) : `${deleted.length} notes`;
+    const failed = (verb: string) => () => {
+      toast({
+        title: `Could not ${verb} ${deleted.length === 1 ? "note" : "notes"}`,
+        description: "Please try again.",
+      });
+    };
+    void Promise.all(deleted.map((note) => deleteNote(note.id))).catch(failed("delete"));
     toast({
-      title: `Deleted · ${title}`,
+      title: `Deleted · ${what}`,
+      duration: deleted.length > 1 ? 8000 : undefined,
       action: {
         label: "Undo",
         onClick: () => {
-          void restoreNote(note).catch(() => {
-            toast({ title: "Could not restore note", description: "Please try again." });
-          });
+          void Promise.all(deleted.map(restoreNote)).catch(failed("restore"));
         },
       },
     });
+  };
+
+  const handleDownload = (chosen: Note[]) => {
+    if (chosen.length === 1) downloadMarkdown(chosen[0].title, chosen[0].body);
+    else downloadBlob(notesZip(chosen), `${module.code} notes.zip`);
+  };
+
+  const handleDuplicate = (note: Note) => {
+    void addNote({
+      semesterId: note.semesterId,
+      moduleId: note.moduleId,
+      title: copyTitle(note.title),
+      body: note.body,
+      week: note.week,
+      taskIds: note.taskIds,
+    }).catch(() => {
+      toast({ title: "Could not duplicate note", description: "Please try again." });
+    });
+    toast({ title: `Duplicated · ${noteTitle(note)}` });
   };
 
   return (
@@ -133,7 +185,7 @@ export function NotesList({ module, notes, className }: NotesListProps) {
       </div>
 
       {notes.length > 0 && (
-        <div className="mb-3 flex flex-col items-end gap-2">
+        <div className="mb-3 flex flex-col gap-2">
           <div className="relative w-full">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-faint"
@@ -148,6 +200,14 @@ export function NotesList({ module, notes, className }: NotesListProps) {
               className="pl-9"
             />
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelection(selecting ? null : new Set())}
+            >
+              {selecting ? "Done" : "Select"}
+            </Button>
           <div className="flex items-center gap-2">
             <span aria-hidden="true" className="text-[13px] text-text-muted">
               Sort by:
@@ -169,6 +229,49 @@ export function NotesList({ module, notes, className }: NotesListProps) {
               />
             </div>
           </div>
+          </div>
+          {selecting && (
+            <div
+              role="group"
+              aria-label="Selected notes"
+              className="flex flex-wrap items-center gap-2 px-1"
+            >
+              <span aria-live="polite" className="num mr-auto w-full text-[13px] text-text-muted sm:w-auto">
+                {selectedNotes.length} selected
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={visibleNotes.length === 0}
+                onClick={() =>
+                  setSelection(new Set(allSelected ? [] : visibleNotes.map((note) => note.id)))
+                }
+              >
+                {allSelected ? "Clear" : "Select all"}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={selectedNotes.length === 0}
+                onClick={() => handleDownload(selectedNotes)}
+                leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+              >
+                Download
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={selectedNotes.length === 0}
+                onClick={() => {
+                  handleDelete(selectedNotes);
+                  setSelection(null);
+                }}
+                leftIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+              >
+                Delete
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -196,11 +299,17 @@ export function NotesList({ module, notes, className }: NotesListProps) {
               linkedTaskCount === 1 ? "task" : "tasks"
             }`;
             const menuItems: MenuItem[] = [
+              { label: "Duplicate", icon: Copy, onSelect: () => handleDuplicate(note) },
+              {
+                label: "Download as Markdown",
+                icon: Download,
+                onSelect: () => handleDownload([note]),
+              },
               {
                 label: "Delete",
                 icon: Trash2,
                 danger: true,
-                onSelect: () => handleDelete(note),
+                onSelect: () => handleDelete([note]),
               },
             ];
 
@@ -209,9 +318,24 @@ export function NotesList({ module, notes, className }: NotesListProps) {
                 key={note.id}
                 className="group relative flex min-h-[44px] items-center gap-2 px-4 py-3 transition-colors duration-150 ease-[var(--ease-out)] hover:bg-surface-2/60"
               >
+                {selecting && (
+                  <Checkbox
+                    size="sm"
+                    checked={selection.has(note.id)}
+                    onChange={() => toggleSelected(note.id)}
+                    ariaLabel={`Select ${title}`}
+                    className="mr-1"
+                  />
+                )}
                 <Link
                   href={`/modules/${module.id}/notes/${note.id}`}
                   prefetch
+                  onClick={(event) => {
+                    // In select mode the whole row ticks the note.
+                    if (!selecting) return;
+                    event.preventDefault();
+                    toggleSelected(note.id);
+                  }}
                   className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-[8px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   <span className="truncate text-[15px] font-medium leading-6 text-text">
@@ -255,12 +379,14 @@ export function NotesList({ module, notes, className }: NotesListProps) {
                     )}
                   </span>
                 </Link>
-                <Menu
-                  trigger={<Ellipsis className="h-4 w-4" aria-hidden="true" />}
-                  items={menuItems}
-                  align="end"
-                  ariaLabel={`Actions for ${title}`}
-                />
+                {!selecting && (
+                  <Menu
+                    trigger={<Ellipsis className="h-4 w-4" aria-hidden="true" />}
+                    items={menuItems}
+                    align="end"
+                    ariaLabel={`Actions for ${title}`}
+                  />
+                )}
               </div>
             );
           })}

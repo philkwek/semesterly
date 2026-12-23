@@ -11,6 +11,11 @@ export function noteTitle(note: Pick<Note, "title">): string {
   return trimmed === "" ? "Untitled note" : note.title;
 }
 
+/** Title of a duplicated note. A blank title stays blank. */
+export function copyTitle(title: string): string {
+  return title.trim() === "" ? "" : `${title.trim()} (copy)`;
+}
+
 /** Download filename for a note, safe on Windows, macOS and phones. */
 export function noteFileName(title: string): string {
   const cleaned = title
