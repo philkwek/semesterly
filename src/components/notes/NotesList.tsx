@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Link2, Ellipsis, Plus, Search, SearchX, StickyNote, Trash2 } from "lucide-react";
+import { Ellipsis, Link2, Plus, ScanLine, Search, SearchX, StickyNote, Trash2 } from "lucide-react";
 import {
   Button,
   Card,
@@ -14,9 +14,11 @@ import {
 } from "@/components/ui";
 import type { MenuItem, SelectOption } from "@/components/ui";
 import { useData } from "@/data/provider";
+import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { formatShortDate } from "@/lib/dates";
 import { linkedTasks, noteTitle } from "@/lib/notes";
 import type { Module, Note } from "@/lib/types";
+import { NoteScanSheet } from "./NoteScanSheet";
 import { noteExcerpt } from "./noteText";
 import { useCreateNote } from "./useCreateNote";
 
@@ -53,9 +55,19 @@ function noteTime(note: Note, key: NoteSort): number {
 export function NotesList({ module, notes, className }: NotesListProps) {
   const { tasks, deleteNote, restoreNote } = useData();
   const { toast } = useToast();
+  const ai = useAiAvailable();
   const { createNote } = useCreateNote(module);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<NoteSort>(loadSort);
+  const [scanOpen, setScanOpen] = useState(false);
+
+  // Activity keeps state across navigations; close the sheet when this page is
+  // hidden, because its requests are cancelled then.
+  useEffect(() => {
+    return () => {
+      setScanOpen(false);
+    };
+  }, []);
 
   const sortedNotes = useMemo(
     () => [...notes].sort((a, b) => noteTime(b, sort) - noteTime(a, sort)),
@@ -96,16 +108,28 @@ export function NotesList({ module, notes, className }: NotesListProps) {
 
   return (
     <section className={className}>
-      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
         <p className="label-mono">Notes</p>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={handleNewNote}
-          leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
-        >
-          New note
-        </Button>
+        <div className="flex items-center gap-2">
+          {ai.enabled && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setScanOpen(true)}
+              leftIcon={<ScanLine className="h-4 w-4" aria-hidden="true" />}
+            >
+              Scan notes
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleNewNote}
+            leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+          >
+            New note
+          </Button>
+        </div>
       </div>
 
       {notes.length > 0 && (
@@ -242,6 +266,12 @@ export function NotesList({ module, notes, className }: NotesListProps) {
           })}
         </Card>
       )}
+
+      <NoteScanSheet
+        open={scanOpen}
+        module={module}
+        onClose={() => setScanOpen(false)}
+      />
     </section>
   );
 }

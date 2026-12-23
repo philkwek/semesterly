@@ -68,7 +68,11 @@ export const AI_LIMITS = {
   maxImageBytes: 1_000_000,
   /** Longest edge, in px, when rendering a PDF page to JPEG. */
   imageMaxEdge: 1024,
+  /** Longest edge, in px, of a handwritten page; handwriting needs more detail. */
+  noteImageMaxEdge: 1600,
   imageJpegQuality: 0.75,
+  /** The model writes the whole note out again, so this is bounded by the 60 s route limit. */
+  organiseMaxChars: 12_000,
   /** Max characters for one plain-English automation description. */
   ruleMaxChars: 500,
   /** Announcement body sent to the model (plain text). */
@@ -140,6 +144,8 @@ export interface TranscribeRequest {
   image: string;
   /** 1-based page number, echoed back. */
   pageNumber: number;
+  /** What the page is; picks the prompt. Absent = "outline". */
+  source?: "outline" | "handwriting";
 }
 
 export interface TranscribeResponse {
@@ -309,6 +315,20 @@ export interface SummaryAiRequest {
 export interface SummaryAiResponse {
   /** `points` is empty when a description has nothing useful. */
   summaries: { itemId: ID; points: string[] }[];
+}
+
+// ---------- Organise a note (POST /api/ai/organise) ----------
+
+export interface OrganiseRequest {
+  /** Context for the model only; may be blank. */
+  title: string;
+  /** Markdown, at most AI_LIMITS.organiseMaxChars. */
+  body: string;
+}
+
+export interface OrganiseResponse {
+  /** The same words as the request body, restructured. */
+  markdown: string;
 }
 
 // ---------- Gateway chat messages (OpenAI-compatible; server side) ----------

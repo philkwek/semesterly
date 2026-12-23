@@ -10,6 +10,8 @@ import {
   Download,
   Ellipsis,
   FileText,
+  RotateCcw,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -29,8 +31,10 @@ import {
   combineAutosaveStatus,
   useAutosave,
 } from "@/components/notes";
+import { useOrganiseNote } from "@/components/notes/useOrganiseNote";
 import { TaskEditor } from "@/components/tasks";
 import { useData } from "@/data/provider";
+import { useAiAvailable } from "@/hooks/useAiAvailable";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useSemester } from "@/hooks/useSemester";
 import { weekOptions } from "@/lib/academic";
@@ -160,6 +164,7 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
   const router = useRouter();
   const { tasks, updateNote, deleteNote, restoreNote } = useData();
   const { toast } = useToast();
+  const ai = useAiAvailable();
   const [openedTask, setOpenedTask] = useState<Task | null>(null);
   const isSm = useMediaQuery("(min-width: 640px)");
 
@@ -194,6 +199,12 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
     flush: flushBody,
     retry: retryBody,
   } = useAutosave({ value: note.body, onSave: saveBody });
+
+  const { organise, organising, canOrganise, undo } = useOrganiseNote({
+    title: titleDraft,
+    body: bodyDraft,
+    setBody: setBodyDraft,
+  });
 
   const combinedStatus = combineAutosaveStatus(titleStatus, bodyStatus);
   const retryBoth = useCallback(() => {
@@ -319,6 +330,21 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
 
   const menuItems: MenuItem[] = [
     // Phones have no room for a second header button.
+    ...(ai.enabled && !isSm
+      ? [
+          {
+            label: "Organise",
+            icon: Sparkles,
+            disabled: organising || !canOrganise,
+            onSelect: () => {
+              void organise();
+            },
+          },
+        ]
+      : []),
+    ...(undo !== null
+      ? [{ label: "Undo organise", icon: RotateCcw, onSelect: undo }]
+      : []),
     ...(isSm
       ? []
       : [{ label: "Download as Markdown", icon: Download, onSelect: handleDownload }]),
@@ -344,7 +370,8 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
 
       <div className="mb-2 flex items-start justify-between gap-2">
         {/* The hidden copy sizes the grid cell, so the textarea grows as the title wraps. */}
-        <div className="grid min-w-0 flex-1 font-note-display text-[26px] sm:text-[32px]">
+        {/* The padding centres the first line on the 44px buttons. */}
+        <div className="grid min-w-0 flex-1 py-[calc((2.75rem-1lh)/2)] font-note-display text-[26px] sm:text-[32px]">
           <span
             aria-hidden="true"
             className="invisible whitespace-pre-wrap wrap-anywhere [grid-area:1/1]"
@@ -367,15 +394,33 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
           />
         </div>
         {isSm && (
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleDownload}
-            aria-label="Download as Markdown"
-            title="Download as Markdown"
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <>
+            {ai.enabled && (
+              <Button
+                size="sm"
+                variant="ghost"
+                // 36px tall in a row of 44px buttons.
+                className="mt-1"
+                loading={organising}
+                disabled={!canOrganise}
+                onClick={() => {
+                  void organise();
+                }}
+                leftIcon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
+              >
+                Organise
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={handleDownload}
+              aria-label="Download as Markdown"
+              title="Download as Markdown"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </>
         )}
         <Menu
           trigger={<Ellipsis className="h-4 w-4" aria-hidden="true" />}
@@ -415,6 +460,14 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
           onRetry={retryBoth}
           className="min-w-0"
         />
+        {!isSm && ai.enabled && organising && (
+          <span
+            aria-live="polite"
+            className="inline-flex min-h-5 items-center text-xs text-text-muted"
+          >
+            Organising…
+          </span>
+        )}
       </div>
 
       <div className="surface-card mb-5 flex flex-col gap-3 p-4 sm:p-5">

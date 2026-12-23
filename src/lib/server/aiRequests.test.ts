@@ -283,6 +283,32 @@ describe("parseTranscribeRequest", () => {
       expect("error" in result && result.error).toBe("invalid_input");
     }
   });
+
+  it("accepts outline and handwriting sources", () => {
+    expect(parseTranscribeRequest(validRaw({ source: "outline" }))).toEqual({
+      value: { image: "data:image/jpeg;base64,AAAA", pageNumber: 1, source: "outline" },
+    });
+    expect(parseTranscribeRequest(validRaw({ source: "handwriting" }))).toEqual({
+      value: { image: "data:image/jpeg;base64,AAAA", pageNumber: 1, source: "handwriting" },
+    });
+  });
+
+  it("omits the source key when it is absent", () => {
+    const result = parseTranscribeRequest(validRaw());
+    expect(result).toEqual({
+      value: { image: "data:image/jpeg;base64,AAAA", pageNumber: 1 },
+    });
+    if ("value" in result) {
+      expect("source" in result.value).toBe(false);
+    }
+  });
+
+  it("rejects any other source value", () => {
+    for (const source of [null, "", "notes", "Handwriting", "OUTLINE", 1, true, {}, []]) {
+      const result = parseTranscribeRequest(validRaw({ source }));
+      expect("error" in result && result.error).toBe("invalid_input");
+    }
+  });
 });
 
 describe("parseOutlineRequest", () => {

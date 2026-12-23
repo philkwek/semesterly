@@ -4,6 +4,7 @@
 // lazily inside loadPdf() so server builds and node tests never load it.
 
 import { AI_LIMITS } from "@/lib/ai/contract";
+import { canvasToJpeg, releaseCanvas } from "@/lib/ai/imageEncode";
 import { hasUsableTextLayer, isLikelyRelevant } from "@/lib/ai/pdfText";
 
 export interface PdfPageInfo {
@@ -17,7 +18,10 @@ export interface LoadedPdf {
   numPages: number;
   pages: PdfPageInfo[];
   renderThumbnail(pageNumber: number, maxEdge?: number): Promise<string>;
-  renderJpeg(pageNumber: number): Promise<{ dataUrl: string; bytes: number }>;
+  renderJpeg(
+    pageNumber: number,
+    maxEdge?: number,
+  ): Promise<{ dataUrl: string; bytes: number }>;
   destroy(): Promise<void>;
 }
 
@@ -35,19 +39,6 @@ function configureWorker(pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs")
 
 function isPasswordError(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { name?: string }).name === "PasswordException";
-}
-
-function releaseCanvas(canvas: HTMLCanvasElement): void {
-  canvas.width = 0;
-  canvas.height = 0;
-}
-
-/** Number of decoded bytes in a base64 data URL. */
-function decodedBytes(dataUrl: string): number {
-  const comma = dataUrl.indexOf(",");
-  const base64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
-  return Math.floor((base64.length * 3) / 4) - padding;
 }
 
 function makeAbortError(): Error {
@@ -155,20 +146,17 @@ export async function loadPdf(
         releaseCanvas(canvas);
       }
     },
-    async renderJpeg(pageNumber: number): Promise<{ dataUrl: string; bytes: number }> {
-      const canvas = await renderPageToCanvas(pageNumber, AI_LIMITS.imageMaxEdge);
+    async renderJpeg(
+      pageNumber: number,
+      maxEdge: number = AI_LIMITS.imageMaxEdge,
+    ): Promise<{ dataUrl: string; bytes: number }> {
+      const canvas = await renderPageToCanvas(pageNumber, maxEdge);
       try {
-        const qualities = [AI_LIMITS.imageJpegQuality, 0.6, 0.45];
-        let dataUrl = canvas.toDataURL("image/jpeg", qualities[0]);
-        let bytes = decodedBytes(dataUrl);
-        for (let i = 1; i < qualities.length && bytes > AI_LIMITS.maxImageBytes; i++) {
-          dataUrl = canvas.toDataURL("image/jpeg", qualities[i]);
-          bytes = decodedBytes(dataUrl);
-        }
-        if (bytes > AI_LIMITS.maxImageBytes) {
+        const jpeg = canvasToJpeg(canvas);
+        if (!jpeg) {
           throw new Error(`Page ${pageNumber} is too large to send`);
         }
-        return { dataUrl, bytes };
+        return jpeg;
       } finally {
         releaseCanvas(canvas);
       }

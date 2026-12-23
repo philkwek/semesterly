@@ -337,7 +337,7 @@ Dynamic strings are shown with `{}` placeholders.
 
 **`src/components/notes/NotesList.tsx`**
 - Group header: `Notes`
-- Button: `New note`
+- Buttons: `Scan notes` (when AI is on), `New note`
 - Search placeholder: `Search notes…`; aria: `Search notes`
 - Sort: label `Sort by:`; options `Recently edited`, `Date created`; aria: `Sort notes by`
 - Row fallback title: `Untitled note`
@@ -349,17 +349,34 @@ Dynamic strings are shown with `{}` placeholders.
   - `Deleted · {title}` (action: `Undo`)
   - `Could not create note` / `Could not delete note` / `Could not restore note` + `Please try again.`
 
-**`src/app/modules/[id]/notes/[noteId]/page.tsx`**
+**`src/components/notes/NoteScanSheet.tsx`**, **`src/components/notes/useNoteScan.ts`**
+- Title: `Scan notes`; description: `{code} · {name}`
+- Buttons: `Add pages`, `Create note`, `Try again` (failed page); aria: `Add pages to scan`, `Remove page {n}`
+- Privacy note: `Photos are sent to the AI service to be read. Semesterly doesn't keep them.`
+- Page label: `Page {n}`; status aria: `Reading page`, `Page read`, `Couldn't read page`
+- Page errors: `No writing found on this page.`, `Couldn't open this photo. Try a JPEG or PNG.`, `This photo is too large to send`, or the shared AI error
+- PDF errors: `Couldn't read this PDF`, `This PDF is password protected`
+- Page limit: `You can scan up to {n} pages at a time. Extra pages were skipped.`
+- Footer when pages failed: `{n} failed page(s) will be left out.`
+- New note title: `Scanned notes · {d MMM}`
+**`src/app/modules/[id]/notes/[noteId]/page.tsx`**, **`src/components/notes/useOrganiseNote.ts`**
 - Back link: `All notes`
 - Dates: `Created {date}`, `Last edited {date}` (`unknown` if unreadable)
 - Title placeholder: `Untitled note`; aria: `Note title`
 - Week select: `None`, `Week {n}`; aria: `Week`
 - Body placeholder: `Start writing…`; aria: `Note body`
-- Menu: `Delete`; aria: `Actions for {title}`
+- Organise button (when AI is on; in the menu on phones): `Organise`; while running on phones: `Organising…`
+- Menu: `Undo organise` (while the organised text is unchanged), `Download as Markdown` (phones), `Delete`; aria: `Actions for {title}`
 - Not found: `Note not found` / `It may have been deleted, or it belongs to another module.`; button: `Back to notes`
 - Toasts:
   - `Deleted · {title}` (action: `Undo`)
   - `Could not save note` / `Could not delete note` / `Could not restore note` + `Please try again.`
+  - `Note organised` (action: `Undo`)
+  - `This note is already organised`
+  - `This note is too long to organise`
+  - `Your note changed, so it wasn't organised`
+  - `Your note has changed since, so it can't be undone`
+  - `Could not organise note` / `Your note is unchanged. Please try again.`
 
 **`src/components/modules/TimetableTab.tsx`**
 - Header count: `No classes yet` / `{n} weekly class(es)`

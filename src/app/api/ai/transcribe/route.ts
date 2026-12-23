@@ -4,7 +4,7 @@
 import type { TranscribeRequest, TranscribeResponse } from "@/lib/ai/contract";
 import { validateTranscription } from "@/lib/ai/validate";
 import { handleAiPost } from "@/lib/server/aiRoute";
-import { transcribeMessages } from "@/lib/server/aiPrompts";
+import { handwritingMessages, transcribeMessages } from "@/lib/server/aiPrompts";
 import { parseTranscribeRequest } from "@/lib/server/aiRequests";
 import { chatText } from "@/lib/server/llm";
 
@@ -17,9 +17,13 @@ export async function POST(request: Request): Promise<Response> {
     maxBytes: MAX_BODY_BYTES,
     parse: parseTranscribeRequest,
     run: async (req, signal) => {
+      const messages =
+        req.source === "handwriting"
+          ? handwritingMessages(req.image, req.pageNumber)
+          : transcribeMessages(req.image, req.pageNumber);
       const raw = await chatText({
         model: "vision",
-        messages: transcribeMessages(req.image, req.pageNumber),
+        messages,
         maxTokens: 4000,
         timeoutMs: 55_000,
         signal,

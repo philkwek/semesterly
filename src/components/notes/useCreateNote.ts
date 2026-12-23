@@ -10,6 +10,8 @@ import type { ID, Module } from "@/lib/types";
 
 export interface CreateNoteInput {
   title?: string;
+  /** Replaces the default body. */
+  body?: string;
   taskIds?: ID[];
   /** Overrides the current teaching week (use null for no week). */
   week?: number | null;
@@ -54,7 +56,7 @@ export function useCreateNote(
           semesterId,
           moduleId,
           title,
-          body: noteTitleHeading && title ? `# ${title}\n\n` : "",
+          body: input?.body ?? (noteTitleHeading && title ? `# ${title}\n\n` : ""),
           week: input?.week !== undefined ? input.week : currentWeek,
           taskIds: input?.taskIds ?? [],
         },
