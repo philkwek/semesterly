@@ -192,7 +192,15 @@ export function parseTranscribeRequest(raw: unknown): ParseResult<TranscribeRequ
     return invalidInput(`pageNumber must be an integer between 1 and ${MAX_PAGE_NUMBER}`);
   }
 
-  return { value: { image, pageNumber: raw.pageNumber } };
+  const value: TranscribeRequest = { image, pageNumber: raw.pageNumber };
+  if (raw.source !== undefined) {
+    if (raw.source !== "outline" && raw.source !== "handwriting") {
+      return invalidInput('source must be "outline" or "handwriting"');
+    }
+    value.source = raw.source;
+  }
+
+  return { value };
 }
 
 /** Parses POST /api/ai/outline input. */

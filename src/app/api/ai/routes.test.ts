@@ -26,6 +26,7 @@ vi.mock("@/lib/server/aiGuard", async (importOriginal) => {
 
 import { requireAiUser } from "@/lib/server/aiGuard";
 import { AiUnavailableError, chatJson, chatText, isAiConfigured } from "@/lib/server/llm";
+import { handwritingMessages, transcribeMessages } from "@/lib/server/aiPrompts";
 import { POST as outlinePOST } from "./outline/route";
 import { POST as quickAddPOST } from "./quickadd/route";
 import { GET as statusGET } from "./status/route";
@@ -234,6 +235,17 @@ describe("POST /api/ai/transcribe", () => {
     expect(chatTextMock).not.toHaveBeenCalled();
   });
 
+  it("returns 400 invalid_input for an unknown source", async () => {
+    for (const source of ["slides", "", null, 1]) {
+      const response = await transcribePOST(
+        postRequest("/api/ai/transcribe", { ...TRANSCRIBE_BODY, source }),
+      );
+      expect(response.status).toBe(400);
+      expect(await bodyOf(response)).toMatchObject({ error: "invalid_input" });
+    }
+    expect(chatTextMock).not.toHaveBeenCalled();
+  });
+
   it("returns 400 invalid_input for malformed JSON", async () => {
     const response = await transcribePOST(postRequest("/api/ai/transcribe", "nope"));
     expect(response.status).toBe(400);
@@ -270,6 +282,34 @@ describe("POST /api/ai/transcribe", () => {
       { type: "text", text: "Page 3" },
       { type: "image_url", image_url: { url: TRANSCRIBE_BODY.image } },
     ]);
+  });
+
+  it("uses the outline prompt when the source is absent or outline", async () => {
+    chatTextMock.mockResolvedValue("# Week 1");
+
+    for (const body of [TRANSCRIBE_BODY, { ...TRANSCRIBE_BODY, source: "outline" }]) {
+      chatTextMock.mockClear();
+      const response = await transcribePOST(postRequest("/api/ai/transcribe", body));
+      expect(response.status).toBe(200);
+      const opts = chatTextMock.mock.calls[0][0] as TranscribeCall;
+      expect(opts.messages).toEqual(transcribeMessages(TRANSCRIBE_BODY.image, 3));
+    }
+  });
+
+  it("uses the handwriting prompt when the source is handwriting", async () => {
+    chatTextMock.mockResolvedValue("# Notes");
+
+    const response = await transcribePOST(
+      postRequest("/api/ai/transcribe", { ...TRANSCRIBE_BODY, source: "handwriting" }),
+    );
+    expect(response.status).toBe(200);
+    expect(await bodyOf(response)).toEqual({ pageNumber: 3, markdown: "# Notes" });
+
+    const opts = chatTextMock.mock.calls[0][0] as TranscribeCall;
+    expect(opts.model).toBe("vision");
+    expect(opts.maxTokens).toBe(4000);
+    expect(opts.timeoutMs).toBe(55_000);
+    expect(opts.messages).toEqual(handwritingMessages(TRANSCRIBE_BODY.image, 3));
   });
 
   it("accepts an empty transcription", async () => {
