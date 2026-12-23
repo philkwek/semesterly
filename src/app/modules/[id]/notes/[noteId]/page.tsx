@@ -21,6 +21,7 @@ import {
   EmptyState,
   Menu,
   Select,
+  Sheet,
   Skeleton,
   STATUS_LABEL,
   useToast,
@@ -28,6 +29,7 @@ import {
 import type { MenuItem, SelectOption } from "@/components/ui";
 import {
   MarkdownEditor,
+  MarkdownView,
   SaveStatus,
   combineAutosaveStatus,
   useAutosave,
@@ -204,7 +206,15 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
     retry: retryBody,
   } = useAutosave({ value: note.body, onSave: saveBody });
 
-  const { organise, organising, canOrganise, undo } = useOrganiseNote({
+  const {
+    organise,
+    organising,
+    canOrganise,
+    preview,
+    apply,
+    discard,
+    undo,
+  } = useOrganiseNote({
     title: titleDraft,
     body: bodyDraft,
     setBody: setBodyDraft,
@@ -566,6 +576,24 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
         ariaLabel="Note body"
         minRows={12}
       />
+
+      <Sheet
+        open={preview !== null}
+        onClose={discard}
+        title="Organised note"
+        description="Your note stays as it is until you apply this."
+        className="sm:max-w-xl"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={discard}>
+              Cancel
+            </Button>
+            <Button onClick={apply}>Apply</Button>
+          </div>
+        }
+      >
+        <MarkdownView source={preview ?? ""} />
+      </Sheet>
 
       <TaskEditor
         open={openedTask !== null}

@@ -224,7 +224,7 @@ describe("useOrganiseNote", () => {
     expect(render().canOrganise).toBe(true);
   });
 
-  it("sends the note, applies the result and offers undo", async () => {
+  it("previews the result, applies it on confirm and offers undo", async () => {
     currentBody = "raw notes";
     const initial = render();
     const request = deferred<{ markdown: string }>();
@@ -242,10 +242,16 @@ describe("useOrganiseNote", () => {
     request.resolve({ markdown: "# Raw notes" });
     await pending;
 
+    expect(currentBody).toBe("raw notes");
+    expect(hook.preview).toBe("# Raw notes");
+    expect(toastMock).not.toHaveBeenCalled();
+
+    hook.apply();
     expect(currentBody).toBe("# Raw notes");
+    expect(hook.preview).toBeNull();
     expect(lastToast()).toMatchObject({
       title: "Note organised",
-      duration: 10000,
+      duration: 6000,
       action: { label: "Undo" },
     });
     expect(hook.organising).toBe(false);
@@ -269,6 +275,7 @@ describe("useOrganiseNote", () => {
 
     request.resolve({ markdown: "# Raw notes" });
     await first;
+    hook.apply();
     expect(currentBody).toBe("# Raw notes");
   });
 
@@ -289,6 +296,32 @@ describe("useOrganiseNote", () => {
     expect(currentBody).toBe("raw notes, still typing");
     expect(lastToast().title).toBe("Your note changed, so it wasn't organised");
     expect(hook.undo).toBeNull();
+  });
+
+  it("leaves the note alone when the preview is discarded", async () => {
+    currentBody = "raw notes";
+    aiPostMock.mockResolvedValueOnce({ markdown: "# Raw notes" });
+    await render().organise();
+
+    hook.discard();
+    expect(hook.preview).toBeNull();
+    expect(currentBody).toBe("raw notes");
+    expect(hook.undo).toBeNull();
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it("applies nothing when the body changed while previewing", async () => {
+    currentBody = "raw notes";
+    aiPostMock.mockResolvedValueOnce({ markdown: "# Raw notes" });
+    await render().organise();
+
+    currentBody = "raw notes, synced from elsewhere";
+    render();
+    hook.apply();
+
+    expect(currentBody).toBe("raw notes, synced from elsewhere");
+    expect(hook.preview).toBeNull();
+    expect(lastToast().title).toBe("Your note changed, so it wasn't organised");
   });
 
   it("says when the note is already organised", async () => {
@@ -315,6 +348,7 @@ describe("useOrganiseNote", () => {
     const pending = initial.organise();
     request.resolve({ markdown: "# Raw notes" });
     await pending;
+    hook.apply();
 
     const action = lastToast().action;
     currentBody = "# Raw notes, edited again";

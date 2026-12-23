@@ -371,11 +371,12 @@ Dynamic strings are shown with `{}` placeholders.
 - Body placeholder: `Start writing…`; aria: `Note body`
 - Organise button (when AI is on; in the menu on phones): `Organise`; while running on phones: `Organising…`
 - Menu: `Undo organise` (while the organised text is unchanged), `Download as Markdown` (phones), `Duplicate`, `Delete`; aria: `Actions for {title}`
+- Organise preview: title `Organised note`; description `Your note stays as it is until you apply this.`; buttons `Cancel`, `Apply`
 - Not found: `Note not found` / `It may have been deleted, or it belongs to another module.`; button: `Back to notes`
 - Toasts:
   - `Deleted · {title}` (action: `Undo`)
   - `Could not save note` / `Could not delete note` / `Could not restore note` + `Please try again.`
-  - `Note organised` (action: `Undo`)
+  - `Note organised` (action: `Undo`, after `Apply`)
   - `This note is already organised`
   - `This note is too long to organise`
   - `Your note changed, so it wasn't organised`

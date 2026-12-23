@@ -16,6 +16,10 @@ export interface UseOrganiseNoteResult {
   organise: () => Promise<void>;
   organising: boolean;
   canOrganise: boolean;
+  /** The organised body waiting for the user to confirm, if any. */
+  preview: string | null;
+  apply: () => void;
+  discard: () => void;
   undo: (() => void) | null;
 }
 
@@ -25,10 +29,10 @@ interface OrganisedNote {
 }
 
 /**
- * Organises a note with the AI route. The user can keep typing while the
- * request runs: if the body has changed by the time the result lands, nothing
- * is applied. Undo only restores the old body while the organised result is
- * still there.
+ * Organises a note with the AI route. The result is held as a preview until the
+ * user applies it. If the body changes while the request runs or while the
+ * preview is open, nothing is applied. Undo only restores the old body while the
+ * organised result is still there.
  */
 export function useOrganiseNote({
   title,
@@ -38,6 +42,7 @@ export function useOrganiseNote({
   const { toast } = useToast();
   const [organising, setOrganising] = useState(false);
   const [organised, setOrganised] = useState<OrganisedNote | null>(null);
+  const [pending, setPending] = useState<OrganisedNote | null>(null);
 
   const latestRef = useRef({ title, body, setBody, toast });
   useEffect(() => {
@@ -54,6 +59,7 @@ export function useOrganiseNote({
       runningRef.current = false;
       controller?.abort();
       setOrganising(false);
+      setPending(null);
     };
   }, []);
 
@@ -112,17 +118,7 @@ export function useOrganiseNote({
         return;
       }
 
-      latestRef.current = { ...latest, body: result };
-      setOrganised({ previous: body, result });
-      latest.setBody(result);
-      latest.toast({
-        title: "Note organised",
-        duration: 10000,
-        action: {
-          label: "Undo",
-          onClick: () => restore(body, result),
-        },
-      });
+      setPending({ previous: body, result });
     } catch (error) {
       if (isAbortError(error) || controller.signal.aborted) return;
       latestRef.current.toast({
@@ -136,7 +132,28 @@ export function useOrganiseNote({
         setOrganising(false);
       }
     }
-  }, [body, restore, title, toast]);
+  }, [body, title, toast]);
+
+  const discard = useCallback(() => setPending(null), []);
+
+  const apply = useCallback(() => {
+    if (pending === null) return;
+    const { previous, result } = pending;
+    setPending(null);
+    const latest = latestRef.current;
+    if (latest.body !== previous) {
+      latest.toast({ title: "Your note changed, so it wasn't organised" });
+      return;
+    }
+    latestRef.current = { ...latest, body: result };
+    setOrganised({ previous, result });
+    latest.setBody(result);
+    latest.toast({
+      title: "Note organised",
+      duration: 6000,
+      action: { label: "Undo", onClick: () => restore(previous, result) },
+    });
+  }, [pending, restore]);
 
   const undo = useMemo(() => {
     if (organised === null || body !== organised.result) return null;
@@ -147,6 +164,9 @@ export function useOrganiseNote({
     organise,
     organising,
     canOrganise: body.trim() !== "",
+    preview: pending?.result ?? null,
+    apply,
+    discard,
     undo,
   };
 }
