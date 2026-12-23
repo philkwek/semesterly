@@ -370,7 +370,8 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
 
       <div className="mb-2 flex items-start justify-between gap-2">
         {/* The hidden copy sizes the grid cell, so the textarea grows as the title wraps. */}
-        <div className="grid min-w-0 flex-1 font-note-display text-[26px] sm:text-[32px]">
+        {/* The padding centres the first line on the 44px buttons. */}
+        <div className="grid min-w-0 flex-1 py-[calc((2.75rem-1lh)/2)] font-note-display text-[26px] sm:text-[32px]">
           <span
             aria-hidden="true"
             className="invisible whitespace-pre-wrap wrap-anywhere [grid-area:1/1]"
@@ -398,6 +399,8 @@ function NoteEditor({ note, module, semester, onLeaving }: NoteEditorProps) {
               <Button
                 size="sm"
                 variant="ghost"
+                // 36px tall in a row of 44px buttons.
+                className="mt-1"
                 loading={organising}
                 disabled={!canOrganise}
                 onClick={() => {
